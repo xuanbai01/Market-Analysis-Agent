@@ -27,8 +27,9 @@ def _run(tmp_path: Path, clock: str, curl_exit: int = 0, **env: str) -> tuple[su
         newline="\n",
     )
     fake.chmod(0o755)
+    inherited = {k: v for k, v in os.environ.items() if k not in {"ANY_HOUR", "CURL_HOME", "TRIGGER_CLOCK"}}
     environment = {
-        **os.environ,
+        **inherited,
         "PATH": f"{tmp_path}{os.pathsep}{os.environ['PATH']}",
         "CALLS": str(calls),
         "TRIGGER_CLOCK": clock,
@@ -53,6 +54,7 @@ def test_calls_the_run_in_its_evening_hours(tmp_path: Path, clock: str) -> None:
     assert "-X" in calls and "POST" in calls
     assert f"Authorization: Bearer {SECRET}" in calls
     assert f"{URL}/v1/options/snapshots" in calls
+    assert calls[calls.index("--proto") + 1] == "=https"  # never the secret in plain HTTP
 
 
 @pytest.mark.parametrize(
@@ -99,5 +101,11 @@ def test_the_secret_is_never_printed(tmp_path: Path) -> None:
     for clock, curl_exit in (("22 1", 0), ("22 1", 7), ("15 3", 0)):
         result, calls = _run(tmp_path, clock, curl_exit=curl_exit)
         assert SECRET not in result.stdout + result.stderr
-        # The real curl would print the request's headers, the secret included.
-        assert not {"-v", "--verbose", "--trace", "--trace-ascii", "-i", "--include"} & set(calls)
+        # The real curl would print the request's headers, the secret included,
+        # or send them to a host that isn't the API's.
+        assert not {
+            "-v", "--verbose", "--trace", "--trace-ascii", "-i", "--include", "--libcurl",
+            "-k", "--insecure", "-L", "--location", "--location-trusted",
+        } & set(calls)
+        if calls:
+            assert calls[0] == "-q"  # before anything else, or curl reads .curlrc

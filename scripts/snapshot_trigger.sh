@@ -49,7 +49,9 @@ fi
 
 echo "snapshot trigger: calling the run at ${hour}:00 UTC"
 # The run stops itself at 300 s; one retry if the API was waking up.
-if ! curl -sS --retry 1 --retry-connrefused --retry-delay 20 --max-time 360 -X POST \
+# -q first: no .curlrc can add verbose output (which would print the
+# header). --proto: the secret goes over HTTPS or not at all.
+if ! curl -q -sS --proto '=https' --retry 1 --retry-connrefused --retry-delay 20 --max-time 360 -X POST \
   -H "Authorization: Bearer $BACKEND_SHARED_SECRET" \
   -w '\nsnapshot trigger: HTTP %{http_code}\n' \
   "$API_BASE_URL/v1/options/snapshots"; then

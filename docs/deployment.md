@@ -159,7 +159,7 @@ Each session's option IVs can only be snapshotted in its evening: from the close
    fly apps create market-analysis-iv-trigger
    ```
 
-2. **Give it the shared secret.** Open `notepad $env:TEMP\trigger.env`, write one line, `BACKEND_SHARED_SECRET=...` with the API's value, and save. Then import it and delete the file (`cmd`'s redirect adds no byte-order mark):
+2. **Give it the shared secret.** Open `notepad $env:TEMP\trigger.env`, write one line, `BACKEND_SHARED_SECRET=...` with the API's value, save, and close the tab (Ctrl+W): Windows 11's Notepad keeps open tabs' text in its own files, even after the file itself is deleted. Then import it and delete the file (`cmd`'s redirect adds no byte-order mark):
 
    ```powershell
    cmd /c "fly secrets import -a market-analysis-iv-trigger < %TEMP%\trigger.env"
@@ -188,7 +188,8 @@ The script always exits 0, so a failed call doesn't restart the machine into a l
 **The backup and the alarm is GitHub Actions** (`.github/workflows/iv-snapshot.yml`).
 
 - **As a backup:** it calls the run whenever GitHub fires it. When that lands in the evening, it stores the day itself.
-- **As the alarm:** it then reads `GET /v1/options/snapshots/coverage` and fails when a configured ticker has no row for one of the last two sessions whose evening is over. That means both triggers missed the evening.
+- **As the alarm:** it then reads `GET /v1/options/snapshots/coverage` and fails when a configured ticker has no row for one of the last three sessions whose evening is over. That means both triggers missed the evening. Three sessions, so a loss is still in view when GitHub skips a day.
+- **Expected red runs:** a ticker newly added to `OPTIONS_SNAPSHOT_SYMBOLS` is missing for the sessions before it, so expect up to three red runs after adding one.
 - **What it doesn't judge:** what its own call did. Landing during a session, or after the bids are gone, is GitHub being late, not a lost day.
 
 It needs the API address and the shared secret on GitHub:
@@ -208,7 +209,7 @@ The live tastytrade overlay (ADR 0009) reads the owner's own funded account, rea
 
 1. **Create the app.** On my.tastytrade.com, open Manage → My Profile → API → OAuth Applications and create a personal application. If the form offers scopes, tick `read` only; enable 2FA if it asks.
 2. **Create the grant.** Click Manage next to the app, then Create Grant, and keep the client ID, client secret and refresh token private. The secret is shown once.
-3. **Write a temporary file.** Open it with `notepad $env:TEMP\tt.env`, put three lines in it (Notepad saves UTF-8 without a byte-order mark), and save:
+3. **Write a temporary file.** Open it with `notepad $env:TEMP\tt.env`, put these three lines in it (Notepad saves UTF-8 without a byte-order mark), save, and close the tab with Ctrl+W, since Windows 11's Notepad keeps open tabs' text in its own files even after the file itself is deleted:
 
    ```
    TASTYTRADE_CLIENT_ID=...

@@ -141,7 +141,7 @@ Decided:
    - **What it holds:** the shared secret, as a Fly secret, and nothing else.
 2. **GitHub's workflow stays, as the backup and the alarm.**
    - **The backup:** it still calls the run, which is idempotent; when GitHub happens to fire it in the evening, it stores the day.
-   - **The alarm:** it then reads `GET /v1/options/snapshots/coverage` and fails only when a configured ticker has no row for one of the last two sessions whose evening is over.
+   - **The alarm:** it then reads `GET /v1/options/snapshots/coverage` and fails only when a configured ticker has no row for one of the last three sessions whose evening is over (three, so a loss stays in view when GitHub skips a day).
    - **When a session counts:** from the midnight (New York) after it. Before then a trigger may still store it; after, nothing can.
    - **What it no longer fails on:** a call landing in a session (`market_open`) or after the bids are gone (`no_usable_quotes`). That's GitHub being late, and those runs had been the failures that said nothing about which day was lost.
 3. **No narrower token yet.** The trigger app sits in the same Fly organization as the API. Anyone who can read its secret can read the API's too, so a separate token would guard against no one new. Revisit with collaborators, as before.

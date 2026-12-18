@@ -15,10 +15,17 @@
 #      stores the day itself (the run is idempotent). What that call did is
 #      logged, never judged: landing during a session or after the bids are
 #      gone is GitHub's lateness, not a lost day.
-#   2. asks which of the last two sessions whose evening is over have their
-#      rows, and fails when a configured ticker (OPTIONS_SNAPSHOT_SYMBOLS)
-#      has none: both triggers missed that evening. Tickers added from page
-#      views are best-effort. The step summary lists what happened.
+#   2. asks which of the last three sessions whose evening is over have
+#      their rows, and fails when a configured ticker (OPTIONS_SNAPSHOT_SYMBOLS)
+#      has none: both triggers missed that evening. Three, so a loss is still
+#      in view when GitHub skips a day, as it did on 14 Dec. A ticker newly
+#      added to the list is missing for the sessions before it: expect up to
+#      three red runs. Tickers added from page views are best-effort. The
+#      step summary lists what happened.
+#
+# GitHub disables a public repository's scheduled workflows after 60 days
+# without a commit (and emails the owner). The Fly trigger keeps running,
+# but the alarm goes quiet: re-enable it in the Actions tab.
 #
 # Times are UTC and off the hour, as when this was the trigger; GitHub fires
 # them hours late anyway. Run it by hand with:  gh workflow run iv-snapshot.yml
@@ -44,11 +51,13 @@ jobs:
   snapshot:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    # The secret goes only on the steps that send it (security.md A04).
     env:
       API_BASE_URL: ${{ vars.API_BASE_URL }}
-      BACKEND_SHARED_SECRET: ${{ secrets.BACKEND_SHARED_SECRET }}
     steps:
       - name: Check the configuration
+        env:
+          BACKEND_SHARED_SECRET: ${{ secrets.BACKEND_SHARED_SECRET }}
         run: |
           if [ -z "$API_BASE_URL" ] || [ -z "$BACKEND_SHARED_SECRET" ]; then
             echo "::error::Set the API_BASE_URL repository variable and the BACKEND_SHARED_SECRET secret (docs/deployment.md)."
@@ -64,18 +73,23 @@ jobs:
         # Logged, not judged: the next step is the check. A 409 means the
         # Fly trigger's run was going at the same moment.
         continue-on-error: true
+        env:
+          BACKEND_SHARED_SECRET: ${{ secrets.BACKEND_SHARED_SECRET }}
         run: |
           # The run stops itself at 300 s; one retry, each attempt capped at
           # 360 s, fits the job's 20 minutes with time left for the check.
-          curl -fsS --retry 1 --retry-delay 20 --max-time 360 -X POST \
+          # --proto: the token goes over HTTPS or not at all.
+          curl -fsS --proto '=https' --retry 1 --retry-delay 20 --max-time 360 -X POST \
             -H "Authorization: Bearer $BACKEND_SHARED_SECRET" \
             "$API_BASE_URL/v1/options/snapshots" -o run.json
 
       - name: Check the last sessions
+        env:
+          BACKEND_SHARED_SECRET: ${{ secrets.BACKEND_SHARED_SECRET }}
         run: |
-          curl -fsS --retry 2 --retry-delay 10 --max-time 60 \
+          curl -fsS --proto '=https' --retry 2 --retry-delay 10 --max-time 60 \
             -H "Authorization: Bearer $BACKEND_SHARED_SECRET" \
-            "$API_BASE_URL/v1/options/snapshots/coverage?sessions=2" -o coverage.json
+            "$API_BASE_URL/v1/options/snapshots/coverage?sessions=3" -o coverage.json
           # The repository is public, and so is this log: it shows counts and
           # configured tickers only. The run's own lists hold the tracked
           # tickers too (the owner's options-page views), so they're never

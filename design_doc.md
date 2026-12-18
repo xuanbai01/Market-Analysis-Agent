@@ -54,7 +54,7 @@ Layering: `router → service → repository / external`. Business logic never l
 - **Postgres on Neon** (managed, autosuspend); schema in `alembic/versions/`.
 - **Disk caches** for SEC responses (filings, XBRL company concepts; 24 h for XBRL).
 - **In-memory TTL caches** for the market strip (5 min quotes, 1 h sentiment) and lenses (24 h), each serving the last good value when a refresh fails.
-- **No Redis, no Celery.** One scheduled job: a GitHub Actions cron calls `POST /v1/options/snapshots` after each US close to record option IVs, which no free source keeps ([ADR 0008](docs/adr/0008-options-from-free-snapshots.md)).
+- **No Redis, no Celery.** One scheduled job: a Fly machine scheduled hourly calls `POST /v1/options/snapshots` each weeknight evening to record option IVs, which no free source keeps; a GitHub Actions cron calls it too and raises the alarm when a session is lost ([ADR 0008](docs/adr/0008-options-from-free-snapshots.md), amended 2026-12: GitHub fired the cron 4 to 24 hours late).
 
 ### Hosting
 
@@ -149,7 +149,7 @@ Non-negotiable; every PR is held to them.
 | Market | `GET /v1/market/{symbol}/prices?range=`, `GET /v1/market/overview`, `POST /v1/market/ingest` | bearer |
 | Market (Phase 1 reads) | `GET /v1/market/{symbol}`, `GET /v1/market/{symbol}/history` | bearer |
 | Lenses | `GET /v1/lens`, `GET /v1/lens/{id}` | bearer |
-| Options | `GET /v1/options/{symbol}`, `GET /v1/options/{symbol}/chain/{expiry}`, `POST /v1/options/snapshots` (the daily cron's target) | bearer; page builds rate-limited per IP |
+| Options | `GET /v1/options/{symbol}`, `GET /v1/options/{symbol}/chain/{expiry}`, `POST /v1/options/snapshots` (the daily triggers' target), `GET /v1/options/snapshots/coverage` (the alarm) | bearer; page builds rate-limited per IP |
 | Demo | `GET /v1/demo`, `/v1/demo/research/{symbol}`, `/v1/demo/market/{symbol}/prices` | **open by design**: stored data for `DEMO_SYMBOLS` only, never generates |
 | Symbols / News | `GET /v1/symbols`, `GET /v1/news`, `GET /v1/news/{id}`, `POST /v1/symbols`, `POST /v1/news/ingest` | bearer |
 

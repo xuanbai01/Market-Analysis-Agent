@@ -157,3 +157,15 @@ Each entry has three parts:
 - Change the reviewer only with numbers. `scripts/ai_review_eval.py` replays past PRs, with `gh workflow run live-eval.yml --ref <branch> -f suite=review`. Grade the findings blind against the code at that commit.
 - Get coverage from several cheap passes at once, not round after round.
 - Every "Not changed" reason cites a line you've just read. A reason from memory is a guess.
+
+### GitHub's cron is not a clock
+
+**Date:** 2026-12-18
+**Context:** The IV snapshot's workflow failed on about half its runs. Its runs started 4 to 24 hours after their cron times, and 9 of 23 sessions were lost before anyone looked.
+**Mistake:**
+- ADR 0008 put a job with a window of a few hours on GitHub's schedule, which only promises "eventually" (8–14 h delays are reported widely).
+- The workflow judged each run, not each session. Its red runs said "the market was open" or "no usable quotes", which pointed at Yahoo and the calendar and named no lost day.
+**Rule:**
+- A job that must run inside a window needs a scheduler that keeps time (here a Fly machine), with the late-but-sure one as backup.
+- Alarm on the outcome (a session without its row), checked from a schedule that tolerates lateness, not on what one run happened to see.
+- When a scheduled job fails "frequently", tabulate every run's start time against its schedule before reading the code.

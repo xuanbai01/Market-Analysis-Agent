@@ -73,7 +73,7 @@ What free data allows, checked 2026-11-14:
    The method has a `method_version` stored on every snapshot row, and the
    raw near-money quotes are stored beside the derived figures, so a later
    method can be recomputed over the whole history.
-3. **One daily job, not a scheduler.** A GitHub Actions cron calls
+3. **One daily job, not a scheduler.** *(Amended 2026-12-18: a Fly machine triggers it; see below.)* A GitHub Actions cron calls
    `POST /v1/options/snapshots` after each US close, with a retry run later
    the same night. The run is idempotent (`ON CONFLICT DO NOTHING` on
    symbol and trading date, the first good row wins). A row is keyed on
@@ -124,3 +124,34 @@ What free data allows, checked 2026-11-14:
 - The history shows the method needs a change: bump `method_version`,
   recompute from the stored quotes, and rank only rows of one version.
 - Someone other than the owner gets access: a narrower token for the cron.
+
+## Amendment, 2026-12-18: a Fly machine triggers the snapshot; GitHub's cron is the backup and the alarm
+
+Decision 3 assumed GitHub's cron runs near its time. It doesn't. From the first scheduled run (16 Nov) to 17 Dec, GitHub fired the 22:17 and 00:47 UTC crons 4 to 24 hours late, and skipped one Monday entirely.
+
+- **A snapshot has a narrow window.** It can only be taken in the session's evening: from the close (plus 20 minutes for the delayed quotes) until Yahoo sets its option bids to zero, about midnight New York. Without a bid there's no IV (decision 2). In the logs every weeknight call before 05:00 UTC found quotes, and every one after 06:00 UTC found none.
+- **The cost:** 9 of the 23 sessions since 16 Nov have no row (23 and 30 Nov, 1 and 7–10 Dec, 14 and 15 Dec). They can't be recovered: no free source keeps the history, and tastytrade's can't be stored (ADR 0009).
+- **The server was fine:** every call that landed in the window stored all its tickers in seconds.
+
+Decided:
+
+1. **The trigger is a Fly machine scheduled hourly,** in its own Fly app (`scripts/snapshot_trigger.sh`, docs/deployment.md §8).
+   - **When it calls:** in the 22:00 UTC hour Monday to Friday and the 00:00 and 02:00 UTC hours Tuesday to Saturday. That's three tries, all after the close and before the bids go, in winter and summer alike. At any other hour it exits without a call, so the API and the database stay asleep.
+   - **What runs there:** only `curl`, with no logic that could fall behind a deploy.
+   - **What it holds:** the shared secret, as a Fly secret, and nothing else.
+2. **GitHub's workflow stays, as the backup and the alarm.**
+   - **The backup:** it still calls the run, which is idempotent; when GitHub happens to fire it in the evening, it stores the day.
+   - **The alarm:** it then reads `GET /v1/options/snapshots/coverage` and fails only when a configured ticker has no row for one of the last two sessions whose evening is over.
+   - **When a session counts:** from the midnight (New York) after it. Before then a trigger may still store it; after, nothing can.
+   - **What it no longer fails on:** a call landing in a session (`market_open`) or after the bids are gone (`no_usable_quotes`). That's GitHub being late, and those runs had been the failures that said nothing about which day was lost.
+3. **No narrower token yet.** The trigger app sits in the same Fly organization as the API. Anyone who can read its secret can read the API's too, so a separate token would guard against no one new. Revisit with collaborators, as before.
+
+### Options not taken
+
+- **An external cron service (cron-job.org).** It's minute-accurate, but the free tier closes the connection after 30 seconds. The run happens inside the request, and Fly's auto-stop counts connections, so a longer run could be stopped partway. It also puts a credential with a third party.
+- **More GitHub cron slots.** With delays of up to a day, more slots cut the noise, not the losses.
+- **A scheduled machine in the API's own app,** running the snapshot in-process. That needs no copy of the secret, but a machine made by hand has to be moved to each deploy's image beside the ones `fly deploy` manages: a step to forget, after which the snapshot runs old code.
+
+### Revisit when
+
+- Fly's scheduler proves unreliable too: the alarm will show it. An always-on machine running a crontab costs about $2 a month.

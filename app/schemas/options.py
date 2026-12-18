@@ -15,8 +15,8 @@ class FailedTicker(BaseModel):
 
 
 class SnapshotRun(BaseModel):
-    """What one daily IV snapshot run did. The cron fails the job on
-    ``market_open``, on no targets, and on any ``missing`` ticker."""
+    """What one daily IV snapshot run did. Its triggers only log it; the
+    alarm is ``SnapshotCoverage``, which judges sessions, not runs."""
 
     status: Literal["ok", "no_new_session", "market_open"]
     session_date: date | None = Field(description="the trading day the run snapshots; None while the market is open")
@@ -38,6 +38,21 @@ class SnapshotRun(BaseModel):
     totals_written: list[str] = Field(default_factory=list, description="whole-chain open interest stored (OPTIONS_FULL_CHAIN_SYMBOLS)")
     totals_skipped: list[str] = Field(default_factory=list, description="whole-chain totals already stored for this trading day")
     totals_deferred: list[str] = Field(default_factory=list, description="whole-chain totals not reached: throttled or out of time")
+
+
+class SessionCoverage(BaseModel):
+    session_date: date
+    stored: list[str] = Field(description="every ticker with a row for the session, configured or tracked")
+    missing: list[str] = Field(description="configured tickers (OPTIONS_SNAPSHOT_SYMBOLS) with no row: a day lost")
+
+
+class SnapshotCoverage(BaseModel):
+    """Whether the last sessions' snapshots were stored: the cron's alarm.
+    A session counts from the midnight (New York) after it, once every
+    trigger of its evening has run."""
+
+    configured: list[str]
+    sessions: list[SessionCoverage] = Field(description="newest first")
 
 
 # ── The options page (GET /v1/options/{symbol}) ───────────────────────

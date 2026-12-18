@@ -1,0 +1,4 @@
+# Shell scripts run on Linux (the snapshot trigger on a Fly machine, the
+# database init scripts in a container): a Windows checkout must not give
+# them CRLF line endings.
+*.sh text eol=lf

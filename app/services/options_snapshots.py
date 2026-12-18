@@ -1,12 +1,18 @@
 """
-The daily IV snapshot run (ADR 0008).
+The daily IV snapshot run (ADR 0008, amended 2026-12).
 
-A GitHub Actions cron calls ``POST /v1/options/snapshots`` after each US
-close, and once more later the same night. Each run stores one row per
-ticker for the last completed session, and only rows not stored yet: a
-weekend or holiday run, or the retry after a good run, writes nothing
-(``no_new_session``). While the market is open it refuses
-(``market_open``): the day's figures aren't settled.
+A Fly machine (``scripts/snapshot_trigger.sh``) calls
+``POST /v1/options/snapshots`` three times each weeknight evening, and a
+GitHub Actions cron calls it too, whenever GitHub gets round to it. Each
+run stores one row per ticker for the last completed session, and only
+rows not stored yet: a weekend or holiday run, or a call after a good
+run, writes nothing (``no_new_session``). While the market is open it
+refuses (``market_open``): the day's figures aren't settled. A call
+after Yahoo clears its bids (about midnight New York) stores nothing
+(``no_usable_quotes``): the evening is the only chance.
+
+``coverage`` is the alarm: which configured tickers have no row for the
+last sessions whose evening is over. GitHub's workflow fails on one.
 
 Tickers: ``OPTIONS_SNAPSHOT_SYMBOLS``, then the symbols whose options page
 was opened in the last 60 days, at most 30. After the snapshots, the run
@@ -36,7 +42,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.observability import log_external_call
 from app.core.settings import settings
-from app.schemas.options import FailedTicker, SnapshotRun
+from app.schemas.options import FailedTicker, SessionCoverage, SnapshotCoverage, SnapshotRun
 from app.services import market_calendar as mc
 from app.services import options_chain
 from app.services import options_metrics as om
@@ -50,12 +56,12 @@ TRACKED_DAYS = 60
 TIME_BUDGET_SECONDS = 300
 RATE_LIMIT_PAUSE_SECONDS = 30
 TOTALS_HISTORY = "5d"  # fetch_chain reads daily closes too; the totals need none
-# A stored totals row is never updated, so the cron's first run (22:17 UTC,
-# 1-2 h after the close) leaves a short read to its night run (00:47 UTC,
-# 3 h 47 min or more after), which stores whatever it reads with the count
-# of expiries read: a ticker Yahoo always reads short still gets its row,
-# and the page says how many expiries it covers. (On a 1 pm half day the
-# first run is already past this, so there's no second try.)
+# A stored totals row is never updated, so an early call (the trigger's
+# 22:00 UTC hour, 1-2 h after the close) leaves a short read to a later
+# one (its 02:00 UTC hour is 5 h or more after the close), which stores
+# whatever it reads with the count of expiries read: a ticker Yahoo always
+# reads short still gets its row, and the page says how many expiries it
+# covers. (After a 1 pm half day every call is already past this.)
 KEEP_SHORT_READ_AFTER = timedelta(hours=3, minutes=30)
 _SHORT_READS = frozenset({"partial", "unread"})
 _SYMBOL = re.compile(r"^[A-Z][A-Z0-9.\-]{0,9}$")
@@ -192,6 +198,41 @@ async def _insert(session: AsyncSession, row: dict[str, Any], write: Any = None)
             raise
         await session.rollback()
         return await write(session, row)
+
+
+def due_sessions(now: datetime, count: int) -> list[date]:
+    """The last ``count`` sessions whose evening is over, newest first.
+
+    A session's snapshot can only be taken in its evening: from the close
+    until Yahoo clears its bids, about midnight New York, which is also
+    after the trigger's last hour. From that midnight on, a session
+    without its row is a day lost; before it, it may still be written."""
+    day = mc.latest_completed_session(now)
+    if day == now.astimezone(mc.ET).date():
+        day = mc.previous_session(day)
+    days = [day]
+    while len(days) < count:
+        days.append(mc.previous_session(days[-1]))
+    return days
+
+
+async def coverage(session: AsyncSession, count: int, *, now: datetime | None = None) -> SnapshotCoverage:
+    """Which configured tickers have no row for each of the last ``count``
+    sessions whose evening is over."""
+    days = due_sessions(now or _now(), count)
+    stored = await store.stored_by_session(session, days)
+    configured = parse_symbols(settings.OPTIONS_SNAPSHOT_SYMBOLS)
+    return SnapshotCoverage(
+        configured=configured,
+        sessions=[
+            SessionCoverage(
+                session_date=day,
+                stored=sorted(stored.get(day, set())),
+                missing=[s for s in configured if s not in stored.get(day, set())],
+            )
+            for day in days
+        ],
+    )
 
 
 async def run_snapshots(session: AsyncSession, *, now: datetime | None = None) -> SnapshotRun:

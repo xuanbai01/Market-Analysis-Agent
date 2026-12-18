@@ -29,6 +29,21 @@ async def stored_symbols(session: AsyncSession, trade_date: date) -> set[str]:
     return symbols
 
 
+async def stored_by_session(session: AsyncSession, trade_dates: list[date]) -> dict[date, set[str]]:
+    """The symbols stored for each of ``trade_dates``; a date with none is left out."""
+    with log_external_call("db.option_iv_snapshots.coverage", {"sessions": len(trade_dates)}) as call:
+        result = await session.execute(
+            select(OptionIvSnapshot.trade_date, OptionIvSnapshot.symbol).where(
+                OptionIvSnapshot.trade_date.in_(trade_dates)
+            )
+        )
+        stored: dict[date, set[str]] = {}
+        for trade_date, symbol in result.all():
+            stored.setdefault(trade_date, set()).add(symbol)
+        call.record_output({"rows": sum(len(symbols) for symbols in stored.values())})
+    return stored
+
+
 async def tracked_symbols(session: AsyncSession, since: datetime) -> list[str]:
     """Symbols whose options page was opened since ``since``, most recent first."""
     result = await session.execute(

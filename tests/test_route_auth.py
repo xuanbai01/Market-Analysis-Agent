@@ -38,7 +38,7 @@ from app.core.auth import require_shared_secret
 from app.main import app
 from app.schemas.lens import LensReport
 from app.schemas.market_overview import MarketOverview
-from app.schemas.options import SnapshotRun
+from app.schemas.options import SnapshotCoverage, SnapshotRun
 from app.services.lens_catalog import CAPEX
 
 _SECRET = "the-secret"
@@ -54,6 +54,7 @@ _GATED_CALLS: list[tuple[str, str, dict[str, Any] | None]] = [
     ("POST", "/v1/news/ingest", None),
     ("POST", "/v1/symbols", {"symbol": "AAPL", "name": "Apple Inc."}),
     ("POST", "/v1/options/snapshots", None),
+    ("GET", "/v1/options/snapshots/coverage", None),
     ("GET", "/v1/options/SPY", None),
     ("GET", "/v1/options/SPY/chain/2026-12-18", None),
 ]
@@ -107,6 +108,9 @@ async def client(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[AsyncClient]:
             no_options=[], no_usable_quotes=[], failed=[], deferred=[], duration_ms=0.0,
         )
 
+    async def _coverage(_session: Any, _count: int) -> SnapshotCoverage:
+        return SnapshotCoverage(configured=[], sessions=[])
+
     async def _options_report(_session: Any, symbol: str, *, track: bool = True) -> Any:
         from tests.test_options_routes import _report
 
@@ -119,6 +123,7 @@ async def client(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[AsyncClient]:
 
     app.dependency_overrides[get_session] = _session
     monkeypatch.setattr(options_router, "run_snapshots", _snapshots)
+    monkeypatch.setattr(options_router, "coverage", _coverage)
     monkeypatch.setattr(options_router, "get_report", _options_report)
     monkeypatch.setattr(options_router, "get_chain", _options_chain)
     monkeypatch.setattr(options_router, "is_fresh", lambda _s: True)

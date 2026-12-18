@@ -16,8 +16,8 @@ from app.services import options_snapshots as snaps
 
 SATURDAY = datetime(2026, 11, 14, 17, tzinfo=UTC)  # after Friday 13 Nov's session
 FRIDAY = date(2026, 11, 13)
-FIRST_RUN = datetime(2026, 11, 13, 22, 17, tzinfo=UTC)  # the cron's first run, 1 h 17 min after the close
-NIGHT_RUN = datetime(2026, 11, 14, 0, 47, tzinfo=UTC)  # its retry, 3 h 47 min after
+FIRST_RUN = datetime(2026, 11, 13, 22, 17, tzinfo=UTC)  # an early call, 1 h 17 min after the close
+NIGHT_RUN = datetime(2026, 11, 14, 0, 47, tzinfo=UTC)  # a later one, 3 h 47 min after
 
 
 class _Session:
@@ -585,6 +585,12 @@ THURSDAY = date(2026, 11, 12)
         (datetime(2026, 11, 16, 16, tzinfo=UTC), [FRIDAY, THURSDAY]),  # during Monday's session
         # The day after Thanksgiving: Thursday 26 Nov was a holiday.
         (datetime(2026, 11, 27, 15, tzinfo=UTC), [date(2026, 11, 25), date(2026, 11, 24)]),
+        # ... a half day: closed at 13:00, but its evening runs to midnight all the same.
+        (datetime(2026, 11, 27, 19, tzinfo=UTC), [date(2026, 11, 25), date(2026, 11, 24)]),
+        (datetime(2026, 11, 28, 5, 0, tzinfo=UTC), [date(2026, 11, 27), date(2026, 11, 25)]),
+        # Summer: midnight New York is 04:00 UTC. Friday 3 July is Independence Day, observed.
+        (datetime(2026, 7, 8, 3, 59, tzinfo=UTC), [date(2026, 7, 6), date(2026, 7, 2)]),
+        (datetime(2026, 7, 8, 4, 0, tzinfo=UTC), [date(2026, 7, 7), date(2026, 7, 6)]),
     ],
 )
 def test_a_session_counts_from_the_midnight_after_it(now: datetime, expected: list[date]) -> None:

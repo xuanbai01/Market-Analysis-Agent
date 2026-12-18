@@ -20,11 +20,11 @@ reads the whole chain of each ``OPTIONS_FULL_CHAIN_SYMBOLS`` ticker (one
 Yahoo call per listed expiry) and stores its total open interest
 (``option_oi_totals``): last, so the slower reads never cost a snapshot,
 under the same time budget and throttle pause. Totals are best-effort:
-the cron fails only on a missing snapshot.
+the alarm counts only snapshots.
 
 One ticker's failure is its own: the others still run. Yahoo throttling
 pauses the run once for 30 seconds; a second throttle defers the rest to
-the retry run. The run stops after 300 seconds. No database connection
+the trigger's next call. The run stops after 300 seconds. No database connection
 is held while Yahoo is fetched, and the fetch and the math run on the
 options thread, off the event loop.
 """
@@ -311,7 +311,7 @@ async def _run(session: AsyncSession, now: datetime) -> SnapshotRun:
         keep_short = now - quoted_at >= KEEP_SHORT_READ_AFTER
         await _run_totals(session, totals_pending, session_date, quoted_at, keep_short, started, paused, lists, failed)
     else:
-        lists["totals_deferred"] = totals_pending  # throttled or out of time already: the retry run reads them
+        lists["totals_deferred"] = totals_pending  # throttled or out of time already: a later call reads them
     return finish("ok", session_date, symbols)
 
 
@@ -328,7 +328,7 @@ async def _run_totals(
 ) -> None:
     """The whole-chain totals, after the snapshots, under the run's budget
     and its one throttle pause (``paused``: already used by the snapshots).
-    A short read waits for the night run unless ``keep_short``."""
+    A short read waits for a later call unless ``keep_short``."""
     i = 0
     while i < len(pending):
         symbol = pending[i]
@@ -338,7 +338,7 @@ async def _run_totals(
         try:
             status, row = await _on_options_thread(chain_totals_one, symbol, session_date, quoted_at)
             if status in _SHORT_READS and not keep_short:
-                lists["totals_deferred"].append(symbol)  # the night run reads it again
+                lists["totals_deferred"].append(symbol)  # a later call reads it again
             elif row is None:
                 failed.append(FailedTicker(symbol=symbol, reason=f"totals: {status}"))
             elif await _insert(session, row, store.insert_totals):

@@ -97,5 +97,7 @@ def test_missing_configuration_is_named_and_calls_nothing(tmp_path: Path, missin
 
 def test_the_secret_is_never_printed(tmp_path: Path) -> None:
     for clock, curl_exit in (("22 1", 0), ("22 1", 7), ("15 3", 0)):
-        result, _calls = _run(tmp_path, clock, curl_exit=curl_exit)
+        result, calls = _run(tmp_path, clock, curl_exit=curl_exit)
         assert SECRET not in result.stdout + result.stderr
+        # The real curl would print the request's headers, the secret included.
+        assert not {"-v", "--verbose", "--trace", "--trace-ascii", "-i", "--include"} & set(calls)

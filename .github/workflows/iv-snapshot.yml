@@ -120,6 +120,6 @@ jobs:
           fi
           lost=$(jq -r '[.sessions[] | select(.missing | length > 0) | "\(.session_date) (\(.missing | join(", ")))"] | join("; ")' coverage.json)
           if [ -n "$lost" ]; then
-            echo "::error::No snapshot for $lost: both triggers missed that evening. Check the Fly trigger's log (docs/deployment.md §8)."
+            echo "::error::No snapshot for $lost. Either both triggers missed that evening (check the Fly trigger's log, docs/deployment.md §8), or a configured ticker can't be snapshotted (the run's no-options and no-usable-quotes counts above, and the API's log)."
             exit 1
           fi

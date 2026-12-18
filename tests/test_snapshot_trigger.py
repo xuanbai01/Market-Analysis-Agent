@@ -77,6 +77,23 @@ def test_stays_quiet_at_any_other_hour(tmp_path: Path, clock: str) -> None:
     assert "not due" in result.stdout
 
 
+@pytest.mark.parametrize("clock", ["22", "", "22 %u", "2 3", "22 8", "xx 3"])
+def test_a_clock_it_cannot_read_is_named_and_calls_nothing(tmp_path: Path, clock: str) -> None:
+    """DeepSeek on #144: a date that printed %u literally, or a bad
+    TRIGGER_CLOCK, should say so in the log, not raise a shell error."""
+    result, calls = _run(tmp_path, clock, ANY_HOUR="")
+    assert result.returncode == 0
+    assert calls == []
+    assert "can't read the clock" in result.stdout
+    assert result.stderr == ""
+
+
+def test_a_trailing_slash_on_the_address_is_dropped(tmp_path: Path) -> None:
+    """DeepSeek on #144: `https://host/` would post to `//v1/...`."""
+    _result, calls = _run(tmp_path, "22 1", API_BASE_URL=f"{URL}/")
+    assert f"{URL}/v1/options/snapshots" in calls
+
+
 def test_any_hour_forces_a_call_for_the_first_check(tmp_path: Path) -> None:
     _result, calls = _run(tmp_path, "15 3", ANY_HOUR="1")
     assert f"{URL}/v1/options/snapshots" in calls

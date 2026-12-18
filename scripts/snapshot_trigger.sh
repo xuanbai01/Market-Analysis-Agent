@@ -11,7 +11,7 @@
 # and as the alarm (.github/workflows/iv-snapshot.yml).
 #
 # Hours (UTC): 22 on Monday to Friday, 00 and 02 on Tuesday to Saturday.
-# That is 17:00-22:59 in New York in winter and 18:00-23:59 in summer: after
+# That is 17:00-21:59 in New York in winter and 18:00-22:59 in summer: after
 # the close (16:00, or 13:00 on a half day) and before Yahoo clears its bids.
 # The run is idempotent: a holiday, or a session already stored, costs one
 # database read ("no_new_session").
@@ -25,7 +25,15 @@
 # ("HH D": UTC hour, ISO weekday) stands in for the clock in tests.
 set -u
 
-clock=${TRIGGER_CLOCK:-$(date -u '+%H %u')}
+clock=${TRIGGER_CLOCK-$(date -u '+%H %u')}
+case "$clock" in
+  [0-2][0-9]" "[1-7]) ;;
+  *)
+    # A date without %u, or a bad TRIGGER_CLOCK: say so, call nothing.
+    echo "snapshot trigger: can't read the clock (got '$clock'); nothing called"
+    exit 0
+    ;;
+esac
 hour=${clock% *}
 day=${clock#* }
 
@@ -47,6 +55,7 @@ if [ -n "$unset_names" ]; then
   exit 0
 fi
 
+base=${API_BASE_URL%/}
 echo "snapshot trigger: calling the run at ${hour}:00 UTC"
 # The run stops itself at 300 s; one retry if the API was waking up.
 # -q first: no .curlrc can add verbose output (which would print the
@@ -54,7 +63,7 @@ echo "snapshot trigger: calling the run at ${hour}:00 UTC"
 if ! curl -q -sS --proto '=https' --retry 1 --retry-connrefused --retry-delay 20 --max-time 360 -X POST \
   -H "Authorization: Bearer $BACKEND_SHARED_SECRET" \
   -w '\nsnapshot trigger: HTTP %{http_code}\n' \
-  "$API_BASE_URL/v1/options/snapshots"; then
+  "$base/v1/options/snapshots"; then
   echo "snapshot trigger: the call failed"
 fi
 exit 0

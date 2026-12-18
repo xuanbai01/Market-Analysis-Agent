@@ -619,7 +619,7 @@ async def test_coverage_names_the_configured_tickers_missing_from_each_session(
     assert asked == [[FRIDAY, THURSDAY, date(2026, 11, 11)]]
     assert result.configured == ["QQQ", "SPY", "NVDA"]
     assert [(s.session_date, s.stored, s.missing) for s in result.sessions] == [
-        (FRIDAY, ["KO", "NVDA", "QQQ", "SPY"], []),
-        (THURSDAY, ["QQQ"], ["SPY", "NVDA"]),
-        (date(2026, 11, 11), [], ["QQQ", "SPY", "NVDA"]),
+        (FRIDAY, 4, []),
+        (THURSDAY, 1, ["SPY", "NVDA"]),
+        (date(2026, 11, 11), 0, ["QQQ", "SPY", "NVDA"]),
     ]

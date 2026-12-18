@@ -76,28 +76,29 @@ jobs:
           curl -fsS --retry 2 --retry-delay 10 --max-time 60 \
             -H "Authorization: Bearer $BACKEND_SHARED_SECRET" \
             "$API_BASE_URL/v1/options/snapshots/coverage?sessions=2" -o coverage.json
+          # The repository is public, and so is this log: it shows counts and
+          # configured tickers only. The run's own lists hold the tracked
+          # tickers too (the owner's options-page views), so they're never
+          # printed; coverage.json counts them without names.
           jq . coverage.json
-          called=no
           if [ -s run.json ] && jq -e .status run.json > /dev/null 2>&1; then
-            called=yes
-            jq . run.json
+            count() { jq "[.$1[]?] | length" run.json; }
+            call="This run's call: $(jq -r .status run.json) ($(jq -r '.session_date // "no session"' run.json))."
+            call="$call Written $(count written), already stored $(count skipped), no usable quotes $(count no_usable_quotes),"
+            call="$call failed $(count failed), deferred $(count deferred)."
+            call="$call Whole-chain open interest: $(count totals_written) written, $(count totals_deferred) deferred."
+          else
+            call="This run's call failed; the check below still stands."
           fi
+          echo "$call"
           {
             echo "### IV snapshot"
             echo ""
-            if [ "$called" = yes ]; then
-              count() { jq "[.$1[]?] | length" run.json; }
-              echo "This run's call: $(jq -r .status run.json) ($(jq -r '.session_date // "no session"' run.json))." \
-                "Written $(count written), already stored $(count skipped), no usable quotes $(count no_usable_quotes)," \
-                "failed $(count failed), deferred $(count deferred)." \
-                "Whole-chain open interest: $(count totals_written) written, $(count totals_deferred) deferred."
-            else
-              echo "This run's call failed; the check below still stands."
-            fi
+            echo "$call"
             echo ""
-            echo "| session | stored | missing |"
+            echo "| session | rows stored | configured tickers missing |"
             echo "|---|---|---|"
-            jq -r '.sessions[] | "| \(.session_date) | \(.stored | join(", ")) | \(.missing | join(", ")) |"' coverage.json
+            jq -r '.sessions[] | "| \(.session_date) | \(.stored) | \(.missing | join(", ")) |"' coverage.json
           } >> "$GITHUB_STEP_SUMMARY"
           if [ "$(jq '.configured | length' coverage.json)" -eq 0 ]; then
             echo "::error::No configured tickers: is OPTIONS_SNAPSHOT_SYMBOLS set?"

@@ -149,16 +149,18 @@ async def test_the_coverage_route_names_a_lost_session_end_to_end(
     monkeypatch.setattr(snaps, "_now", lambda: datetime(2026, 11, 16, 16, tzinfo=UTC))  # Monday, in session
     await store.insert_snapshot(db_session, _row("SPY", FRIDAY))
     await store.insert_snapshot(db_session, _row("QQQ", FRIDAY))
+    await store.insert_snapshot(db_session, _row("KO", FRIDAY))  # tracked: counted, never named
     await store.insert_snapshot(db_session, _row("SPY", FRIDAY - timedelta(days=1)))
 
     response = await client.get("/v1/options/snapshots/coverage", params={"sessions": 2})
+    assert "KO" not in response.text
 
     assert response.status_code == 200
     assert response.json() == {
         "configured": ["SPY", "QQQ"],
         "sessions": [
-            {"session_date": "2026-11-13", "stored": ["QQQ", "SPY"], "missing": []},
-            {"session_date": "2026-11-12", "stored": ["SPY"], "missing": ["QQQ"]},
+            {"session_date": "2026-11-13", "stored": 3, "missing": []},
+            {"session_date": "2026-11-12", "stored": 1, "missing": ["QQQ"]},
         ],
     }
 

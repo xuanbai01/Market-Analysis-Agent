@@ -42,7 +42,12 @@ class SnapshotRun(BaseModel):
 
 class SessionCoverage(BaseModel):
     session_date: date
-    stored: list[str] = Field(description="every ticker with a row for the session, configured or tracked")
+    stored: int = Field(
+        description=(
+            "how many tickers have a row for the session, configured or tracked: a count, not names, "
+            "since the workflow's log is public and tracked tickers are the owner's page views"
+        )
+    )
     missing: list[str] = Field(description="configured tickers (OPTIONS_SNAPSHOT_SYMBOLS) with no row: a day lost")
 
 

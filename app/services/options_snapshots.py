@@ -227,7 +227,7 @@ async def coverage(session: AsyncSession, count: int, *, now: datetime | None = 
         sessions=[
             SessionCoverage(
                 session_date=day,
-                stored=sorted(stored.get(day, set())),
+                stored=len(stored.get(day, set())),
                 missing=[s for s in configured if s not in stored.get(day, set())],
             )
             for day in days

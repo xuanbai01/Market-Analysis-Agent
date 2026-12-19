@@ -14,6 +14,7 @@ import asyncio
 import logging
 from collections.abc import AsyncIterator
 from pathlib import Path
+from typing import Any
 
 import pytest
 import pytest_asyncio
@@ -27,6 +28,7 @@ from app.core import settings as settings_module
 from app.core.settings import Settings
 from app.main import app
 from app.services import tastytrade_client
+from tests.route_walk import served_routes
 
 _SHARED = "the-shared-secret"
 _OWNER = "owner-key-7f3a9c41d2-5b8e60c4aa19f3d7"  # distinctive: checked absent from every log line
@@ -238,7 +240,7 @@ def test_a_weak_owner_setup_refuses_to_start(overrides: dict[str, object], probl
     Settings(_env_file=None)  # and so is none
 
 
-def _depends_on(route: APIRoute, dependency: object) -> bool:
+def _depends_on(route: Any, dependency: object) -> bool:
     stack = list(route.dependant.dependencies)
     while stack:
         dep = stack.pop()
@@ -256,10 +258,10 @@ _OWNER_PATHS = {"/v1/owner/status", "/v1/owner/positions", "/v1/owner/trades", "
 
 
 def test_every_owner_route_takes_the_owner_key_and_is_exactly_these() -> None:
-    routes = [r for r in app.routes if getattr(r, "path", "").startswith("/v1/owner")]
-    assert all(isinstance(r, APIRoute) for r in routes)  # no websocket or mount slips past the pin
+    routes = [r for r in served_routes(app) if (r.path or "").startswith("/v1/owner")]
+    # No websocket or plain route slips past the pin.
+    assert all(isinstance(r.original_route, APIRoute) for r in routes)
     assert {r.path for r in routes} == _OWNER_PATHS
     for route in routes:
-        assert isinstance(route, APIRoute)
         assert _depends_on(route, require_owner), route.path
         assert route.methods == {"GET"}, route.path

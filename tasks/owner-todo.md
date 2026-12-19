@@ -4,8 +4,8 @@
 
 GitHub ran the snapshot hours late and 9 sessions were lost; a small Fly machine triggers it now. Either do it yourself, or run `fly auth login` and ask Claude to run the steps (the shared secret in step 2 stays yours to paste).
 
-- [ ] **Create the trigger app and give it the shared secret:** [docs/deployment.md §8](../docs/deployment.md) steps 1–2.
-- [ ] **Check it once and schedule it:** steps 3–4. The check's log should end in `snapshot trigger: HTTP 200`.
+- [x] **Create the trigger app and give it the shared secret:** *(done 2026-12-19: Claude created the app, you imported the secret, and its digest matches the API's)* [docs/deployment.md §8](../docs/deployment.md) steps 1–2.
+- [x] **Check it once and schedule it:** *(done 2026-12-19 by Claude: the check answered `HTTP 200`, and machine `080e65dec92628` runs hourly)* steps 3–4. The check's log should end in `snapshot trigger: HTTP 200`.
 
 These are the steps only you can do. Claude can't do them, because each one involves a secret or your own account. Work through them in order. Claude ticks each one off here once you say it's done.
 

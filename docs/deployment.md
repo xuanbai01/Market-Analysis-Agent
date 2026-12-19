@@ -174,7 +174,8 @@ Each session's option IVs can only be snapshotted in its evening: from the close
    ```
 
    The log should end in `snapshot trigger: HTTP 200`. During market hours the answer is `market_open`; after the close the run takes the day.
-   - **HTTP 401:** the secret doesn't match the API's.
+   - **HTTP 401:** the secret doesn't match the API's. To compare without seeing either value, run `fly secrets list` on both apps: the digests for `BACKEND_SHARED_SECRET` match when it's right. Before the first machine it says "Staged"; a new machine still gets it.
+   - **"can't read the clock":** the image's `date` prints something other than `HH D`. curlimages/curl 8.18.0's does (checked 2026-12-19).
    - **"BACKEND_SHARED_SECRET not set":** the import didn't reach the app. `fly secrets list -a market-analysis-iv-trigger` should list it.
 
 4. **Schedule it.** It costs well under a cent a month.

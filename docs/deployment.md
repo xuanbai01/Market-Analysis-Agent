@@ -359,7 +359,7 @@ yfinance returned an empty DataFrame. yfinance has been brittle against Yahoo's 
 uv run python -c "import yfinance as yf; print(len(yf.Ticker('NVDA').history(period='1y')))"
 ```
 
-Expect ~250. If you see 0 + a `possibly delisted` message, your pin is stale: `uv add "yfinance>=1.0"` and update the Dockerfile to match.
+Expect ~250. If you see 0 + a `possibly delisted` message, your pin is stale: `uv add "yfinance>=1.0"`, then `uv export --frozen --no-dev --no-emit-project --format requirements-txt -o requirements.txt` so the image follows.
 
 ### Health check fails immediately after deploy
 

@@ -70,7 +70,7 @@ uv run pytest -m live_llm tests/evals -s
 - **A report looks stale.** Reports are cached for 7 days. Use `?refresh=true`, or set `RESEARCH_CACHE_MAX_AGE_HOURS=0` while debugging.
 - **The dashboard shows impossible data.** Browser extensions can rewrite responses; retry in a private window before debugging the backend.
 - **Vite serves stale code in a `.claude/worktrees/...` checkout.** The file watcher misses edits there; trust `npm test` + `npm run build` (see `tasks/lessons.md`).
-- **Tests pass locally but the deploy breaks.** The Dockerfile installs its own dependency list; add new runtime deps there too (`tests/test_dockerfile_deps.py` enforces it, and CI boots the image).
+- **Tests pass locally but the deploy breaks.** The Dockerfile installs `requirements.txt`, the lock's export: after changing dependencies, run `uv export --frozen --no-dev --no-emit-project --format requirements-txt -o requirements.txt` (`tests/test_dockerfile_deps.py` enforces it, and CI boots the image).
 
 ## What's next
 

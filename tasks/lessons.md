@@ -85,7 +85,7 @@ Each entry has three parts:
 **Date:** 2026-11-08
 **Context:** About to merge the DeepSeek provider PR (#65), which added `openai` to `pyproject.toml` / `uv.lock`. Local tests and CI were green.
 **Mistake:** the Dockerfile `pip install`s a hand-maintained pin list and never reads pyproject, so CI (which runs `uv sync`) can't see what the image lacks. Merging would have pushed an image without `openai` to Fly and crashed the app on import. The list had already drifted: `lxml` and `beautifulsoup4` were pinned in pyproject months earlier but never added — bs4 only arrived via yfinance, and without lxml yfinance's earnings scraping returns empty frames, so production earnings history was probably silently empty.
-**Rule:** when adding a runtime dependency, add it to the Dockerfile in the same commit — `tests/test_dockerfile_deps.py` now fails CI on any drift. Before merging anything that changes dependencies, build the image and boot it (`docker build` + `docker run`, hit `/v1/health`); green CI only proves the uv environment.
+**Rule:** when adding a runtime dependency, add it to the Dockerfile in the same commit — `tests/test_dockerfile_deps.py` now fails CI on any drift. Before merging anything that changes dependencies, build the image and boot it (`docker build` + `docker run`, hit `/v1/health`); green CI only proves the uv environment. *(Superseded 2026-12-19: the image now installs the lock's export, next lesson.)*
 
 ### A command handed to the owner runs in Windows PowerShell, not Git Bash
 
@@ -169,3 +169,13 @@ Each entry has three parts:
 - A job that must run inside a window needs a scheduler that keeps time (here a Fly machine), with the late-but-sure one as backup.
 - Alarm on the outcome (a session without its row), checked from a schedule that tolerates lateness, not on what one run happened to see.
 - When a scheduled job fails "frequently", tabulate every run's start time against its schedule before reading the code.
+
+### Pinning the direct dependencies isn't pinning what ships
+
+**Date:** 2026-12-19
+**Context:** Dependabot's first scan flagged 82 alerts on `uv.lock`, two of them critical (`certifi`, `anyio`).
+**Mistake:** the Dockerfile installed only the ~17 direct pins and let pip pick every sub-library at build time. Production differed from the lock on 34 of its 65 packages (`python-dateutil` by a major version): CI tested one set of libraries and production ran another. The two critical alerts were already fixed in production, while three real ones (`starlette`, `lxml`, `python-dotenv`) weren't. On production's Starlette a crafted Host header dropped `Cache-Control: no-store` from owner responses, because the middleware read `request.url.path`.
+**Rule:**
+- Ship the lock: the image installs `uv.lock`'s hashed export (`requirements.txt`) and nothing else, so CI tests what production runs and the lock's alerts are production's.
+- Before judging an alert, compare the lock with what's live (`fly ssh console -C "pip list --format=freeze"`).
+- A security check on a request's path reads `scope["path"]`, the path the router matched, never `request.url`, which is built from client headers.

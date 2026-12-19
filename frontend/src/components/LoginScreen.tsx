@@ -17,7 +17,7 @@
  * is the design. If you don't want to be remembered, close the tab.
  */
 import { useEffect, useState, type FormEvent } from "react";
-import { Link } from "react-router-dom";
+import { Link } from "react-router";
 import { ApiError, fetchDemoIndex, probeAuth } from "../lib/api";
 import { setStoredToken } from "../lib/auth";
 import { clearOwnerKey } from "../lib/owner";

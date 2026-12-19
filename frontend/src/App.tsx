@@ -19,7 +19,7 @@
  * snappier and gives Phase 4.8 / future phases plenty of headroom.
  */
 import { Suspense, useEffect, useState } from "react";
-import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
+import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from "react-router";
 
 import { AppShell } from "./components/AppShell";
 import { LandingPage } from "./components/LandingPage";

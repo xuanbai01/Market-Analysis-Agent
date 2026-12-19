@@ -101,7 +101,7 @@ describe("BusinessCard — long summaries", () => {
 // 2026-11 layout pass — the comparison set, as links to each peer.
 describe("BusinessCard — peers", () => {
   it("shows the sector and links each peer to its dashboard", async () => {
-    const { MemoryRouter } = await import("react-router-dom");
+    const { MemoryRouter } = await import("react-router");
     render(
       <MemoryRouter>
         <BusinessCard ticker="KO" section={section(FULL)} sector="consumer_staples" peers={["PEP", "PG"]} />

@@ -3,7 +3,7 @@
  * opens its lens.
  */
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "react-router-dom";
+import { Link } from "react-router";
 
 import { listLenses } from "../../lib/api";
 import { ROUTES } from "../../lib/routes";

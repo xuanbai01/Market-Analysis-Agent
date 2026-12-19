@@ -22,7 +22,7 @@
  */
 import { useEffect } from "react";
 import { useQueries } from "@tanstack/react-query";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router";
 
 import { ApiError, fetchResearchReport } from "../../lib/api";
 import { clearStoredToken } from "../../lib/auth";

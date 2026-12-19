@@ -14,7 +14,7 @@
  */
 import { Suspense, useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Outlet, useLocation, useMatch, useNavigate } from "react-router-dom";
+import { Outlet, useLocation, useMatch, useNavigate } from "react-router";
 
 import { clearStoredToken } from "../lib/auth";
 import { clearOwnerKey, useOwnerKey } from "../lib/owner";

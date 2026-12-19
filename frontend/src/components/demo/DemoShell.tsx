@@ -6,7 +6,7 @@
  * sign-in. Everything inside reads through the open demo routes.
  */
 import { useQuery } from "@tanstack/react-query";
-import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
+import { Link, NavLink, Outlet, useLocation } from "react-router";
 
 import { fetchDemoIndex } from "../../lib/api";
 import { DemoContext } from "../../lib/demo";

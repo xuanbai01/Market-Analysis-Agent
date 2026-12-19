@@ -37,3 +37,20 @@ The owner pages answer 404 until this is set.
 - [ ] **Look at the IV history panel** on an options page (with the owner key): IV and RV20 over a year, three years or all, from your tastytrade account.
 - [ ] **Read every expiry** on an options page (the button in "Every expiry · tastytrade live"), and compare a few open interest figures with tastytrade's app.
 - [x] **Leave the probe to Claude.** *(done 2026-11-16, 10:04 ET: the quotes are real-time, about a second old, and the IVs come as fractions; tasks/todo.md has the rest)* During the session it reads real-time quote ages, and whether tastytrade's IVs come as fractions. You don't need to do anything for it.
+
+## 5. The public repo's settings (any time; the 2026-12-19 plan, step 5)
+
+The repo is public. Each item is a few clicks, or say the word and Claude runs it with `gh`.
+
+- [x] **Dependabot alerts:** *(done 2026-12-19 by Claude; no open alerts on the first read)* GitHub → the repo → Settings → Advanced Security → Dependabot alerts → Enable. Leave "Dependabot security updates" off for now: its PRs would fail CI until the Dockerfile's pin list follows them (`tests/test_dockerfile_deps.py`).
+- [x] **Branch protection on `main`:** *(done 2026-12-19 by Claude, as below: no bypass, branches needn't be up to date, the checks only count from GitHub Actions)* Settings → Branches → Add classic branch protection rule, pattern `main`:
+  - Require a pull request before merging, with **0** required approvals (you can't approve your own PR).
+  - Require status checks to pass: `Backend — Unit Tests`, `Frontend — Lint, Typecheck, Tests, Build`, `Production Image — Build + Boot`, `Security — Secrets Scan (Gitleaks)`. Not the AI review: it's advisory.
+  - Do not allow bypassing the above settings, so the rule holds for you too. A hotfix then goes through a PR (CI takes about two minutes).
+- [ ] **Delete the old IV Snapshot runs:** the 49 runs before #144 (2026-11-15 to 2026-12-18) have public logs that name the tickers you viewed. In PowerShell:
+
+  ```powershell
+  gh run list -R xuanbai01/Market-Analysis-Agent --workflow iv-snapshot.yml --limit 200 --json databaseId,createdAt --jq '.[] | select(.createdAt < "2026-12-19T00:15:00Z") | .databaseId' | ForEach-Object { gh run delete $_ -R xuanbai01/Market-Analysis-Agent }
+  ```
+- [ ] **`/docs` in production:** decide whether to keep or close it. It lists every route and parameter to anyone. The routes are gated anyway, and the owner routes are left out of it. Closing it is a one-line change in `app/main.py` when `APP_ENV=prod`, which Claude can make.
+- [ ] **`docs/screenshots/`:** decide whether to commit or delete it. These are the five Strata design mockups (540 KB), linked from `tasks/archive-phases-1-5.md`. Their mock news rows credit made-up headlines to real outlets.

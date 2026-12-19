@@ -48,5 +48,5 @@ When a frontend lands in this repo:
 
 - **Branch naming:** `feature/`, `fix/`, `chore/`, `docs/`, `test/` prefixes.
 - **Commit messages:** imperative mood, specific. "Add news ingestion job" not "news stuff". Type prefix (`feat:`, `fix:`, `test:`, `chore:`, `docs:`, `refactor:`) for a scannable history.
-- **Every feature branch merges via PR.** Never push directly to `main`.
+- **Every feature branch merges via PR.** Never push directly to `main`: branch protection refuses it, and requires the four CI checks to pass (docs/security.md A06).
 - **One concern per commit.** Easier to review, easier to revert.

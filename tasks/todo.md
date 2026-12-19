@@ -8,18 +8,53 @@ Active sprint for the Market Analysis Agent.
 >
 > **Surface shape:** [ADR 0005](../docs/adr/0005-symbol-centric-dashboard.md) — pivot from "click Generate → static report" to **symbol-centric dashboard** (`/symbol/:ticker`) with adaptive layouts. Same backend; new frontend architecture.
 
-## In progress
+## In progress: the plan after the snapshot fix (2026-12-19)
+
+**Where it stands:** everything planned is built. What isn't done: none of the owner-only pages has been checked against tastytrade, `/trades` and its Journal answer 503 because `OWNER_VAULT_KEY` isn't set, the snapshot has two known gaps, and the public repo has no Dependabot alerts or branch protection. Nothing points to a next feature yet. No research report has been generated since 2026-11-15: the options and owner pages are what get used.
+
+**Goal for this stretch:** check what shipped, close the snapshot's gaps and tighten the public repo's settings, then pick the next feature from the owner's own trading.
+
+**Order:** steps 1 and 2 now; step 3 next; steps 4 and 5 run in parallel on the owner's side; step 6 waits on step 4, so nothing gets built on top of figures nobody has checked.
+
+1. **Confirm the Fly trigger** (Claude, no PR):
+   - [ ] Mon 21 Dec, after 22:00 UTC: `fly logs -a market-analysis-iv-trigger --no-tail` shows the call writing the session (`HTTP 200`, `written` 4).
+   - [ ] Tue 22 Dec, after 00:00 New York: the IV Snapshot workflow is green. 15 Dec has left its three sessions by then. Run it by hand if needed: `gh workflow run iv-snapshot.yml`.
+2. **The AI review's numbers** (Claude, no PR): `python scripts/ai_review_stats.py --since 135`.
+   - [x] **Ran 2026-12-19** over the seven PRs reviewed since #135 (#136–#141, #144):
+     - **Cost:** 2.1 reviews and about 67K tokens a PR (62K read, 5K written), against #128–#131's 10 reviews and 790K.
+     - **Real problems found:** 3.1 a PR, against about 25. None was missed and found later. `/pre-pr-check` now catches the common kinds before the review sees them.
+     - **Share that held:** 22 of 103 findings (21%), and 7 of 58 over the last four PRs (12%). That's at or under docs/workflow.md §8's line of one in five, so the review's noise is the thing to rethink.
+     - **Rounds and tokens:** fix rounds stayed at three or fewer, and tokens follow the diff's size rather than creeping up.
+3. **PR `fix/snapshot-gaps`** (Claude, test first; the security review's lows from #144):
+   - [x] **A bad ticker setting stops the app at start-up and names the entry** (a settings validator, like `_owner_key_is_strong`). Until now `parse_symbols` dropped a malformed entry in `OPTIONS_SNAPSHOT_SYMBOLS` or `OPTIONS_FULL_CHAIN_SYMBOLS` (`^VIX`, an 11-letter typo) without a word, from the run and the alarm alike. A test reads `fly.toml`, so a typo fails CI before it can stop the deployed machine.
+   - [x] **Unscheduled closures:** a dated list in `market_calendar` (`UNSCHEDULED_CLOSURES`), counted as holidays, so the run doesn't key the day before's quotes on a day with no market and the alarm doesn't fire for one. It starts in 2022, when all the calendar's rules hold: 2025-01-09 so far. Deployment §8 has the line: add a closure to the list when NYSE announces one.
+   - [x] `/pre-pr-check`, then the AI review loop *(#146)*.
+4. **The owner checks what shipped** (owner; the steps are in `tasks/owner-todo.md` §3–4). Claude can't see tastytrade's values, so these checks are the owner's. A figure that's off comes back as a bug report: the ticker, the figure, and roughly how far off it is in percent.
+   - [ ] `OWNER_VAULT_KEY` (deployment §11), so `/trades` and its Journal work. Then fill the copy, compare its count with tastytrade's history, and check a few closed trades' realized P&L.
+   - [ ] `/positions` against tastytrade's app: marks, quantities, Greeks.
+   - [ ] The Live switch's bids and asks, the every-expiry open interest, and the IV history panel.
+   - [ ] IV30 for QQQ, SPY and NVDA against a broker (within about 2 points), and two strategies in the builder against a broker's analysis tool.
+   - [ ] Unlock the second PC, and check that the password manager entry synced.
+5. **The public repo's settings** (owner's decisions, a few clicks each; Claude writes any file they need):
+   - [ ] **Dependabot alerts:** off, and the repo is public (security.md A06 says to turn them on then). Turn on alerts first: version-update PRs would fail `tests/test_dockerfile_deps.py` until the Dockerfile's pin list follows them.
+   - [ ] **Branch protection on `main`:** not set. Require a PR and the CI checks.
+   - [ ] **Delete the old IV Snapshot runs:** the runs before 2026-12-18 have public logs that name tracked tickers (`gh run delete`).
+   - [ ] **`/docs` and `/openapi.json`:** open in production (security.md A05: "revisit before public launch"), and the demo is public now. Keep them or close them. The owner routes are already left out of the schema.
+   - [ ] **`docs/screenshots/`:** commit it or delete it. The README screenshots (C1 below) are still to be captured by hand.
+6. **Pick the next feature** (together, after step 4): the owner lists what they still go to another site, or tastytrade's app, for when they trade. Claude turns the top item into a plan here, with an ADR if it changes the product's shape, as two PRs: backend, then page. The older ideas stay open below: the buybacks vs dividends lens, the options follow-ups, Phase 6.
+
+## Done: the IV snapshot's trigger
 
 - **The IV snapshot's trigger (2026-12-18, ADR 0008 amended):** GitHub fired the snapshot's cron 4 to 24 hours late and 9 of 23 sessions were lost. One PR (`fix/snapshot-trigger`):
   - [x] `GET /v1/options/snapshots/coverage`: configured tickers missing from each of the last sessions whose evening is over (from the midnight after it).
   - [x] `scripts/snapshot_trigger.sh` for a Fly machine scheduled hourly: calls at 22:00 UTC Mon–Fri and 00:00 and 02:00 UTC Tue–Sat, always exits 0, never prints the secret.
   - [x] `iv-snapshot.yml` becomes the backup and the alarm: it fails only on a lost session.
   - [x] Docs: the ADR's amendment, deployment §8, security A01/A07, architecture, CLAUDE.md rule, changelog, lesson.
-  - [ ] **Lows from the security review, older than this PR:** a malformed entry in `OPTIONS_SNAPSHOT_SYMBOLS` (`^VIX`, an 11-letter typo) is dropped without a word, from the run and the alarm alike; an unscheduled market closure (a national day of mourning, as on 2025-01-09) counts as a session, so the run keys the previous day's quotes on it and the alarm can fire for a day with no market. Owner's call: delete the IV Snapshot runs before this PR, whose public logs name tracked tickers (`gh run delete`).
+  - [x] **Lows from the security review, older than this PR:** moved to the plan above (step 3, and step 5 for the old runs).
   - [x] **Live since 2026-12-19** (#144 merged 00:15 UTC): a manual workflow run stored the 18 Dec session and the alarm named 15 Dec (QQQ, SPY, NVDA) as lost; it stays red until 22 Dec 00:00 New York, when 15 Dec leaves the window. The trigger app `market-analysis-iv-trigger` holds the shared secret (its digest matches the API's); the one-off check answered `HTTP 200`; scheduled machine `080e65dec92628` runs hourly, and its first run logged `not due at 01:00 UTC on weekday 6`.
-  - [ ] **Confirm Monday 21 Dec:** `fly logs -a market-analysis-iv-trigger --no-tail` shows the 22:00 UTC call writing the session, and the workflow is green from 22 Dec.
-- **Overnight 2026-11-16** (the owner asleep, and asked Claude to decide): small fixes (#137), then tastytrade PR C (IV history, live), then options PR 5 (every expiry, live). Plans below.
-- **tastytrade PR A** is done (#116–#119; the probe ran in a session on 2026-11-16 and the quotes are real-time). PR B (#130) and PR D (#131) are merged; the owner's own steps are in `tasks/owner-todo.md`.
+  - [x] **Confirm Monday 21 Dec:** moved to the plan above (step 1).
+- **Overnight 2026-11-16** (the owner asleep, and asked Claude to decide): small fixes (#137), then tastytrade PR C (IV history, live), then options PR 5 (every expiry, live). All merged (#137–#141).
+- **tastytrade PRs A–D** are merged (#116–#119, #130, #138–#139, #131).
 
 ## Plan — after Phase 5 (2026-11-13)
 
@@ -37,8 +72,8 @@ Owner actions (they need an account or a decision):
 
 - [x] **`FRED_API_KEY` on Fly** — set by the owner 2026-11-13. Reports cached before it keep an empty Macro section until they rebuild (the version bump in A2 does that).
 - [x] **`DEEPSEEK_API_KEY` as a GitHub Actions secret** — set 2026-11-13; the Live Eval workflow ran on `main` the same day, 5 of 5 at factuality 1.000.
-- [ ] **`docs/screenshots/`** (the Strata mockups the archive links to) is untracked: commit it or delete it.
-- [ ] **Branch protection on `main`.**
+- [ ] **`docs/screenshots/`** (the Strata mockups the archive links to) is untracked: commit it or delete it. *(In the 2026-12-19 plan, step 5.)*
+- [ ] **Branch protection on `main`.** *(In the 2026-12-19 plan, step 5.)*
 - [x] **AI PR review on DeepSeek** *(#97)* — the Claude Code Action needed an `ANTHROPIC_API_KEY` that was never set, so it passed having reviewed nothing. `scripts/ai_review.py` sends the diff to DeepSeek with the `DEEPSEEK_API_KEY` secret already set for the Live Eval and keeps one PR comment.
 
 ### A2. Fixes from the XOM check ✅ *(#93, merged 2026-11-13)*
@@ -91,11 +126,11 @@ Still deferred, triggers unchanged: Phase 6 (segment and geography mix; needs a 
 - [x] **PR5 — cited AI read** *(#114)* on the page (claims → `synth_call` → `resolve_points(max_refs=None)`), cached per symbol and quote time; no advice, forecasts or strategy suggestions; numbers checked in code; a live eval (`suite=options`).
 - [x] **Edge-case review** *(branch `fix/options-edge-cases`)*: nine bugs fixed (quote time in a session's first 15 minutes, DST in time to expiry, the intraday event move, a failed schedule cached a day, a traded report still flagged, past moves on a live bar, the spot fallback after the smiles, strikes of 0, a noisy smile's probability).
 - [ ] **Options follow-ups (from the review, not bugs):** the snapshot's stored `next_earnings` is the calendar's date, not `earnings_calendar.next_report_date`; fetching one more expiry costs three Yahoo calls where one would do (a chains-only `fetch_chain`); the page computes the snapshot's raw-quote detail and throws it away; `_Built.parts` is an untyped dict. Known limits of the read: a bare number in any fact's name passes as a label, the direction guard can drop a correct point that uses a synonym, a headline's numbers carry no chip, and a report rebuilt with the same quote time keeps the earlier read. A report released during a session counts as traded from that session's open (the event move and the expiry flags go by the reaction date, not the release time).
-- [ ] **Owner:** compare IV30 for QQQ/SPY/NVDA with a broker after Monday's close (within about 2 points), and price two strategies in the builder against a broker's analysis tool.
+- [ ] **Owner** *(in the 2026-12-19 plan, step 4)*: compare IV30 for QQQ/SPY/NVDA with a broker after a session's close (within about 2 points), and price two strategies in the builder against a broker's analysis tool.
 
 ## The AI review (2026-11-16, #135)
 
-- [ ] **Measure it after about five feature PRs:** run `python scripts/ai_review_stats.py --since 135` and compare with #128–#131. Tokens and real problems found per PR are the figures that compare; what to watch for is in docs/workflow.md §8. Report to the owner.
+- [x] **Measure it after about five feature PRs** *(done 2026-12-19: the 2026-12-19 plan, step 2)*: run `python scripts/ai_review_stats.py --since 135` and compare with #128–#131. Tokens and real problems found per PR are the figures that compare; what to watch for is in docs/workflow.md §8. Report to the owner.
 - [ ] **Lows left from #135's reviews:** a full review run again keeps the earlier findings in its state, so answered ones stay listed (capped at 60). A failed thinking request's tokens aren't counted.
 - [x] **The positions page measures time to expiry from the clock** (#134's review; fixed in #137: the server sends `priced_at`). Outside a session it should run from the last close, as the options code does (`market_calendar`): a weekend understates a leg's time value in the what-if and payoff.
 
@@ -110,7 +145,7 @@ Still deferred, triggers unchanged: Phase 6 (segment and geography mix; needs a 
   - max pain and net GEX for every expiry the report reads;
   - charts and an across-expiries table.
 - [x] **PR 4: whole-chain open interest for QQQ, SPY and NVDA** *(#123, review follow-ups #124, #125)*. The owner chose this over charting the snapshot's rolling 30/90-day window, which jumps as expiries roll. It adds `option_oi_totals` (migration 0005) and a second phase of the daily run (`OPTIONS_FULL_CHAIN_SYMBOLS`, best-effort), and the page charts it once two sessions exist.
-- [ ] **PR 5 (with tastytrade PR B): every expiry, live** (2026-11-16, two PRs). Owner only, never stored.
+- [x] **PR 5 (with tastytrade PR B): every expiry, live** (2026-11-16, two PRs). Owner only, never stored.
   - [x] **The route** *(#140)*: `GET /v1/owner/options/{symbol}/chain`. Every expiry out to 120 days, strikes within 15%, quotes and open interest over DXLink (checked on Fly: SPY's 4,816 contracts in about 3.5 s a session once subscribed 500 at a time). Each expiry runs through our own smile and summary code, and the positioning is added up across them.
   - [x] **The panel** *(#141)*: "Every expiry · tastytrade live" on the options page with the owner key, read on demand behind a button. The across-expiries table and the gamma exposure chart for the whole chain, with a sentence giving the chain's walls and flip.
 
@@ -156,7 +191,7 @@ So nothing from tastytrade is stored, sent to a prompt or shown in the demo. The
     - **C:** a live chart of about 9 years of daily IV from candles, plus an option contract's price and IV path.
     - **D:** the journal can show each trade's contract path from candles.
 - [x] **PR B — live quotes on the options page** *(#130)*: `GET /v1/owner/options/{symbol}/live/{expiry}`, behind the owner key (tastytrade's data is the owner's alone), cached 10 s; strikes from tastytrade's nested chain, bids, asks, volume and open interest from its quotes; our IVs from live mids; a Live switch on the expiry, refreshed every 15 s; the builder prices at live bid/ask. 422 for an unlisted expiry, since the page reads a 404 as a refused key.
-- [ ] **PR C — market history, live** (2026-11-16, two PRs):
+- [x] **PR C — market history, live** (2026-11-16, two PRs):
   - [x] **The route** *(#138)*: `GET /v1/owner/options/{symbol}/history`, behind the owner key (not `/v1/options`, since the data is the owner's). Ten years of daily candles: each session's close, IV and RV20; where today's IV sits in the last year; and tastytrade's market metrics. Units were checked on Fly without printing a value: the IV index, rank and percentile and the candles' IV are fractions; the 30-day IV and the historical volatilities are percent. Earnings history carries only dates and EPS, with no timing, so past earnings moves stay with Yahoo's calendar.
   - [x] **The panel** *(#139)*: "IV history · tastytrade · shown to you only" on the options page with the owner key. Tiles: IV now, IV rank, IV percentile, HV30. IV and RV20 over 1Y, 3Y and all, with a hover. A sentence in code saying where today sits. The fake backend gets made-up history.
 - [x] **PR D — the trade journal** *(#131)*: `trade_journal` (FIFO lots per account and contract, positions by opening order, structures named from legs, expirations, assignments and exercises, rolls, realized P&L with fees, unmatched rows with the reason), served with `GET /v1/owner/trades`; a Journal tab on `/trades`.

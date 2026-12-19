@@ -30,7 +30,7 @@ The owner pages answer 404 until this is set.
 - [ ] **Open `/trades` once** to fill the copy, then check its count against tastytrade's history.
 - [ ] **Check the Journal tab:** compare the realized P&L of a few closed trades with tastytrade's own figures.
 
-## 4. Monday 2026-11-16 (market hours)
+## 4. Checks against tastytrade (during any session)
 
 - [ ] **Your broker cross-checks:** compare the options page's figures with tastytrade for one or two tickers you trade.
 - [ ] **Try the Live switch** on an options page's expiry and compare its bids and asks with tastytrade's app.

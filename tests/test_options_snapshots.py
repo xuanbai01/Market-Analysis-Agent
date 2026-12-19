@@ -5,10 +5,13 @@ from __future__ import annotations
 import asyncio
 import threading
 import time
+import tomllib
 from datetime import UTC, date, datetime
+from pathlib import Path
 from typing import Any
 
 import pytest
+from pydantic import ValidationError
 
 from app.core import settings as settings_module
 from app.services import market_calendar as mc
@@ -54,10 +57,11 @@ class _World:
         self.totals_fetched: list[str] = []
         self.totals_outcomes: dict[str, Any] = {}
         self.calls: list[str] = []  # "snapshot:X" and "totals:X", in order
+        self.day = FRIDAY  # the session the run should key its rows on
 
     async def stored_symbols(self, session: _Session, trade_date: date) -> set[str]:
         session.in_tx = True
-        assert trade_date == FRIDAY
+        assert trade_date == self.day
         return set(self.stored)
 
     async def tracked_symbols(self, session: _Session, since: datetime) -> list[str]:
@@ -82,9 +86,9 @@ class _World:
     def snapshot_one(
         self, symbol: str, session_date: date, quoted_at: datetime, rate: float, rate_assumed: bool
     ) -> Any:
-        assert session_date == FRIDAY
+        assert session_date == self.day
         assert not self.session.in_tx, "a database connection was held during the Yahoo fetch"
-        assert quoted_at == mc.session_close(FRIDAY)
+        assert quoted_at == mc.session_close(self.day)
         self.fetched.append(symbol)
         self.calls.append(f"snapshot:{symbol}")
         outcome = self.outcomes.get(symbol, "ok")
@@ -94,14 +98,14 @@ class _World:
             raise outcome
         if outcome != "ok":
             return outcome, None
-        return "ok", {"symbol": symbol, "trade_date": FRIDAY, "iv30": 0.25}
+        return "ok", {"symbol": symbol, "trade_date": self.day, "iv30": 0.25}
 
     async def sleep(self, seconds: float) -> None:
         self.sleeps.append(seconds)
 
     async def stored_totals(self, session: _Session, trade_date: date) -> set[str]:
         session.in_tx = True
-        assert trade_date == FRIDAY
+        assert trade_date == self.day
         return set(self.totals_stored)
 
     async def insert_totals(self, session: _Session, row: dict[str, Any]) -> bool:
@@ -114,7 +118,7 @@ class _World:
         return written
 
     def chain_totals_one(self, symbol: str, session_date: date, quoted_at: datetime) -> Any:
-        assert session_date == FRIDAY
+        assert session_date == self.day
         assert not self.session.in_tx, "a database connection was held during the full-chain fetch"
         self.totals_fetched.append(symbol)
         self.calls.append(f"totals:{symbol}")
@@ -123,7 +127,7 @@ class _World:
             outcome = outcome.pop(0)
         if isinstance(outcome, Exception):
             raise outcome
-        row = {"symbol": symbol, "trade_date": FRIDAY, "call_open_interest": 10, "put_open_interest": 9, "expiries": 24, "listed": 24}
+        row = {"symbol": symbol, "trade_date": self.day, "call_open_interest": 10, "put_open_interest": 9, "expiries": 24, "listed": 24}
         if outcome == "partial":
             return "partial", {**row, "expiries": 23}
         if outcome != "ok":
@@ -161,6 +165,57 @@ def test_configured_symbols_are_cleaned() -> None:
     assert snaps.parse_symbols(" qqq, SPY,,nvda, bad sym, ../x, BRK-B, SPY ") == ["QQQ", "SPY", "NVDA", "BRK-B"]
 
 
+@pytest.mark.parametrize("field", ["OPTIONS_SNAPSHOT_SYMBOLS", "OPTIONS_FULL_CHAIN_SYMBOLS"])
+@pytest.mark.parametrize("entry", ["^VIX", "NVDAAPLMSFT", "BRK B", "1NVDA", "QQQ;SPY", "../x"])
+def test_a_ticker_setting_that_isnt_one_stops_the_app_and_names_it(field: str, entry: str) -> None:
+    """parse_symbols would drop it without a word, from the run and the
+    alarm alike: the ticker would never be snapshotted and nothing would say."""
+    with pytest.raises(ValidationError) as caught:
+        settings_module.Settings(_env_file=None, **{field: f"QQQ, {entry} ,SPY"})  # type: ignore[arg-type]
+    message = str(caught.value)
+    assert field in message
+    assert repr(entry) in message
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        # A .env line that lost its newline: python-dotenv gives the ticker setting the rest of the line.
+        "QQQ,SPY TASTYTRADE_REFRESH_TOKEN=fake-refresh-token-0123456789",
+        # An unclosed quote: the value runs on over the following lines.
+        "QQQ,SPY\nTASTYTRADE_REFRESH_TOKEN=fake-refresh-token-0123456789\nFOO=bar",
+    ],
+)
+def test_a_ticker_setting_that_swallowed_another_line_names_it_without_its_text(value: str) -> None:
+    """The message would otherwise print another setting's secret."""
+    with pytest.raises(ValidationError) as caught:
+        settings_module.Settings(_env_file=None, OPTIONS_SNAPSHOT_SYMBOLS=value)  # type: ignore[arg-type]
+    message = str(caught.value)
+    assert "fake-refresh-token" not in message
+    assert "TASTYTRADE" not in message
+    assert "entry 2" in message
+    assert "not shown" in message
+
+
+@pytest.mark.parametrize("value", ["", "QQQ,SPY,NVDA", " qqq, spy ,nvda ", "QQQ,SPY,", "BRK.B,BF-B"])
+def test_ticker_settings_that_are_tickers_start_and_lose_nothing(value: str) -> None:
+    configured = settings_module.Settings(
+        _env_file=None, OPTIONS_SNAPSHOT_SYMBOLS=value, OPTIONS_FULL_CHAIN_SYMBOLS=value
+    )
+    assert configured.OPTIONS_SNAPSHOT_SYMBOLS == value
+    # Every entry the settings accept is one the run keeps.
+    assert len(snaps.parse_symbols(value)) == len([part for part in value.split(",") if part.strip()])
+
+
+def test_the_deployed_ticker_settings_pass_the_start_up_check() -> None:
+    """A typo in fly.toml fails here, in CI, instead of stopping the
+    deployed app: Fly updates its one machine in place."""
+    env = tomllib.loads((Path(__file__).parents[1] / "fly.toml").read_text(encoding="utf-8"))["env"]
+    fields = ("OPTIONS_SNAPSHOT_SYMBOLS", "OPTIONS_FULL_CHAIN_SYMBOLS")
+    assert all(env.get(field) for field in fields)
+    settings_module.Settings(_env_file=None, **{field: env[field] for field in fields})  # type: ignore[arg-type]
+
+
 async def test_targets_are_the_configured_then_the_tracked_capped(world: _World) -> None:
     world.tracked = ["AAPL", "SPY", "KO"]
     assert await snaps.targets(world.session, SATURDAY) == ["QQQ", "SPY", "NVDA", "AAPL", "KO"]  # type: ignore[arg-type]
@@ -180,6 +235,16 @@ async def test_refuses_while_the_market_is_open(world: _World) -> None:
     result = await _run(world, datetime(2026, 11, 16, 16, tzinfo=UTC))  # Monday 11:00 ET
     assert result.status == "market_open"
     assert world.fetched == []
+
+
+async def test_a_closure_keys_nothing_on_the_day_without_a_market(world: _World) -> None:
+    """On 9 Jan 2025 (a national day of mourning) the evening's call finds
+    Wednesday's quotes still standing: they stay Wednesday's."""
+    world.day = date(2025, 1, 8)
+    result = await _run(world, datetime(2025, 1, 9, 22, tzinfo=UTC))
+    assert result.session_date == date(2025, 1, 8)
+    assert result.written == ["QQQ", "SPY", "NVDA"]
+    assert {r["trade_date"] for r in world.inserted} == {date(2025, 1, 8)}
 
 
 async def test_a_session_already_stored_fetches_nothing(world: _World) -> None:
@@ -591,6 +656,8 @@ THURSDAY = date(2026, 11, 12)
         # Summer: midnight New York is 04:00 UTC. Friday 3 July is Independence Day, observed.
         (datetime(2026, 7, 8, 3, 59, tzinfo=UTC), [date(2026, 7, 6), date(2026, 7, 2)]),
         (datetime(2026, 7, 8, 4, 0, tzinfo=UTC), [date(2026, 7, 7), date(2026, 7, 6)]),
+        # Thursday 9 Jan 2025, a national day of mourning: no market, so no session to lose.
+        (datetime(2025, 1, 10, 6, 0, tzinfo=UTC), [date(2025, 1, 8), date(2025, 1, 7)]),
     ],
 )
 def test_a_session_counts_from_the_midnight_after_it(now: datetime, expected: list[date]) -> None:

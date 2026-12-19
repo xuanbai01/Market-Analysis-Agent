@@ -32,7 +32,6 @@ from __future__ import annotations
 
 import asyncio
 import logging
-import re
 import time
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
@@ -41,7 +40,7 @@ from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.observability import log_external_call
-from app.core.settings import settings
+from app.core.settings import SNAPSHOT_TICKER, settings
 from app.schemas.options import FailedTicker, SessionCoverage, SnapshotCoverage, SnapshotRun
 from app.services import market_calendar as mc
 from app.services import options_chain
@@ -64,7 +63,7 @@ TOTALS_HISTORY = "5d"  # fetch_chain reads daily closes too; the totals need non
 # covers. (After a 1 pm half day every call is already past this.)
 KEEP_SHORT_READ_AFTER = timedelta(hours=3, minutes=30)
 _SHORT_READS = frozenset({"partial", "unread"})
-_SYMBOL = re.compile(r"^[A-Z][A-Z0-9.\-]{0,9}$")
+_SYMBOL = SNAPSHOT_TICKER  # the settings refuse a configured entry that doesn't match
 _RATE_LIMIT_ERRORS = frozenset({"YFRateLimitError"})
 
 _run_lock = asyncio.Lock()
@@ -87,7 +86,7 @@ def parse_symbols(raw: str) -> list[str]:
     seen: dict[str, None] = {}
     for part in raw.split(","):
         symbol = part.strip().upper()
-        if _SYMBOL.match(symbol):
+        if _SYMBOL.fullmatch(symbol):
             seen.setdefault(symbol, None)
     return list(seen)
 

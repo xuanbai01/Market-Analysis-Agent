@@ -145,7 +145,7 @@ Verify from outside:
 
 ### 8. The daily IV snapshot (10 min)
 
-Each session's option IVs can only be snapshotted in its evening: from the close until Yahoo clears its option bids, about midnight New York (ADR 0008, amended 2026-12). Two triggers call `POST /v1/options/snapshots`, and the run is idempotent, so either one storing the day is enough. The tickers it always records are `OPTIONS_SNAPSHOT_SYMBOLS` in `fly.toml`. For `OPTIONS_FULL_CHAIN_SYMBOLS` it also reads every expiry after the snapshots and stores total open interest, best-effort.
+Each session's option IVs can only be snapshotted in its evening: from the close until Yahoo clears its option bids, about midnight New York (ADR 0008, amended 2026-12). Two triggers call `POST /v1/options/snapshots`, and the run is idempotent, so either one storing the day is enough. The tickers it always records are `OPTIONS_SNAPSHOT_SYMBOLS` in `fly.toml`. An entry in either ticker list that isn't a ticker fails CI (a test reads `fly.toml`), and the app refuses to start with one, naming it. For `OPTIONS_FULL_CHAIN_SYMBOLS` it also reads every expiry after the snapshots and stores total open interest, best-effort.
 
 **The main trigger is a Fly machine scheduled hourly** (`scripts/snapshot_trigger.sh`).
 
@@ -192,6 +192,7 @@ The script always exits 0, so a failed call doesn't restart the machine into a l
 - **As the alarm:** it then reads `GET /v1/options/snapshots/coverage` and fails when a configured ticker has no row for one of the last three sessions whose evening is over. That means both triggers missed the evening. Three sessions, so a loss is still in view when GitHub skips a day.
 - **Expected red runs:** a ticker newly added to `OPTIONS_SNAPSHOT_SYMBOLS` is missing for the sessions before it, so expect up to three red runs after adding one.
 - **What it doesn't judge:** what its own call did. Landing during a session, or after the bids are gone, is GitHub being late, not a lost day.
+- **A closure outside NYSE's rules** (a national day of mourning, a storm): NYSE announces one a few days ahead. Add it to `UNSCHEDULED_CLOSURES` in `app/services/market_calendar.py` and deploy before the day. Otherwise that evening's call keys the day before's quotes on a day with no market, and the alarm counts the day as lost.
 
 It needs the API address and the shared secret on GitHub:
 

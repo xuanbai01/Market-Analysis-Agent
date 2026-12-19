@@ -452,6 +452,15 @@ describe("SourceSchema — the datetimes Pydantic writes (Zod 4, 2026-12)", () =
       expect(SourceSchema.safeParse({ ...base, fetched_at }).success).toBe(false);
     }
   });
+
+  it("holds for the reports' generated_at too, which shares the rule", () => {
+    const report = (generated_at: string) => ({ symbol: "KO", generated_at, overall_confidence: "high" });
+    const summary = (generated_at: string) => ({ ...report(generated_at), focus: "full", report_date: "2026-12-19" });
+    for (const [at, ok] of [["2026-12-19T08:24:16.123456Z", true], ["2026-12-19T08:24:16+00:00", true], ["2026-12-19T08:24:16", false]] as const) {
+      expect(ResearchReportSchema.safeParse(report(at)).success).toBe(ok);
+      expect(ResearchReportSummarySchema.safeParse(summary(at)).success).toBe(ok);
+    }
+  });
 });
 
 

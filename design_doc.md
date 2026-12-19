@@ -78,7 +78,7 @@ Layering: `router → service → repository / external`. Business logic never l
 | Frontend | React 18 + Vite + Tailwind + TanStack Query + react-router 6; hand-rolled SVG charts |
 | Database | PostgreSQL 15 (Docker locally; Neon in prod) |
 | Hosting | Fly.io (API) + Vercel (dashboard) |
-| Tests | pytest 8.3 + pytest-asyncio · vitest + happy-dom |
+| Tests | pytest 9 + pytest-asyncio 1.5 · vitest 4 + happy-dom 21 |
 | Lint | ruff · ESLint + `tsc` |
 | CI | GitHub Actions: backend, frontend, production-image boot, Gitleaks, AI PR review |
 

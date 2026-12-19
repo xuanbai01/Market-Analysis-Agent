@@ -5,7 +5,7 @@ Run the whole stack locally — Postgres, the FastAPI backend, the React dashboa
 ## 0. Prerequisites
 
 - [`uv`](https://docs.astral.sh/uv/) — installs Python 3.11 itself from `.python-version`
-- Node.js 22 (the frontend toolchain is Vite 5 / Vitest 2 / ESLint 8)
+- Node.js 22 (the frontend toolchain is Vite 7 / Vitest 4 / ESLint 9 with a flat config, `frontend/eslint.config.js`)
 - Docker Desktop (or any Docker engine) for Postgres
 - [`gh` CLI](https://cli.github.com/), authenticated (`gh auth login`), if you'll open PRs
 

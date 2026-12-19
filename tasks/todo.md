@@ -28,7 +28,7 @@ Active sprint for the Market Analysis Agent.
 3. **PR `fix/snapshot-gaps`** (Claude, test first; the security review's lows from #144):
    - [x] **A bad ticker setting stops the app at start-up and names the entry** (a settings validator, like `_owner_key_is_strong`). Until now `parse_symbols` dropped a malformed entry in `OPTIONS_SNAPSHOT_SYMBOLS` or `OPTIONS_FULL_CHAIN_SYMBOLS` (`^VIX`, an 11-letter typo) without a word, from the run and the alarm alike. A test reads `fly.toml`, so a typo fails CI before it can stop the deployed machine.
    - [x] **Unscheduled closures:** a dated list in `market_calendar` (`UNSCHEDULED_CLOSURES`), counted as holidays, so the run doesn't key the day before's quotes on a day with no market and the alarm doesn't fire for one. It starts in 2022, when all the calendar's rules hold: 2025-01-09 so far. Deployment §8 has the line: add a closure to the list when NYSE announces one.
-   - [ ] `/pre-pr-check`, then the AI review loop.
+   - [x] `/pre-pr-check`, then the AI review loop *(#146)*.
 4. **The owner checks what shipped** (owner; the steps are in `tasks/owner-todo.md` §3–4). Claude can't see tastytrade's values, so these checks are the owner's. A figure that's off comes back as a bug report: the ticker, the figure, and roughly how far off it is in percent.
    - [ ] `OWNER_VAULT_KEY` (deployment §11), so `/trades` and its Journal work. Then fill the copy, compare its count with tastytrade's history, and check a few closed trades' realized P&L.
    - [ ] `/positions` against tastytrade's app: marks, quantities, Greeks.

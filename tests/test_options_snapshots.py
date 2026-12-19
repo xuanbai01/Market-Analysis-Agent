@@ -177,6 +177,26 @@ def test_a_ticker_setting_that_isnt_one_stops_the_app_and_names_it(field: str, e
     assert repr(entry) in message
 
 
+@pytest.mark.parametrize(
+    "value",
+    [
+        # A .env line that lost its newline: python-dotenv gives the ticker setting the rest of the line.
+        "QQQ,SPY TASTYTRADE_REFRESH_TOKEN=fake-refresh-token-0123456789",
+        # An unclosed quote: the value runs on over the following lines.
+        "QQQ,SPY\nTASTYTRADE_REFRESH_TOKEN=fake-refresh-token-0123456789\nFOO=bar",
+    ],
+)
+def test_a_ticker_setting_that_swallowed_another_line_names_it_without_its_text(value: str) -> None:
+    """The message would otherwise print another setting's secret."""
+    with pytest.raises(ValidationError) as caught:
+        settings_module.Settings(_env_file=None, OPTIONS_SNAPSHOT_SYMBOLS=value)  # type: ignore[arg-type]
+    message = str(caught.value)
+    assert "fake-refresh-token" not in message
+    assert "TASTYTRADE" not in message
+    assert "entry 2" in message
+    assert "not shown" in message
+
+
 @pytest.mark.parametrize("value", ["", "QQQ,SPY,NVDA", " qqq, spy ,nvda ", "QQQ,SPY,", "BRK.B,BF-B"])
 def test_ticker_settings_that_are_tickers_start_and_lose_nothing(value: str) -> None:
     configured = settings_module.Settings(

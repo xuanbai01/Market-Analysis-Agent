@@ -10,7 +10,10 @@ OWNER_KEY_MIN_LENGTH = 32
 VAULT_KEY_BYTES = 32
 # A ticker the options snapshot reads (options_snapshots.parse_symbols),
 # upper-cased: a letter, then up to nine letters, digits, dots or dashes.
-SNAPSHOT_TICKER = re.compile(r"^[A-Z][A-Z0-9.\-]{0,9}$")
+SNAPSHOT_TICKER = re.compile(r"[A-Z][A-Z0-9.\-]{0,9}")
+# A rejected ticker entry short and plain enough to quote in the start-up
+# error. Anything else may be another setting a broken .env line ran into.
+_QUOTABLE_ENTRY = re.compile(r"[A-Za-z0-9.\-^/;: ]{1,16}")
 
 
 class Settings(BaseSettings):
@@ -180,11 +183,19 @@ class Settings(BaseSettings):
     def _tickers_are_tickers(cls, value: str) -> str:
         """The run and the alarm read these with parse_symbols, which drops
         an entry that isn't a ticker: a typo would never be snapshotted and
-        nothing would say. So refuse to start, naming it. The entries come
-        from fly.toml, which is in the repository, so naming one is safe."""
-        bad = [part.strip() for part in value.split(",") if part.strip() and not SNAPSHOT_TICKER.match(part.strip().upper())]
+        nothing would say. So refuse to start, naming it. In production the
+        entries come from fly.toml, which is public. Locally they come from
+        .env, where a line that lost its newline or an unclosed quote runs
+        another setting into this one, so an entry is quoted only when it's
+        short and plain, and otherwise named by its place."""
+        bad = []
+        for place, part in enumerate(value.split(","), start=1):
+            entry = part.strip()
+            if entry and not SNAPSHOT_TICKER.fullmatch(entry.upper()):
+                quotable = _QUOTABLE_ENTRY.fullmatch(entry)
+                bad.append(repr(entry) if quotable else f"entry {place} ({len(entry)} characters, not shown)")
         if bad:
-            raise ValueError(f"entries that aren't tickers the snapshot can read: {', '.join(map(repr, bad))}")
+            raise ValueError(f"entries that aren't tickers the snapshot can read: {', '.join(bad)}")
         return value
 
     @model_validator(mode="after")

@@ -86,7 +86,7 @@ def parse_symbols(raw: str) -> list[str]:
     seen: dict[str, None] = {}
     for part in raw.split(","):
         symbol = part.strip().upper()
-        if _SYMBOL.match(symbol):
+        if _SYMBOL.fullmatch(symbol):
             seen.setdefault(symbol, None)
     return list(seen)
 

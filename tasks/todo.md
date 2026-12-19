@@ -18,7 +18,7 @@ Active sprint for the Market Analysis Agent.
 
 1. **Confirm the Fly trigger** (Claude, no PR):
    - [ ] Mon 21 Dec, after 22:00 UTC: `fly logs -a market-analysis-iv-trigger --no-tail` shows the call writing the session (`HTTP 200`, `written` 4).
-   - [ ] Tue 22 Dec, after 00:00 New York: the IV Snapshot workflow is green. 15 Dec has left its three sessions by then. Run it by hand if needed: `gh workflow run iv-snapshot.yml`.
+   - [x] The IV Snapshot workflow is green: since the run at 05:43 UTC on 19 Dec. 15 Dec left its three sessions at the midnight after 18 Dec's session, not on 22 Dec as first noted.
 2. **The AI review's numbers** (Claude, no PR): `python scripts/ai_review_stats.py --since 135`.
    - [x] **Ran 2026-12-19** over the seven PRs reviewed since #135 (#136–#141, #144):
      - **Cost:** 2.1 reviews and about 67K tokens a PR (62K read, 5K written), against #128–#131's 10 reviews and 790K.
@@ -36,8 +36,8 @@ Active sprint for the Market Analysis Agent.
    - [ ] IV30 for QQQ, SPY and NVDA against a broker (within about 2 points), and two strategies in the builder against a broker's analysis tool.
    - [ ] Unlock the second PC, and check that the password manager entry synced.
 5. **The public repo's settings** (owner's decisions, a few clicks each; Claude writes any file they need):
-   - [ ] **Dependabot alerts:** off, and the repo is public (security.md A06 says to turn them on then). Turn on alerts first: version-update PRs would fail `tests/test_dockerfile_deps.py` until the Dockerfile's pin list follows them.
-   - [ ] **Branch protection on `main`:** not set. Require a PR and the CI checks.
+   - [x] **Dependabot alerts** *(on since 2026-12-19)*: off, and the repo is public (security.md A06 says to turn them on then). Turn on alerts first: version-update PRs would fail `tests/test_dockerfile_deps.py` until the Dockerfile's pin list follows them.
+   - [x] **Branch protection on `main`** *(since 2026-12-19)*: a PR with the four CI checks green, no approvals, no bypass.
    - [ ] **Delete the old IV Snapshot runs:** the runs before 2026-12-18 have public logs that name tracked tickers (`gh run delete`).
    - [ ] **`/docs` and `/openapi.json`:** open in production (security.md A05: "revisit before public launch"), and the demo is public now. Keep them or close them. The owner routes are already left out of the schema.
    - [ ] **`docs/screenshots/`:** commit it or delete it. The README screenshots (C1 below) are still to be captured by hand.
@@ -51,7 +51,7 @@ Active sprint for the Market Analysis Agent.
   - [x] `iv-snapshot.yml` becomes the backup and the alarm: it fails only on a lost session.
   - [x] Docs: the ADR's amendment, deployment §8, security A01/A07, architecture, CLAUDE.md rule, changelog, lesson.
   - [x] **Lows from the security review, older than this PR:** moved to the plan above (step 3, and step 5 for the old runs).
-  - [x] **Live since 2026-12-19** (#144 merged 00:15 UTC): a manual workflow run stored the 18 Dec session and the alarm named 15 Dec (QQQ, SPY, NVDA) as lost; it stays red until 22 Dec 00:00 New York, when 15 Dec leaves the window. The trigger app `market-analysis-iv-trigger` holds the shared secret (its digest matches the API's); the one-off check answered `HTTP 200`; scheduled machine `080e65dec92628` runs hourly, and its first run logged `not due at 01:00 UTC on weekday 6`.
+  - [x] **Live since 2026-12-19** (#144 merged 00:15 UTC): a manual workflow run stored the 18 Dec session and the alarm named 15 Dec (QQQ, SPY, NVDA) as lost; it went green at the midnight after 18 Dec's session, when 15 Dec left the window. The trigger app `market-analysis-iv-trigger` holds the shared secret (its digest matches the API's); the one-off check answered `HTTP 200`; scheduled machine `080e65dec92628` runs hourly, and its first run logged `not due at 01:00 UTC on weekday 6`.
   - [x] **Confirm Monday 21 Dec:** moved to the plan above (step 1).
 - **Overnight 2026-11-16** (the owner asleep, and asked Claude to decide): small fixes (#137), then tastytrade PR C (IV history, live), then options PR 5 (every expiry, live). All merged (#137–#141).
 - **tastytrade PRs A–D** are merged (#116–#119, #130, #138–#139, #131).
@@ -73,7 +73,7 @@ Owner actions (they need an account or a decision):
 - [x] **`FRED_API_KEY` on Fly** — set by the owner 2026-11-13. Reports cached before it keep an empty Macro section until they rebuild (the version bump in A2 does that).
 - [x] **`DEEPSEEK_API_KEY` as a GitHub Actions secret** — set 2026-11-13; the Live Eval workflow ran on `main` the same day, 5 of 5 at factuality 1.000.
 - [ ] **`docs/screenshots/`** (the Strata mockups the archive links to) is untracked: commit it or delete it. *(In the 2026-12-19 plan, step 5.)*
-- [ ] **Branch protection on `main`.** *(In the 2026-12-19 plan, step 5.)*
+- [x] **Branch protection on `main`.** *(Done 2026-12-19: the 2026-12-19 plan, step 5.)*
 - [x] **AI PR review on DeepSeek** *(#97)* — the Claude Code Action needed an `ANTHROPIC_API_KEY` that was never set, so it passed having reviewed nothing. `scripts/ai_review.py` sends the diff to DeepSeek with the `DEEPSEEK_API_KEY` secret already set for the Live Eval and keeps one PR comment.
 
 ### A2. Fixes from the XOM check ✅ *(#93, merged 2026-11-13)*

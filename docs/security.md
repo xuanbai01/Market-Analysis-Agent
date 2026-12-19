@@ -92,7 +92,8 @@ Active mitigations for the OWASP Top 10, scoped to this project's stack (FastAPI
 
 ## A06 — Vulnerable and Outdated Components
 
-- Dependencies pinned in `pyproject.toml`. Renovate / Dependabot should be enabled when the repo goes public.
+- Dependencies pinned in `pyproject.toml`. The repo is public, and Dependabot alerts are on (since 2026-12-19). Dependabot's update PRs are off: they would fail CI until the Dockerfile's pin list followed them (`tests/test_dockerfile_deps.py`).
+- **`main` is protected** (since 2026-12-19): a change lands only through a PR, with `Backend — Unit Tests`, `Frontend — Lint, Typecheck, Tests, Build`, `Production Image — Build + Boot` and `Security — Secrets Scan (Gitleaks)` green, as reported by GitHub Actions. No approval is required (one owner), no one can bypass the rule, the owner included, and force pushes and deletion are blocked. The AI review is advisory and not required.
 - Gitleaks runs on every PR via `.github/workflows/ci.yml`. Critical CVEs block merge.
 
 ## A07 — Identification and Authentication Failures

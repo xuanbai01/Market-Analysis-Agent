@@ -67,7 +67,8 @@ What free data allows, checked 2026-11-14:
    time to expiry measured to the minute from the quote time (the last
    close outside market hours) to the expiry's close, NYSE sessions from a
    rule-based calendar (holidays, and the 1 pm closes on 3 July, the day
-   after Thanksgiving and Christmas Eve). Version 2 of the method
+   after Thanksgiving and Christmas Eve), plus a dated list of the closures
+   outside the rules (2026-12: a national day of mourning). Version 2 of the method
    (2026-11-16) added those half days; the one session stored under
    version 1 (2026-11-13) is not ranked with it.
    The method has a `method_version` stored on every snapshot row, and the

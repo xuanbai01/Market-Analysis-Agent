@@ -30,12 +30,15 @@ add_problem_handlers(app)
 
 # The owner's account data never sits in a browser's or a proxy's cache:
 # every response under /v1/owner says so, its 401/403/429/503s included.
+# It goes by the path the router matched (scope["path"]), not request.url,
+# which is built from the Host header: before Starlette 1.0.1 a crafted one
+# changed request.url.path and dropped the header.
 @app.middleware("http")
 async def owner_responses_are_never_stored(
     request: Request, call_next: Callable[[Request], Awaitable[Response]]
 ) -> Response:
     response = await call_next(request)
-    if request.url.path.startswith(f"/v1{owner.OWNER_PREFIX}"):
+    if request.scope["path"].startswith(f"/v1{owner.OWNER_PREFIX}"):
         response.headers["Cache-Control"] = "no-store"
     return response
 

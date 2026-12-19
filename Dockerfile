@@ -5,28 +5,14 @@ WORKDIR /app
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1
 
-# Install dependencies. Every runtime pin in pyproject.toml must appear
-# here at the same version — tests/test_dockerfile_deps.py fails CI if
-# they drift (a dependency missing here only breaks the deployed app).
+# Install exactly what CI tests: requirements.txt is uv.lock's export, every
+# package pinned and hashed (uv export --frozen --no-dev --no-emit-project
+# --format requirements-txt -o requirements.txt). pip refuses a package
+# without a hash, so a missing sub-library fails the build, and
+# tests/test_dockerfile_deps.py fails CI when the export and the lock differ.
+COPY requirements.txt ./
 RUN pip install --no-cache-dir --upgrade pip && \
-    pip install --no-cache-dir \
-        fastapi==0.115.0 \
-        uvicorn[standard]==0.30.6 \
-        SQLAlchemy==2.0.35 \
-        asyncpg==0.29.0 \
-        alembic==1.13.2 \
-        pydantic==2.9.2 \
-        pydantic-settings==2.6.1 \
-        python-dotenv==1.0.1 \
-        httpx==0.27.2 \
-        yfinance==1.3.0 \
-        anthropic==0.97.0 \
-        openai==3.46.0 \
-        feedparser==6.0.12 \
-        lxml==5.3.0 \
-        rapidfuzz==3.14.6 \
-        websockets==16.0 \
-        cryptography==50.0.2
+    pip install --no-cache-dir --require-hashes -r requirements.txt
 
 # Copy the app code + migrations.
 COPY app ./app

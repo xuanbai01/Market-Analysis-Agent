@@ -25,7 +25,6 @@ from typing import Any
 
 import pytest
 import pytest_asyncio
-from fastapi.routing import APIRoute
 from httpx import ASGITransport, AsyncClient
 
 from app.api.v1.dependencies import get_session
@@ -40,6 +39,7 @@ from app.schemas.lens import LensReport
 from app.schemas.market_overview import MarketOverview
 from app.schemas.options import SnapshotCoverage, SnapshotRun
 from app.services.lens_catalog import CAPEX
+from tests.route_walk import api_routes, other_routes
 
 _SECRET = "the-secret"
 
@@ -190,7 +190,7 @@ async def test_gated_route_is_open_when_no_secret_configured(
     assert resp.status_code in (200, 201), resp.text
 
 
-def _requires_secret(route: APIRoute) -> bool:
+def _requires_secret(route: Any) -> bool:
     stack = list(route.dependant.dependencies)
     while stack:
         dep = stack.pop()
@@ -203,23 +203,20 @@ def _requires_secret(route: APIRoute) -> bool:
 def test_every_write_route_requires_the_shared_secret() -> None:
     """A new POST/PUT/PATCH/DELETE route must opt into the gate, or be
     added to ``_UNGATED_WRITE_PATHS`` with a reason."""
+    writes = [r for r in api_routes(app) if r.methods & {"POST", "PUT", "PATCH", "DELETE"}]
+    # The walk sees the routers' routes (it saw none under FastAPI 0.168's app.routes).
+    assert {"/v1/research/{symbol}", "/v1/options/snapshots"} <= {r.path for r in writes}
     ungated = sorted(
         f"{sorted(r.methods)} {r.path}"
-        for r in app.routes
-        if isinstance(r, APIRoute)
-        and r.methods & {"POST", "PUT", "PATCH", "DELETE"}
-        and r.path not in _UNGATED_WRITE_PATHS
-        and not _requires_secret(r)
+        for r in writes
+        if r.path not in _UNGATED_WRITE_PATHS and not _requires_secret(r)
     )
     assert ungated == []
 
 
 def test_prices_route_requires_the_shared_secret() -> None:
     """GET, but it writes candles and calls yfinance on a cache miss."""
-    route = next(
-        r for r in app.routes
-        if isinstance(r, APIRoute) and r.path == "/v1/market/{symbol}/prices"
-    )
+    route = next(r for r in api_routes(app) if r.path == "/v1/market/{symbol}/prices")
     assert _requires_secret(route)
 
 
@@ -234,7 +231,7 @@ _OPEN_DEMO_PATHS = {
 
 
 def test_the_demo_routes_are_open_read_only_and_exactly_these() -> None:
-    demo_routes = [r for r in app.routes if isinstance(r, APIRoute) and r.path.startswith("/v1/demo")]
+    demo_routes = [r for r in api_routes(app) if r.path.startswith("/v1/demo")]
     assert {r.path for r in demo_routes} == _OPEN_DEMO_PATHS
     for route in demo_routes:
         assert route.methods == {"GET"}, route.path
@@ -245,9 +242,11 @@ def test_every_other_report_and_price_route_still_requires_the_secret() -> None:
     gated_prefixes = (
         "/v1/research", "/v1/lens", "/v1/market/overview", "/v1/market/{symbol}/prices", "/v1/options",
     )
-    for route in app.routes:
-        if isinstance(route, APIRoute) and route.path.startswith(gated_prefixes):
-            assert _requires_secret(route), route.path
+    checked = [route for route in api_routes(app) if route.path.startswith(gated_prefixes)]
+    for route in checked:
+        assert _requires_secret(route), route.path
+    # Every prefix matched a route, so the check can't pass on nothing.
+    assert {p for p in gated_prefixes if any(r.path.startswith(p) for r in checked)} == set(gated_prefixes)
 
 
 # Security review, 2026-11-13: the Phase 1 read routes (market snapshot
@@ -257,8 +256,15 @@ def test_every_other_report_and_price_route_still_requires_the_secret() -> None:
 _OPEN_BY_DESIGN = {"/", "/v1/health", *_OPEN_DEMO_PATHS}
 
 
+# FastAPI's own docs pages are the only routes outside the API. The checks
+# above read API routes, so a websocket or plain route would escape them.
+_OTHER_ROUTES = {"/openapi.json", "/docs", "/docs/oauth2-redirect", "/redoc"}
+
+
+def test_the_only_routes_outside_the_api_are_the_docs_pages() -> None:
+    assert {r.path for r in other_routes(app)} == _OTHER_ROUTES
+
+
 def test_every_route_requires_the_secret_unless_named_open() -> None:
-    ungated = {
-        r.path for r in app.routes if isinstance(r, APIRoute) and not _requires_secret(r)
-    }
+    ungated = {r.path for r in api_routes(app) if not _requires_secret(r)}
     assert ungated == _OPEN_BY_DESIGN

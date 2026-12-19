@@ -569,6 +569,17 @@ async def test_no_owner_response_is_kept_by_a_browser_errors_included(
     assert status.status_code == 200 and status.headers["Cache-Control"] == "no-store"
 
 
+@pytest.mark.parametrize("host", ["evil.example/elsewhere?", "evil.example/elsewhere#", "evil.example:80/x"])
+async def test_a_crafted_host_header_keeps_no_store(account: _Tastytrade, owner: dict[str, str], host: str) -> None:
+    """``request.url`` is built from the Host header, and Starlette before
+    1.0.1 let one like these change ``request.url.path``. The middleware goes
+    by the path the router matched, which the header can't touch."""
+    transport = ASGITransport(app=app, raise_app_exceptions=False)
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        status = await client.get("/v1/owner/status", headers={**owner, "Host": host})
+    assert status.status_code == 200 and status.headers["Cache-Control"] == "no-store"
+
+
 async def test_the_route_serves_them_never_cached_by_a_browser(account: _Tastytrade, owner: dict[str, str]) -> None:
     account.positions[ACCOUNT] = [_position("SPY   261218C00600000", "Equity Option", "1", "Long")]
     resp = await _get(owner)

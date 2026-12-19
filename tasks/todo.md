@@ -36,12 +36,23 @@ Active sprint for the Market Analysis Agent.
    - [ ] IV30 for QQQ, SPY and NVDA against a broker (within about 2 points), and two strategies in the builder against a broker's analysis tool.
    - [ ] Unlock the second PC, and check that the password manager entry synced.
 5. **The public repo's settings** (owner's decisions, a few clicks each; Claude writes any file they need):
-   - [x] **Dependabot alerts** *(on since 2026-12-19)*: off, and the repo is public (security.md A06 says to turn them on then). Turn on alerts first: version-update PRs would fail `tests/test_dockerfile_deps.py` until the Dockerfile's pin list follows them.
+   - [x] **Dependabot alerts** *(on since 2026-12-19)*: off, and the repo is public (security.md A06 says to turn them on then). Turn on alerts first: version-update PRs would fail `tests/test_dockerfile_deps.py`, since they don't regenerate `requirements.txt`.
    - [x] **Branch protection on `main`** *(since 2026-12-19)*: a PR with the four CI checks green, no approvals, no bypass.
    - [ ] **Delete the old IV Snapshot runs:** the runs before 2026-12-18 have public logs that name tracked tickers (`gh run delete`).
    - [ ] **`/docs` and `/openapi.json`:** open in production (security.md A05: "revisit before public launch"), and the demo is public now. Keep them or close them. The owner routes are already left out of the schema.
    - [ ] **`docs/screenshots/`:** commit it or delete it. The README screenshots (C1 below) are still to be captured by hand.
 6. **Pick the next feature** (together, after step 4): the owner lists what they still go to another site, or tastytrade's app, for when they trade. Claude turns the top item into a plan here, with an ADR if it changes the product's shape, as two PRs: backend, then page. The older ideas stay open below: the buybacks vs dividends lens, the options follow-ups, Phase 6.
+
+## In progress: Dependabot's first alerts (2026-12-19)
+
+Dependabot's first scan found 82 open alerts: 8 critical, 31 high, 39 medium and 4 low. 37 are in libraries production runs, 45 in development tools. Three PRs, production first:
+
+1. [ ] **Backend, production libraries** (`fix/backend-deps`):
+   - `fastapi` 0.115 → 0.168, which brings Starlette 0.38 → 1.11 (five alerts); `lxml` 5.3 → 6.2; `python-dotenv` 1.0 → 1.2; every sub-library to its latest release.
+   - **The image installs the lock's hashed export** (`requirements.txt`), the owner's choice, replacing the Dockerfile's own pin list. Production had differed from the lock on 34 of 65 packages. The two critical alerts (`certifi`, `anyio`) were already fixed live, while Starlette's weren't.
+   - **The `no-store` middleware reads `scope["path"]`.** On production's Starlette a crafted Host header dropped the header from owner responses.
+2. [ ] **Frontend, production libraries:** `react-router` / `react-router-dom` / `@remix-run/router` (a slow-pattern problem, and an open redirect that can lead to XSS) and `zod`.
+3. [ ] **Development tools:** Vite, Vitest, happy-dom and the rest of `frontend/package-lock.json`'s dev alerts, plus `pytest` 9, which needs a newer `pytest-asyncio`.
 
 ## Done: the IV snapshot's trigger
 

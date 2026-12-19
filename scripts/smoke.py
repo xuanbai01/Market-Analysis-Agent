@@ -7,7 +7,7 @@ cannot catch upstream schema drift; this script can.
 Usage:
     uv run python scripts/smoke.py            # defaults to AAPL
     uv run python scripts/smoke.py NVDA
-    uv run python scripts/smoke.py AAPL --skip-13f --form-4-n 5
+    uv run python scripts/smoke.py AAPL --skip-13f
 
 Exit code is 0 only when every non-skipped tool returns successfully.
 The 13F runner fans out across the curated institution list and is
@@ -126,12 +126,12 @@ async def smoke_edgar(symbol: str) -> bool:
     )
 
 
-async def smoke_form_4(symbol: str, recent_n: int) -> bool:
-    from app.services.form_4 import parse_form_4_cluster
+async def smoke_form_4(symbol: str) -> bool:
+    from app.services.form_4 import fetch_insider_activity
 
     return await _run(
-        f"parse_form_4_cluster (n={recent_n})",
-        parse_form_4_cluster(symbol, recent_n=recent_n),
+        "fetch_insider_activity (Form 4, six months)",
+        fetch_insider_activity(symbol),
         _claim_preview,
     )
 
@@ -228,7 +228,6 @@ async def main(
     *,
     skip_13f: bool,
     skip_form_4: bool,
-    form_4_n: int,
 ) -> int:
     print("=" * 68)
     print(f"  Smoke test  ·  symbol={symbol}  ·  EDGAR cache={settings.EDGAR_CACHE_DIR}")
@@ -249,11 +248,11 @@ async def main(
     results.append(await smoke_10k_risks_diff(symbol))
 
     if skip_form_4:
-        _hdr("parse_form_4_cluster")
+        _hdr("fetch_insider_activity")
         _skip("--skip-form-4 set")
         results.append(None)
     else:
-        results.append(await smoke_form_4(symbol, recent_n=form_4_n))
+        results.append(await smoke_form_4(symbol))
 
     if skip_13f:
         _hdr("parse_13f_holdings")
@@ -287,13 +286,7 @@ def _parse_args() -> argparse.Namespace:
         help="skip the 13F holdings smoke (fans out across many SEC filings)",
     )
     parser.add_argument(
-        "--skip-form-4", action="store_true", help="skip the Form 4 cluster smoke"
-    )
-    parser.add_argument(
-        "--form-4-n",
-        type=int,
-        default=10,
-        help="recent_n for parse_form_4_cluster (default 10; production default is 50)",
+        "--skip-form-4", action="store_true", help="skip the Form 4 insider activity smoke"
     )
     return parser.parse_args()
 
@@ -306,7 +299,6 @@ if __name__ == "__main__":
                 args.symbol.upper(),
                 skip_13f=args.skip_13f,
                 skip_form_4=args.skip_form_4,
-                form_4_n=args.form_4_n,
             )
         )
     )

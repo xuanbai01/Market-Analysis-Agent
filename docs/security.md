@@ -92,7 +92,8 @@ Active mitigations for the OWASP Top 10, scoped to this project's stack (FastAPI
 
 ## A06 — Vulnerable and Outdated Components
 
-- Dependencies pinned in `pyproject.toml`. The repo is public, and Dependabot alerts are on (since 2026-12-19). Dependabot's update PRs are off: they would fail CI until the Dockerfile's pin list followed them (`tests/test_dockerfile_deps.py`).
+- **Dependencies are pinned, and production runs the lock.** Direct dependencies are pinned in `pyproject.toml`, every package in `uv.lock`, and the image installs the lock's export (`requirements.txt`) with pip's `--require-hashes`, so a package can't be swapped on the index between CI and the build. Until 2026-12-19 the image installed the direct pins only and pip picked the rest at build time: production differed from the lock on 34 of 65 packages, and the lock's alerts didn't describe what was live.
+- **Dependabot alerts are on** (since 2026-12-19), and they describe production now that it runs the lock. Its update PRs are off: they change `uv.lock` without regenerating `requirements.txt`, which `tests/test_dockerfile_deps.py` fails.
 - **`main` is protected** (since 2026-12-19): a change lands only through a PR, with `Backend — Unit Tests`, `Frontend — Lint, Typecheck, Tests, Build`, `Production Image — Build + Boot` and `Security — Secrets Scan (Gitleaks)` green, as reported by GitHub Actions. No approval is required (one owner), no one can bypass the rule, the owner included, and force pushes and deletion are blocked. The AI review is advisory and not required.
 - Gitleaks runs on every PR via `.github/workflows/ci.yml`. Critical CVEs block merge.
 

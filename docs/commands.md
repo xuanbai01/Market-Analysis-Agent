@@ -49,6 +49,15 @@ uv run pytest --cov=app --cov-report=term-missing
 
 Each test runs inside a SAVEPOINT that rolls back, so tests are isolated without dropping/recreating the schema per test.
 
+## Dependencies
+
+```bash
+uv lock --upgrade-package <name>   # move one package in uv.lock (or --upgrade for every unpinned one)
+uv export --frozen --no-dev --no-emit-project --format requirements-txt -o requirements.txt   # then refresh the image's list
+```
+
+The production image installs `requirements.txt`, the lock's export with hashes, and nothing else. `tests/test_dockerfile_deps.py` fails when it and the lock differ.
+
 ## Lint / typecheck
 
 ```bash

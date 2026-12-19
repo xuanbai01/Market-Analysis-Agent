@@ -27,7 +27,7 @@ lost. The list starts in 2022, the first year all the rules above held
 (Juneteenth was new then), so the calendar is right from 2022 on.
 
 No dependency: the rules are a few lines, and a calendar package would go
-into the Dockerfile pin list for this alone.
+into the lock and the image for this alone.
 """
 from __future__ import annotations
 

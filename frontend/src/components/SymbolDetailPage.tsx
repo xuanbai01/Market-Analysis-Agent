@@ -28,7 +28,7 @@
  */
 import { useEffect, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router";
 
 import { ApiError, fetchDemoReport, fetchResearchReport } from "../lib/api";
 import { clearStoredToken } from "../lib/auth";

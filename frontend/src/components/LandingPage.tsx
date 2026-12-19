@@ -12,7 +12,7 @@
  */
 import { useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router";
 
 import { listResearchReports } from "../lib/api";
 import { ROUTES } from "../lib/routes";

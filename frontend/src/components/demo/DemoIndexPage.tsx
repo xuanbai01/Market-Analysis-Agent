@@ -3,7 +3,7 @@
  * tickers that have a report to open.
  */
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "react-router-dom";
+import { Link } from "react-router";
 
 import { fetchDemoIndex } from "../../lib/api";
 import { formatAge } from "../../lib/format";

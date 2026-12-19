@@ -12,7 +12,7 @@
  */
 import { useState } from "react";
 
-import { Link } from "react-router-dom";
+import { Link } from "react-router";
 
 import { extractBusinessInfo } from "../lib/business-extract";
 import { useDemo } from "../lib/demo";

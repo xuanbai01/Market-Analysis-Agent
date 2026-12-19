@@ -25,7 +25,7 @@
  * passes plain values in, so this component renders the same in tests.
  */
 import type { ReactNode } from "react";
-import { Link } from "react-router-dom";
+import { Link } from "react-router";
 
 import type { ComparePair } from "../lib/sidebar";
 import { ROUTES } from "../lib/routes";

@@ -47,12 +47,14 @@ Active sprint for the Market Analysis Agent.
 
 Dependabot's first scan found 82 open alerts: 8 critical, 31 high, 39 medium and 4 low. 37 are in libraries production runs, 45 in development tools. Three PRs, production first:
 
-1. [ ] **Backend, production libraries** (`fix/backend-deps`):
+1. [x] **Backend, production libraries** (#148, deployed 2026-12-19 as release 128: production's packages match the lock, and 26 alerts closed):
    - `fastapi` 0.115 → 0.168, which brings Starlette 0.38 → 1.11 (five alerts); `lxml` 5.3 → 6.2; `python-dotenv` 1.0 → 1.2; every sub-library to its latest release.
    - **The image installs the lock's hashed export** (`requirements.txt`), the owner's choice, replacing the Dockerfile's own pin list. Production had differed from the lock on 34 of 65 packages. The two critical alerts (`certifi`, `anyio`) were already fixed live, while Starlette's weren't.
    - **The `no-store` middleware reads `scope["path"]`.** On production's Starlette a crafted Host header dropped the header from owner responses.
-2. [ ] **Frontend, production libraries:** `react-router` / `react-router-dom` / `@remix-run/router` (a slow-pattern problem, and an open redirect that can lead to XSS) and `zod`.
-3. [ ] **Development tools:** Vite, Vitest, happy-dom and the rest of `frontend/package-lock.json`'s dev alerts, plus `pytest` 9, which needs a newer `pytest-asyncio`.
+2. [ ] **Frontend, production libraries:**
+   - [x] **React Router 6.30 → 7.18** (`fix/frontend-deps`): seven of the eight alerts. Four of them, the high one among them, are fixed only in 7. Version 8 needs React 19. `react-router-dom` goes, since 7 folds it into `react-router`. No route takes its target from the URL (the sign-in redirect reads router state), so the open-redirect alerts had nothing to work with here. The main chunk is 96.68 KB (was 90.74).
+   - [ ] **Zod 3 → Zod 4 Mini**, a PR of its own (the owner's choice): Zod 4's standard build adds 13 KB to the main chunk (110 KB, over the 100 KB limit), and Mini's functions shake out what's unused. Four schema files, about 350 calls. The alert (a huge failing array exhausting memory) needs attacker-controlled input to a schema, and ours only check our own backend's answers.
+3. [ ] **Development tools:** Vite, Vitest, happy-dom and the rest of `frontend/package-lock.json`'s dev alerts, plus `pytest` 9, which needs a newer `pytest-asyncio`. Also `requires-python = ">=3.11.5"`: the lock keeps `soupsieve` 2.10 for Python before 3.11.5 (six alerts) though nothing runs one (3.11.15 locally, 3.11.18 in production, the latest 3.11 in CI).
 
 ## Done: the IV snapshot's trigger
 

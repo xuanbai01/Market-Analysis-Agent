@@ -4,7 +4,7 @@
  * is one, so the caller can skip its error banner.
  */
 import { useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router";
 
 import { ApiError } from "../../lib/api";
 import { clearStoredToken } from "../../lib/auth";

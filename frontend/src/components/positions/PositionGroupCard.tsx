@@ -8,7 +8,7 @@
  */
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link } from "react-router";
 
 import { ApiError, fetchMarketPrices } from "../../lib/api";
 import { fetchOptionsChain, fetchOptionsReport } from "../../lib/options-api";

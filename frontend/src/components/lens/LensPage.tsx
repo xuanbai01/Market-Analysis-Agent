@@ -12,7 +12,7 @@
  */
 import type { ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { useParams } from "react-router-dom";
+import { useParams } from "react-router";
 
 import { fetchLens } from "../../lib/api";
 import { companiesInYear, companyColor, firstReported, pct, usdBillions } from "../../lib/lens";

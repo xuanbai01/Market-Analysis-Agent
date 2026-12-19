@@ -1,7 +1,7 @@
 /**
  * RealizedByMonth — the journal's realized P&L by the month positions
- * closed: one bar a month from a single zero line, gains up in the pos
- * token, losses down in the neg one (polarity, not a series: no legend;
+ * closed: one bar a month from a single zero line, gains up in GAIN,
+ * losses down in LOSS (chart-kit; polarity, not a series: no legend;
  * the panel title names it). Bars keep thin 2px gaps and round only their
  * far end. Hover a month for its figure to the cent. Drawn at the
  * container's measured width so text stays 11 px.
@@ -12,6 +12,7 @@ import { monthLabel } from "../../lib/journal-text";
 import { compactUsd } from "../../lib/options-text";
 import { useMeasuredWidth } from "../../lib/use-measured-width";
 import { niceTicks } from "../MultiLine";
+import { AXIS_TEXT, CHAR_W, GAIN, GRID, LABEL_STYLE, LOSS, ZERO_LINE, barPath, signedCents } from "./chart-kit";
 
 interface Props {
   months: { month: string; realized: number }[];
@@ -25,29 +26,8 @@ const DEFAULT_HEIGHT = 170;
 const PAD_TOP = 10;
 const PAD_BOTTOM = 22;
 const PAD_RIGHT = 8;
-const CHAR_W = 6.7; // ~11 px mono glyph
 const GAP = 2; // surface gap between bars
-const RADIUS = 4;
 const MAX_BAR = 36;
-
-const POS = "#5fbf8a"; // strata-pos
-const NEG = "#e57c6e"; // strata-neg
-const GRID = "#1f2630"; // strata-line
-const AXIS_TEXT = "#5a6473"; // strata-muted
-const ZERO_LINE = "#5a6473";
-const LABEL_STYLE = { fontSize: 11, fontFamily: "var(--font-mono, monospace)" };
-
-const cents = (v: number) =>
-  `${v > 0.004 ? "+" : v < -0.004 ? "−" : ""}$${Math.abs(v).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-
-/** A bar from the zero line to ``top`` or ``bottom``, its far end rounded. */
-function barPath(x: number, w: number, zero: number, end: number): string {
-  const r = Math.min(RADIUS, w / 2, Math.abs(end - zero));
-  if (end <= zero) {
-    return `M${x},${zero} V${end + r} Q${x},${end} ${x + r},${end} H${x + w - r} Q${x + w},${end} ${x + w},${end + r} V${zero} Z`;
-  }
-  return `M${x},${zero} V${end - r} Q${x},${end} ${x + r},${end} H${x + w - r} Q${x + w},${end} ${x + w},${end - r} V${zero} Z`;
-}
 
 export function RealizedByMonth({ months, width = DEFAULT_WIDTH, height = DEFAULT_HEIGHT }: Props) {
   const [measureRef, measured] = useMeasuredWidth();
@@ -98,18 +78,23 @@ export function RealizedByMonth({ months, width = DEFAULT_WIDTH, height = DEFAUL
             data-testid="realized-bar"
             data-sign={m.realized >= 0 ? "gain" : "loss"}
             d={barPath(xAt(i) - barW / 2, barW, zero, yOf(m.realized))}
-            fill={m.realized >= 0 ? POS : NEG}
+            fill={m.realized >= 0 ? GAIN : LOSS}
             opacity={hover === null || hover === i ? 1 : 0.55}
           />
         ))}
         <line data-testid="realized-zero-line" x1={padLeft} x2={W - PAD_RIGHT} y1={zero} y2={zero} stroke={ZERO_LINE} strokeWidth={1} />
-        {months.map((m, i) =>
-          i % labelEvery === 0 || i === months.length - 1 ? (
-            <text key={m.month} x={xAt(i)} y={height - 6} textAnchor="middle" fill={AXIS_TEXT} style={LABEL_STYLE}>
-              {monthLabel(m.month)}
+        {months.map((m, i) => {
+          if (i % labelEvery !== 0 && i !== months.length - 1) return null;
+          const label = monthLabel(m.month);
+          const half = (label.length * CHAR_W) / 2;
+          // Under its bar, but kept inside the chart: an end month's name isn't cut off.
+          const x = Math.min(Math.max(xAt(i), half + 2), W - half - 2);
+          return (
+            <text key={m.month} data-testid="realized-month" x={x} y={height - 6} textAnchor="middle" fill={AXIS_TEXT} style={LABEL_STYLE}>
+              {label}
             </text>
-          ) : null,
-        )}
+          );
+        })}
         {months.map((m, i) => (
           <rect
             key={m.month}
@@ -131,7 +116,7 @@ export function RealizedByMonth({ months, width = DEFAULT_WIDTH, height = DEFAUL
           style={{ left: `${hoverLeftPct}%`, transform: hoverLeftPct > 55 ? "translateX(calc(-100% - 10px))" : "translateX(10px)" }}
         >
           <div className="mb-0.5 text-strata-dim">{monthLabel(hovered.month)}</div>
-          <div className="tabular whitespace-nowrap text-strata-hi">{cents(hovered.realized)} realized</div>
+          <div className="tabular whitespace-nowrap text-strata-hi">{signedCents(hovered.realized)} realized</div>
         </div>
       )}
     </div>

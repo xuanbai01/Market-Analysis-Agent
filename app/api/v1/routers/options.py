@@ -12,7 +12,13 @@ from app.api.v1.dependencies import (
     get_session,
 )
 from app.core.auth import require_shared_secret
-from app.schemas.options import ExpiryChain, OptionsRead, OptionsReport, SnapshotRun
+from app.schemas.options import (
+    ExpiryChain,
+    OptionsRead,
+    OptionsReport,
+    SnapshotCoverage,
+    SnapshotRun,
+)
 from app.services.options_chain import SymbolNotFound
 from app.services.options_read import NothingToRead, ReadUnavailable, get_read, has_read
 from app.services.options_report import (
@@ -23,7 +29,7 @@ from app.services.options_report import (
     has_chain,
     is_fresh,
 )
-from app.services.options_snapshots import SnapshotRunning, run_snapshots
+from app.services.options_snapshots import SnapshotRunning, coverage, run_snapshots
 
 logger = logging.getLogger(__name__)
 
@@ -120,3 +126,13 @@ async def take_snapshots(session: AsyncSession = Depends(get_session)) -> Snapsh
         return await run_snapshots(session)
     except SnapshotRunning as exc:
         raise HTTPException(status_code=409, detail="A snapshot run is already in progress.") from exc
+
+
+@router.get("/options/snapshots/coverage", response_model=SnapshotCoverage)
+async def snapshot_coverage(
+    sessions: Annotated[int, Query(ge=1, le=10, description="how many past sessions to check, newest first")] = 2,
+    session: AsyncSession = Depends(get_session),
+) -> SnapshotCoverage:
+    """Which configured tickers have no snapshot for the last sessions
+    whose evening is over: the cron's alarm."""
+    return await coverage(session, sessions)

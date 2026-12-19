@@ -10,6 +10,13 @@ Active sprint for the Market Analysis Agent.
 
 ## In progress
 
+- **The IV snapshot's trigger (2026-12-18, ADR 0008 amended):** GitHub fired the snapshot's cron 4 to 24 hours late and 9 of 23 sessions were lost. One PR (`fix/snapshot-trigger`):
+  - [x] `GET /v1/options/snapshots/coverage`: configured tickers missing from each of the last sessions whose evening is over (from the midnight after it).
+  - [x] `scripts/snapshot_trigger.sh` for a Fly machine scheduled hourly: calls at 22:00 UTC Mon–Fri and 00:00 and 02:00 UTC Tue–Sat, always exits 0, never prints the secret.
+  - [x] `iv-snapshot.yml` becomes the backup and the alarm: it fails only on a lost session.
+  - [x] Docs: the ADR's amendment, deployment §8, security A01/A07, architecture, CLAUDE.md rule, changelog, lesson.
+  - [ ] **Lows from the security review, older than this PR:** a malformed entry in `OPTIONS_SNAPSHOT_SYMBOLS` (`^VIX`, an 11-letter typo) is dropped without a word, from the run and the alarm alike; an unscheduled market closure (a national day of mourning, as on 2025-01-09) counts as a session, so the run keys the previous day's quotes on it and the alarm can fire for a day with no market. Owner's call: delete the IV Snapshot runs before this PR, whose public logs name tracked tickers (`gh run delete`).
+  - [ ] **After merge:** the owner (or Claude, once `fly auth login` is done) creates the trigger app (deployment §8 steps 1–4); then `gh workflow run iv-snapshot.yml` checks the coverage route, and the first evening's `fly logs -a market-analysis-iv-trigger` shows `HTTP 200`.
 - **Overnight 2026-11-16** (the owner asleep, and asked Claude to decide): small fixes (#137), then tastytrade PR C (IV history, live), then options PR 5 (every expiry, live). Plans below.
 - **tastytrade PR A** is done (#116–#119; the probe ran in a session on 2026-11-16 and the quotes are real-time). PR B (#130) and PR D (#131) are merged; the owner's own steps are in `tasks/owner-todo.md`.
 

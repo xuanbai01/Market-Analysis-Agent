@@ -128,3 +128,47 @@ async def test_open_interest_history_is_one_symbols_totals_in_date_order(db_sess
         (date(2026, 11, 11), 100), (date(2026, 11, 12), 200), (date(2026, 11, 13), 300),
     ]
 
+
+
+async def test_stored_by_session_groups_the_asked_sessions(db_session: AsyncSession) -> None:
+    thursday, wednesday = FRIDAY - timedelta(days=1), FRIDAY - timedelta(days=2)
+    for symbol, day in (("SPY", FRIDAY), ("QQQ", FRIDAY), ("SPY", thursday), ("NVDA", wednesday)):
+        await store.insert_snapshot(db_session, _row(symbol, trade_date=day))
+    assert await store.stored_by_session(db_session, [FRIDAY, thursday]) == {
+        FRIDAY: {"SPY", "QQQ"}, thursday: {"SPY"},
+    }
+    assert await store.stored_by_session(db_session, [FRIDAY - timedelta(days=7)]) == {}
+
+
+async def test_the_coverage_route_names_a_lost_session_end_to_end(
+    client: AsyncClient, db_session: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The cron's alarm: the route, the calendar and the table are real."""
+    monkeypatch.setattr(settings_module.settings, "OPTIONS_SNAPSHOT_SYMBOLS", "SPY,QQQ")
+    monkeypatch.setattr(settings_module.settings, "BACKEND_SHARED_SECRET", "")
+    monkeypatch.setattr(snaps, "_now", lambda: datetime(2026, 11, 16, 16, tzinfo=UTC))  # Monday, in session
+    await store.insert_snapshot(db_session, _row("SPY", FRIDAY))
+    await store.insert_snapshot(db_session, _row("QQQ", FRIDAY))
+    await store.insert_snapshot(db_session, _row("KO", FRIDAY))  # tracked: counted, never named
+    await store.insert_snapshot(db_session, _row("SPY", FRIDAY - timedelta(days=1)))
+
+    response = await client.get("/v1/options/snapshots/coverage", params={"sessions": 2})
+    assert "KO" not in response.text
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "configured": ["SPY", "QQQ"],
+        "sessions": [
+            {"session_date": "2026-11-13", "stored": 3, "missing": []},
+            {"session_date": "2026-11-12", "stored": 1, "missing": ["QQQ"]},
+        ],
+    }
+
+
+@pytest.mark.parametrize("sessions", ["0", "11", "two"])
+async def test_the_coverage_route_bounds_how_far_back_it_reads(
+    client: AsyncClient, monkeypatch: pytest.MonkeyPatch, sessions: str
+) -> None:
+    monkeypatch.setattr(settings_module.settings, "BACKEND_SHARED_SECRET", "")
+    response = await client.get("/v1/options/snapshots/coverage", params={"sessions": sessions})
+    assert response.status_code == 422

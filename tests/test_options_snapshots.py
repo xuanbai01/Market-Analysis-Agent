@@ -16,8 +16,8 @@ from app.services import options_snapshots as snaps
 
 SATURDAY = datetime(2026, 11, 14, 17, tzinfo=UTC)  # after Friday 13 Nov's session
 FRIDAY = date(2026, 11, 13)
-FIRST_RUN = datetime(2026, 11, 13, 22, 17, tzinfo=UTC)  # the cron's first run, 1 h 17 min after the close
-NIGHT_RUN = datetime(2026, 11, 14, 0, 47, tzinfo=UTC)  # its retry, 3 h 47 min after
+FIRST_RUN = datetime(2026, 11, 13, 22, 17, tzinfo=UTC)  # an early call, 1 h 17 min after the close
+NIGHT_RUN = datetime(2026, 11, 14, 0, 47, tzinfo=UTC)  # a later one, 3 h 47 min after
 
 
 class _Session:
@@ -567,3 +567,59 @@ def test_a_chain_listed_with_nothing_read_is_unread(monkeypatch: pytest.MonkeyPa
     """Not "no options": Yahoo listed expiries, so it's a failed read the night run tries again."""
     monkeypatch.setattr(snaps.options_chain, "fetch_chain", lambda *_a, **_k: _fetched({}, LISTED))
     assert snaps.chain_totals_one("SPY", FRIDAY, mc.session_close(FRIDAY)) == ("unread", None)
+
+
+# --- Coverage: the cron's alarm (ADR 0008, amended 2026-12) -------------------
+
+THURSDAY = date(2026, 11, 12)
+
+
+@pytest.mark.parametrize(
+    ("now", "expected"),
+    [
+        # Friday's own evening: its triggers are still to run, so it doesn't count yet.
+        (FIRST_RUN, [THURSDAY, date(2026, 11, 11)]),
+        (datetime(2026, 11, 14, 4, 59, tzinfo=UTC), [THURSDAY, date(2026, 11, 11)]),  # 23:59 New York
+        # From the midnight after it (New York), Friday counts.
+        (datetime(2026, 11, 14, 5, 0, tzinfo=UTC), [FRIDAY, THURSDAY]),
+        (datetime(2026, 11, 16, 16, tzinfo=UTC), [FRIDAY, THURSDAY]),  # during Monday's session
+        # The day after Thanksgiving: Thursday 26 Nov was a holiday.
+        (datetime(2026, 11, 27, 15, tzinfo=UTC), [date(2026, 11, 25), date(2026, 11, 24)]),
+        # ... a half day: closed at 13:00, but its evening runs to midnight all the same.
+        (datetime(2026, 11, 27, 19, tzinfo=UTC), [date(2026, 11, 25), date(2026, 11, 24)]),
+        (datetime(2026, 11, 28, 5, 0, tzinfo=UTC), [date(2026, 11, 27), date(2026, 11, 25)]),
+        # Summer: midnight New York is 04:00 UTC. Friday 3 July is Independence Day, observed.
+        (datetime(2026, 7, 8, 3, 59, tzinfo=UTC), [date(2026, 7, 6), date(2026, 7, 2)]),
+        (datetime(2026, 7, 8, 4, 0, tzinfo=UTC), [date(2026, 7, 7), date(2026, 7, 6)]),
+    ],
+)
+def test_a_session_counts_from_the_midnight_after_it(now: datetime, expected: list[date]) -> None:
+    assert snaps.due_sessions(now, 2) == expected
+
+
+def test_due_sessions_go_back_as_far_as_asked() -> None:
+    assert snaps.due_sessions(SATURDAY, 5) == [
+        FRIDAY, THURSDAY, date(2026, 11, 11), date(2026, 11, 10), date(2026, 11, 9),
+    ]
+
+
+async def test_coverage_names_the_configured_tickers_missing_from_each_session(
+    world: _World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    asked: list[list[date]] = []
+
+    async def stored_by_session(_session: Any, days: list[date]) -> dict[date, set[str]]:
+        asked.append(days)
+        return {FRIDAY: {"QQQ", "SPY", "NVDA", "KO"}, THURSDAY: {"QQQ"}}
+
+    monkeypatch.setattr(snaps.store, "stored_by_session", stored_by_session)
+
+    result = await snaps.coverage(world.session, 3, now=SATURDAY)  # type: ignore[arg-type]
+
+    assert asked == [[FRIDAY, THURSDAY, date(2026, 11, 11)]]
+    assert result.configured == ["QQQ", "SPY", "NVDA"]
+    assert [(s.session_date, s.stored, s.missing) for s in result.sessions] == [
+        (FRIDAY, 4, []),
+        (THURSDAY, 1, ["SPY", "NVDA"]),
+        (date(2026, 11, 11), 0, ["QQQ", "SPY", "NVDA"]),
+    ]

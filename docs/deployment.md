@@ -143,16 +143,65 @@ Verify from outside:
 - `GET /v1/research` without a token → 401 "Missing Authorization header."; with a wrong token → 401 "Invalid token.".
 - Sign in on the dashboard and open a ticker. A first report takes ~20–90 s; a DeepSeek 401/402 in the error banner means the key is revoked or out of credit (DeepSeek's free `GET /models` checks a key without spending).
 
-### 8. The daily IV snapshot (2 min)
+### 8. The daily IV snapshot (10 min)
 
-`.github/workflows/iv-snapshot.yml` calls `POST /v1/options/snapshots` after each US close (ADR 0008). It needs the API address and the shared secret on GitHub:
+Each session's option IVs can only be snapshotted in its evening: from the close until Yahoo clears its option bids, about midnight New York (ADR 0008, amended 2026-12). Two triggers call `POST /v1/options/snapshots`, and the run is idempotent, so either one storing the day is enough. The tickers it always records are `OPTIONS_SNAPSHOT_SYMBOLS` in `fly.toml`. For `OPTIONS_FULL_CHAIN_SYMBOLS` it also reads every expiry after the snapshots and stores total open interest, best-effort.
+
+**The main trigger is a Fly machine scheduled hourly** (`scripts/snapshot_trigger.sh`).
+
+- **When it calls:** in the 22:00 UTC hour Monday to Friday, and the 00:00 and 02:00 UTC hours Tuesday to Saturday. At any other hour it exits without a call. Fly picks the minute within each hour.
+- **Where it runs:** its own small Fly app, which holds the shared secret and nothing else.
+- **Why not GitHub:** GitHub fired the old cron 4 to 24 hours late, and 9 of 23 sessions were lost.
+
+1. **Create the app.** Use another name if this one is taken, and use it below too.
+
+   ```powershell
+   fly apps create market-analysis-iv-trigger
+   ```
+
+2. **Give it the shared secret.** Open `notepad $env:TEMP\trigger.env`, write one line, `BACKEND_SHARED_SECRET=...` with the API's value, save, and close the tab (Ctrl+W): Windows 11's Notepad keeps open tabs' text in its own files, even after the file itself is deleted. Then import it and delete the file (`cmd`'s redirect adds no byte-order mark):
+
+   ```powershell
+   cmd /c "fly secrets import -a market-analysis-iv-trigger < %TEMP%\trigger.env"
+   Remove-Item $env:TEMP\trigger.env
+   ```
+
+3. **Check it once.** From the repo root (the script is uploaded from there), run a machine that calls at any hour and is removed after, then read its log:
+
+   ```powershell
+   fly machine run curlimages/curl:8.18.0 /trigger.sh --app market-analysis-iv-trigger --region iad --vm-memory 256 --entrypoint /bin/sh --file-local /trigger.sh=scripts/snapshot_trigger.sh --env API_BASE_URL=https://market-analysis-agent.fly.dev --env ANY_HOUR=1 --rm
+   fly logs -a market-analysis-iv-trigger --no-tail
+   ```
+
+   The log should end in `snapshot trigger: HTTP 200`. During market hours the answer is `market_open`; after the close the run takes the day.
+   - **HTTP 401:** the secret doesn't match the API's.
+   - **"BACKEND_SHARED_SECRET not set":** the import didn't reach the app. `fly secrets list -a market-analysis-iv-trigger` should list it.
+
+4. **Schedule it.** It costs well under a cent a month.
+
+   ```powershell
+   fly machine run curlimages/curl:8.18.0 /trigger.sh --app market-analysis-iv-trigger --region iad --vm-memory 256 --entrypoint /bin/sh --file-local /trigger.sh=scripts/snapshot_trigger.sh --env API_BASE_URL=https://market-analysis-agent.fly.dev --schedule hourly --restart on-failure
+   ```
+
+The script always exits 0, so a failed call doesn't restart the machine into a loop; the failure is in `fly logs -a market-analysis-iv-trigger`. After changing the script, upload it again with `fly machine update <id> --file-local /trigger.sh=scripts/snapshot_trigger.sh -a market-analysis-iv-trigger` (`fly machine list -a market-analysis-iv-trigger` shows the id).
+
+**The backup and the alarm is GitHub Actions** (`.github/workflows/iv-snapshot.yml`).
+
+- **As a backup:** it calls the run whenever GitHub fires it. When that lands in the evening, it stores the day itself.
+- **As the alarm:** it then reads `GET /v1/options/snapshots/coverage` and fails when a configured ticker has no row for one of the last three sessions whose evening is over. That means both triggers missed the evening. Three sessions, so a loss is still in view when GitHub skips a day.
+- **Expected red runs:** a ticker newly added to `OPTIONS_SNAPSHOT_SYMBOLS` is missing for the sessions before it, so expect up to three red runs after adding one.
+- **What it doesn't judge:** what its own call did. Landing during a session, or after the bids are gone, is GitHub being late, not a lost day.
+
+It needs the API address and the shared secret on GitHub:
 
 ```bash
 gh variable set API_BASE_URL --body https://market-analysis-agent.fly.dev
 gh secret set BACKEND_SHARED_SECRET   # prompts; paste the same value as the Fly secret
 ```
 
-Typing it at the prompt avoids PowerShell's pipe, which would add a byte-order mark. The tickers it always records are `OPTIONS_SNAPSHOT_SYMBOLS` in `fly.toml`; for `OPTIONS_FULL_CHAIN_SYMBOLS` it also reads every expiry, after the snapshots, and stores total open interest (best-effort: the summary counts them, and only a missing snapshot fails the job). Check it with `gh workflow run iv-snapshot.yml` and `gh run watch`: the step summary lists what was written. A weekend run reports `no_new_session`, which is a success.
+Typing it at the prompt avoids PowerShell's pipe, which would add a byte-order mark. Check it with `gh workflow run iv-snapshot.yml` and `gh run watch`. The step summary shows what the call did and a table of the last two sessions. A failed check names the session; start with the trigger's log.
+
+The shared secret now lives in four places: the API's Fly secret, the trigger app's, the GitHub Actions secret and each browser's sign-in (security.md A07). Rotating it means importing it into both Fly apps and setting it on GitHub; each browser then asks to sign in again.
 
 ### 9. The owner's tastytrade account (optional, 5 min)
 
@@ -160,7 +209,7 @@ The live tastytrade overlay (ADR 0009) reads the owner's own funded account, rea
 
 1. **Create the app.** On my.tastytrade.com, open Manage → My Profile → API → OAuth Applications and create a personal application. If the form offers scopes, tick `read` only; enable 2FA if it asks.
 2. **Create the grant.** Click Manage next to the app, then Create Grant, and keep the client ID, client secret and refresh token private. The secret is shown once.
-3. **Write a temporary file.** Open it with `notepad $env:TEMP\tt.env`, put three lines in it (Notepad saves UTF-8 without a byte-order mark), and save:
+3. **Write a temporary file.** Open it with `notepad $env:TEMP\tt.env`, put these three lines in it (Notepad saves UTF-8 without a byte-order mark), save, and close the tab with Ctrl+W, since Windows 11's Notepad keeps open tabs' text in its own files even after the file itself is deleted:
 
    ```
    TASTYTRADE_CLIENT_ID=...

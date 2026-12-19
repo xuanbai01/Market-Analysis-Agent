@@ -1,5 +1,12 @@
 # Owner to-do: positions page and trade copy
 
+## 0. The IV snapshot's Fly trigger (after the `fix/snapshot-trigger` PR is merged and deployed)
+
+GitHub ran the snapshot hours late and 9 sessions were lost; a small Fly machine triggers it now. Either do it yourself, or run `fly auth login` and ask Claude to run the steps (the shared secret in step 2 stays yours to paste).
+
+- [ ] **Create the trigger app and give it the shared secret:** [docs/deployment.md §8](../docs/deployment.md) steps 1–2.
+- [ ] **Check it once and schedule it:** steps 3–4. The check's log should end in `snapshot trigger: HTTP 200`.
+
 These are the steps only you can do. Claude can't do them, because each one involves a secret or your own account. Work through them in order. Claude ticks each one off here once you say it's done.
 
 ## 1. Set the owner key (now, any time)

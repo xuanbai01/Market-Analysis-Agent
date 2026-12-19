@@ -1,7 +1,7 @@
 [project]
 name = "market-agent"
 version = "0.1.0"
-requires-python = ">=3.11"
+requires-python = ">=3.11.5"
 dependencies = [
   "fastapi==0.168.3",
   "uvicorn[standard]==0.30.6",
@@ -37,14 +37,15 @@ dependencies = [
 
 [tool.uv]
 dev-dependencies = [
-  "pytest==8.3.3",
-  "pytest-asyncio==0.24.0",
+  "pytest==9.2.0",
+  "pytest-asyncio==1.5.0",
   "ruff==0.6.9",
   "mypy==1.11.2",
 ]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
 testpaths = ["tests"]
 # Live-LLM evals cost money and need network, so they never run by
 # default — opt in with `uv run pytest -m live_llm tests/evals -s`.

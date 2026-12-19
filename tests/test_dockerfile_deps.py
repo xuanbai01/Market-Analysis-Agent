@@ -20,6 +20,7 @@ import tomllib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+PROJECT = "market-agent"
 EXPORT = "uv export --frozen --no-dev --no-emit-project --format requirements-txt -o requirements.txt"
 
 # "name==1.2.3" or "name[extra]==1.2.3", then an optional "; marker".
@@ -51,6 +52,27 @@ def _lock_versions() -> dict[str, set[str]]:
     for package in tomllib.loads((ROOT / "uv.lock").read_text(encoding="utf-8"))["package"]:
         versions.setdefault(_name(package["name"]), set()).add(package["version"])
     return versions
+
+
+def _lock_runtime_closure() -> set[str]:
+    """Every package the project's runtime dependencies pull in, per the
+    lock, extras included and the dev group left out: what the image needs."""
+    packages: dict[str, list[dict]] = {}
+    for package in tomllib.loads((ROOT / "uv.lock").read_text(encoding="utf-8"))["package"]:
+        packages.setdefault(_name(package["name"]), []).append(package)
+    wanted = [(dep["name"], tuple(dep.get("extra", []))) for dep in packages[PROJECT][0].get("dependencies", [])]
+    seen: set[tuple[str, str | None]] = set()
+    while wanted:
+        raw, extras = wanted.pop()
+        name = _name(raw)
+        for key in [(name, None), *((name, extra) for extra in extras)]:
+            if key in seen:
+                continue
+            seen.add(key)
+            for package in packages[name]:
+                deps = package.get("dependencies", []) if key[1] is None else package.get("optional-dependencies", {}).get(key[1], [])
+                wanted += [(dep["name"], tuple(dep.get("extra", []))) for dep in deps]
+    return {name for name, _ in seen}
 
 
 def _requirements() -> dict[str, list[tuple[str, int]]]:
@@ -86,6 +108,15 @@ def test_the_export_pins_the_locks_versions() -> None:
         if not {version for version, _ in pins} <= lock.get(name, set())
     }
     assert not stale, f"requirements.txt doesn't match uv.lock for {stale}: run `{EXPORT}`"
+
+
+def test_the_export_is_exactly_what_the_runtime_dependencies_pull_in() -> None:
+    """Not a package more (a dev tool or its dependencies) or less (a dropped
+    sub-library): the same set as the lock's runtime tree."""
+    exported, needed = set(_requirements()), _lock_runtime_closure()
+    assert exported == needed, (
+        f"requirements.txt lacks {sorted(needed - exported)} and has extra {sorted(exported - needed)}: run `{EXPORT}`"
+    )
 
 
 def test_the_export_holds_every_runtime_dependency_at_its_pin() -> None:

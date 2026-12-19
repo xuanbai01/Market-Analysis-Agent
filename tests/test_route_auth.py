@@ -39,7 +39,7 @@ from app.schemas.lens import LensReport
 from app.schemas.market_overview import MarketOverview
 from app.schemas.options import SnapshotCoverage, SnapshotRun
 from app.services.lens_catalog import CAPEX
-from tests.route_walk import api_routes
+from tests.route_walk import api_routes, other_routes
 
 _SECRET = "the-secret"
 
@@ -254,6 +254,15 @@ def test_every_other_report_and_price_route_still_requires_the_secret() -> None:
 # caller which tickers the owner has researched. With a public demo URL
 # that matters. Everything is now gated unless it is named here.
 _OPEN_BY_DESIGN = {"/", "/v1/health", *_OPEN_DEMO_PATHS}
+
+
+# FastAPI's own docs pages are the only routes outside the API. The checks
+# above read API routes, so a websocket or plain route would escape them.
+_OTHER_ROUTES = {"/openapi.json", "/docs", "/docs/oauth2-redirect", "/redoc"}
+
+
+def test_the_only_routes_outside_the_api_are_the_docs_pages() -> None:
+    assert {r.path for r in other_routes(app)} == _OTHER_ROUTES
 
 
 def test_every_route_requires_the_secret_unless_named_open() -> None:

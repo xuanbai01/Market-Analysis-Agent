@@ -23,3 +23,8 @@ def served_routes(app: FastAPI) -> list[Any]:
 def api_routes(app: FastAPI) -> list[Any]:
     """The served HTTP API routes: ``.path``, ``.methods`` and ``.dependant`` as served."""
     return [route for route in served_routes(app) if isinstance(route.original_route, APIRoute)]
+
+
+def other_routes(app: FastAPI) -> list[Any]:
+    """Everything served that isn't an API route: websockets, plain routes, mounts."""
+    return [route for route in served_routes(app) if not isinstance(route.original_route, APIRoute)]

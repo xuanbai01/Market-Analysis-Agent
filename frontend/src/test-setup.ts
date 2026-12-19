@@ -39,6 +39,15 @@ Object.defineProperty(window, "localStorage", {
   configurable: true,
 });
 
+// No test reaches the network. A fetch a test didn't mock fails at once, the
+// way a refused connection does (a TypeError), instead of trying
+// localhost:8000: happy-dom 20+ really connects, and prints the refusal.
+// Tests that mock fetch (vi.spyOn(globalThis, "fetch")) replace this.
+
 beforeEach(() => {
   window.localStorage.clear();
+  globalThis.fetch = (input: RequestInfo | URL) => {
+    const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+    return Promise.reject(new TypeError(`fetch is not mocked in this test: ${url}`));
+  };
 });

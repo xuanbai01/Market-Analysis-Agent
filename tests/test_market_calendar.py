@@ -17,7 +17,8 @@ def et(y: int, m: int, d: int, hh: int = 12, mm: int = 0) -> datetime:
 @pytest.mark.parametrize(
     ("year", "expected"),
     [
-        (2025, [(1, 1), (1, 20), (2, 17), (4, 18), (5, 26), (6, 19), (7, 4), (9, 1), (11, 27), (12, 25)]),
+        # 2025: 9 January too, a national day of mourning (President Carter), unscheduled.
+        (2025, [(1, 1), (1, 9), (1, 20), (2, 17), (4, 18), (5, 26), (6, 19), (7, 4), (9, 1), (11, 27), (12, 25)]),
         (2026, [(1, 1), (1, 19), (2, 16), (4, 3), (5, 25), (6, 19), (7, 3), (9, 7), (11, 26), (12, 25)]),
         # 2027: Juneteenth (a Saturday) on Friday the 18th, the Fourth (a
         # Sunday) on Monday the 5th, Christmas (a Saturday) on Friday the 24th.
@@ -26,6 +27,27 @@ def et(y: int, m: int, d: int, hh: int = 12, mm: int = 0) -> datetime:
 )
 def test_nyse_holidays(year: int, expected: list[tuple[int, int]]) -> None:
     assert sorted(mc.holidays(year)) == [date(year, m, d) for m, d in expected]
+
+
+def test_an_unscheduled_closure_is_no_session() -> None:
+    """NYSE closed on Thursday 9 Jan 2025 for President Carter's national
+    day of mourning: no session, so no quotes to key on it."""
+    assert not mc.is_session(date(2025, 1, 9))
+    assert mc.previous_session(date(2025, 1, 10)) == date(2025, 1, 8)
+    assert mc.next_session(date(2025, 1, 8)) == date(2025, 1, 10)
+    assert mc.sessions_between(date(2025, 1, 8), date(2025, 1, 10)) == 1
+    assert not mc.market_open(et(2025, 1, 9, 11))
+    assert mc.latest_completed_session(datetime(2025, 1, 9, 23, tzinfo=UTC)) == date(2025, 1, 8)
+
+
+def test_each_unscheduled_closure_is_a_weekday_the_rules_miss() -> None:
+    """An entry on a weekend or a rule holiday would do nothing, and the
+    rules (Juneteenth included) only hold from 2022, so the list starts there."""
+    assert mc.UNSCHEDULED_CLOSURES
+    for day in mc.UNSCHEDULED_CLOSURES:
+        assert day.weekday() < 5
+        assert day.year >= 2022
+        assert day not in mc.rule_holidays(day.year)
 
 
 @pytest.mark.parametrize(

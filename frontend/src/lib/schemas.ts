@@ -12,7 +12,12 @@
  * If you change a schema here, update the corresponding Pydantic model
  * AND the matching test in ``frontend/src/lib/schemas.test.ts``.
  */
-import { z } from "zod";
+import * as z from "zod/mini";
+
+/** A string with at least one character (Zod 4 Mini spells checks as functions). */
+const NonEmpty = () => z.string().check(z.minLength(1));
+/** An ISO datetime with its offset, as Pydantic writes one. */
+const IsoDateTime = () => z.iso.datetime({ offset: true });
 
 // ── Building blocks ──────────────────────────────────────────────────
 
@@ -27,17 +32,18 @@ export type Confidence = z.infer<typeof ConfidenceSchema>;
  * becomes null, so the claim shows without a link and the report still
  * parses. The backend drops the same values (``Source.url``).
  */
-const WebUrlSchema = z.preprocess(
-  (value) =>
+const WebUrlSchema = z.pipe(
+  z.transform((value: unknown) =>
     value === undefined ? undefined : typeof value === "string" && /^https?:\/\//i.test(value) ? value : null,
-  z.string().nullable().optional(),
+  ),
+  z.optional(z.nullable(z.string())),
 );
 
 export const SourceSchema = z.object({
-  tool: z.string().min(1),
-  fetched_at: z.string().datetime({ offset: true }),
+  tool: NonEmpty(),
+  fetched_at: IsoDateTime(),
   url: WebUrlSchema,
-  detail: z.string().nullable().optional(),
+  detail: z.optional(z.nullable(z.string())),
 });
 export type Source = z.infer<typeof SourceSchema>;
 
@@ -82,20 +88,20 @@ export type ClaimUnit = z.infer<typeof ClaimUnitSchema>;
 // rejected at the parse boundary (mirrors the backend's
 // ClaimHistoryPoint validator).
 export const ClaimHistoryPointSchema = z.object({
-  period: z.string().min(1).max(32),
+  period: z.string().check(z.minLength(1), z.maxLength(32)),
   value: z.number(),
 });
 export type ClaimHistoryPoint = z.infer<typeof ClaimHistoryPointSchema>;
 
 export const ClaimSchema = z.object({
-  description: z.string().min(1),
+  description: NonEmpty(),
   value: ClaimValueSchema,
   source: SourceSchema,
   // Phase 3.1: optional time series alongside the point-in-time value.
   // Defaults to [] so a Claim payload from before Phase 3.1 (no
   // "history" key) parses unchanged. Frontend renders a sparkline when
   // ``history.length >= 2``, skips it otherwise.
-  history: z.array(ClaimHistoryPointSchema).default([]),
+  history: z._default(z.array(ClaimHistoryPointSchema), []),
   // Phase 4.3.X: optional display-unit hint. Truly optional (no
   // default) so pre-4.3.X cached rows (no ``unit`` key) parse with
   // ``unit === undefined`` and existing test fixtures don't have to
@@ -105,14 +111,14 @@ export const ClaimSchema = z.object({
   // 2026-11: a unit this build doesn't know (the backend added one and
   // deployed first) reads as null — the heuristic formatter — instead of
   // failing the whole report's parse.
-  unit: ClaimUnitSchema.nullable().optional().catch(null),
+  unit: z.catch(z.optional(z.nullable(ClaimUnitSchema)), null),
 });
 export type Claim = z.infer<typeof ClaimSchema>;
 
 export const SectionSchema = z.object({
-  title: z.string().min(1),
-  claims: z.array(ClaimSchema).default([]),
-  summary: z.string().default(""),
+  title: NonEmpty(),
+  claims: z._default(z.array(ClaimSchema), []),
+  summary: z._default(z.string(), ""),
   confidence: ConfidenceSchema,
   // Phase 4.4.B — per-card 1-2 sentence punchy headline distinct from
   // ``summary`` (the broad 2-4 sentence narrative). Each dedicated card
@@ -122,7 +128,7 @@ export const SectionSchema = z.object({
   // existing test fixtures parse without churn — the render check
   // (``narrative ? <strip /> : null``) handles undefined / null /
   // empty uniformly.
-  card_narrative: z.string().nullable().optional(),
+  card_narrative: z.optional(z.nullable(z.string())),
 });
 export type Section = z.infer<typeof SectionSchema>;
 
@@ -134,11 +140,11 @@ export type Section = z.infer<typeof SectionSchema>;
 // fills in the healthy default) so a pre-4.5 cached payload OR a
 // post-4.5 payload that omits a not-yet-shipped flag both parse cleanly.
 export const LayoutSignalsSchema = z.object({
-  is_unprofitable_ttm: z.boolean().default(false),
-  beat_rate_below_30pct: z.boolean().default(false),
-  cash_runway_quarters: z.number().nullable().default(null),
-  gross_margin_negative: z.boolean().default(false),
-  debt_rising_cash_falling: z.boolean().default(false),
+  is_unprofitable_ttm: z._default(z.boolean(), false),
+  beat_rate_below_30pct: z._default(z.boolean(), false),
+  cash_runway_quarters: z._default(z.nullable(z.number()), null),
+  gross_margin_negative: z._default(z.boolean(), false),
+  debt_rising_cash_falling: z._default(z.boolean(), false),
 });
 export type LayoutSignals = z.infer<typeof LayoutSignalsSchema>;
 
@@ -159,59 +165,59 @@ export const HEALTHY_LAYOUT_SIGNALS: LayoutSignals = {
 // Phase 5 — the analyst view. Mirrors Thesis in app/schemas/research.py.
 // A claim_ref points at report.sections[title].claims[index].
 export const ClaimRefSchema = z.object({
-  section: z.string().min(1),
-  index: z.number().int().min(0),
+  section: NonEmpty(),
+  index: z.int().check(z.gte(0)),
 });
 export type ClaimRef = z.infer<typeof ClaimRefSchema>;
 
 export const ThesisPointSchema = z.object({
-  text: z.string().min(1),
-  claim_refs: z.array(ClaimRefSchema).default([]),
+  text: NonEmpty(),
+  claim_refs: z._default(z.array(ClaimRefSchema), []),
   // 2026-11 redesign: a few plain words listed by default. Null on
   // reports from before it (and on lens points).
-  title: z.string().nullable().default(null).catch(null),
+  title: z.catch(z._default(z.nullable(z.string()), null), null),
 });
 export type ThesisPoint = z.infer<typeof ThesisPointSchema>;
 
 export const ThesisSchema = z.object({
-  headline: z.string().min(1),
-  bull: z.array(ThesisPointSchema).default([]),
-  bear: z.array(ThesisPointSchema).default([]),
-  changed: z.array(ThesisPointSchema).default([]),
-  watch: z.array(ThesisPointSchema).default([]),
+  headline: NonEmpty(),
+  bull: z._default(z.array(ThesisPointSchema), []),
+  bear: z._default(z.array(ThesisPointSchema), []),
+  changed: z._default(z.array(ThesisPointSchema), []),
+  watch: z._default(z.array(ThesisPointSchema), []),
 });
 export type Thesis = z.infer<typeof ThesisSchema>;
 
 export const ResearchReportSchema = z.object({
-  symbol: z.string().min(1),
-  generated_at: z.string().datetime({ offset: true }),
-  sections: z.array(SectionSchema).default([]),
+  symbol: NonEmpty(),
+  generated_at: IsoDateTime(),
+  sections: z._default(z.array(SectionSchema), []),
   overall_confidence: ConfidenceSchema,
   // ``tool_calls_audit`` is debug-only — backend may stop emitting
   // it in a future change. Optional + default so we don't break.
-  tool_calls_audit: z.array(z.string()).default([]),
+  tool_calls_audit: z._default(z.array(z.string()), []),
   // Phase 4.1 — top-level metadata for the hero card. Both default
   // to null on backwards-compat with pre-4.1 cached reports.
-  name: z.string().nullable().default(null),
-  sector: z.string().nullable().default(null),
+  name: z._default(z.nullable(z.string()), null),
+  sector: z._default(z.nullable(z.string()), null),
   // Phase 4.5 — adaptive-layout signals. Defaults to healthy so
   // pre-4.5 cached JSONB rows hydrate as a healthy report and the
   // dashboard's adaptive UI stays in its non-distressed mode.
-  layout_signals: LayoutSignalsSchema.default(HEALTHY_LAYOUT_SIGNALS),
+  layout_signals: z._default(LayoutSignalsSchema, HEALTHY_LAYOUT_SIGNALS),
   // Phase 5 — null for reports from before the analyst view shipped, or
   // when its call failed. A malformed thesis reads as null rather than
   // failing the whole report.
-  thesis: ThesisSchema.nullable().default(null).catch(null),
+  thesis: z.catch(z._default(z.nullable(ThesisSchema), null), null),
 });
 export type ResearchReport = z.infer<typeof ResearchReportSchema>;
 
 export const ResearchReportSummarySchema = z.object({
-  symbol: z.string().min(1),
-  focus: z.string().min(1),
+  symbol: NonEmpty(),
+  focus: NonEmpty(),
   // backend serializes report_date as YYYY-MM-DD (Pydantic Date),
   // not full ISO datetime. Keep as a plain string here.
-  report_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  generated_at: z.string().datetime({ offset: true }),
+  report_date: z.string().check(z.regex(/^\d{4}-\d{2}-\d{2}$/)),
+  generated_at: IsoDateTime(),
   overall_confidence: ConfidenceSchema,
 });
 export type ResearchReportSummary = z.infer<
@@ -240,9 +246,9 @@ export const PriceLatestSchema = z.object({
 export type PriceLatest = z.infer<typeof PriceLatestSchema>;
 
 export const MarketPricesSchema = z.object({
-  ticker: z.string().min(1),
-  range: z.string().min(1),
-  prices: z.array(PricePointSchema).default([]),
+  ticker: NonEmpty(),
+  range: NonEmpty(),
+  prices: z._default(z.array(PricePointSchema), []),
   latest: PriceLatestSchema,
 });
 export type MarketPrices = z.infer<typeof MarketPricesSchema>;
@@ -251,12 +257,12 @@ export type MarketPrices = z.infer<typeof MarketPricesSchema>;
 // Units and ratings fall back instead of failing, so a value added on
 // the backend can't blank the whole strip.
 
-export const QuoteUnitSchema = z.enum(["points", "percent", "usd"]).catch("points");
+export const QuoteUnitSchema = z.catch(z.enum(["points", "percent", "usd"]), "points");
 export type QuoteUnit = z.infer<typeof QuoteUnitSchema>;
 
 export const MarketQuoteSchema = z.object({
-  symbol: z.string().min(1),
-  label: z.string().min(1),
+  symbol: NonEmpty(),
+  label: NonEmpty(),
   kind: z.string(),
   unit: QuoteUnitSchema,
   price: z.number(),
@@ -266,9 +272,10 @@ export const MarketQuoteSchema = z.object({
 });
 export type MarketQuote = z.infer<typeof MarketQuoteSchema>;
 
-export const SentimentRatingSchema = z
-  .enum(["extreme_fear", "fear", "neutral", "greed", "extreme_greed"])
-  .catch("neutral");
+export const SentimentRatingSchema = z.catch(
+  z.enum(["extreme_fear", "fear", "neutral", "greed", "extreme_greed"]),
+  "neutral",
+);
 export type SentimentRating = z.infer<typeof SentimentRatingSchema>;
 
 export const SentimentComponentSchema = z.object({
@@ -282,15 +289,15 @@ export type SentimentComponent = z.infer<typeof SentimentComponentSchema>;
 export const SentimentEstimateSchema = z.object({
   score: z.number(),
   rating: SentimentRatingSchema,
-  components: z.array(SentimentComponentSchema).default([]),
+  components: z._default(z.array(SentimentComponentSchema), []),
   as_of: z.string(),
   methodology: z.string(),
 });
 export type SentimentEstimate = z.infer<typeof SentimentEstimateSchema>;
 
 export const MarketOverviewSchema = z.object({
-  quotes: z.array(MarketQuoteSchema).default([]),
-  sentiment: SentimentEstimateSchema.nullable().default(null),
+  quotes: z._default(z.array(MarketQuoteSchema), []),
+  sentiment: z._default(z.nullable(SentimentEstimateSchema), null),
   generated_at: z.string(),
 });
 export type MarketOverview = z.infer<typeof MarketOverviewSchema>;
@@ -308,11 +315,11 @@ export type Focus = z.infer<typeof FocusSchema>;
 // a different ``detail`` field), but ``title`` + ``status`` are
 // reliable.
 export const ProblemDetailSchema = z.object({
-  type: z.string().optional(),
+  type: z.optional(z.string()),
   title: z.string(),
   status: z.number(),
-  detail: z.unknown().nullable().optional(),
-  instance: z.string().nullable().optional(),
+  detail: z.optional(z.nullable(z.unknown())),
+  instance: z.optional(z.nullable(z.string())),
 });
 export type ProblemDetail = z.infer<typeof ProblemDetailSchema>;
 
@@ -321,10 +328,10 @@ export type ProblemDetail = z.infer<typeof ProblemDetailSchema>;
 /** What a lens measures. Lenses served before 2026-11-14 had no metric:
  *  they were all capex. */
 export const LensMetricSchema = z.object({
-  key: z.string().min(1),
-  label: z.string().min(1),
-  short: z.string().min(1),
-  definition: z.string().default(""),
+  key: NonEmpty(),
+  label: NonEmpty(),
+  short: NonEmpty(),
+  definition: z._default(z.string(), ""),
 });
 export type LensMetric = z.infer<typeof LensMetricSchema>;
 
@@ -336,11 +343,11 @@ const CAPEX_METRIC: LensMetric = {
 };
 
 export const LensSummarySchema = z.object({
-  id: z.string().min(1),
-  title: z.string().min(1),
+  id: NonEmpty(),
+  title: NonEmpty(),
   description: z.string(),
-  tickers: z.array(z.string()).default([]),
-  metric: LensMetricSchema.default(CAPEX_METRIC),
+  tickers: z._default(z.array(z.string()), []),
+  metric: z._default(LensMetricSchema, CAPEX_METRIC),
 });
 export type LensSummary = z.infer<typeof LensSummarySchema>;
 
@@ -358,31 +365,31 @@ function renameKeys(renames: Record<string, string>) {
   };
 }
 
-export const LensPointSchema = z.preprocess(
-  renameKeys({ capex: "value", capex_intensity: "intensity", capex_to_ocf: "to_ocf" }),
+export const LensPointSchema = z.pipe(
+  z.transform(renameKeys({ capex: "value", capex_intensity: "intensity", capex_to_ocf: "to_ocf" })),
   z.object({
-    year: z.number().int(),
-    value: z.number().nullable().default(null),
-    revenue: z.number().nullable().default(null),
-    ocf: z.number().nullable().default(null),
-    intensity: z.number().nullable().default(null),
-    to_ocf: z.number().nullable().default(null),
+    year: z.int(),
+    value: z._default(z.nullable(z.number()), null),
+    revenue: z._default(z.nullable(z.number()), null),
+    ocf: z._default(z.nullable(z.number()), null),
+    intensity: z._default(z.nullable(z.number()), null),
+    to_ocf: z._default(z.nullable(z.number()), null),
   }),
 );
 export type LensPoint = z.infer<typeof LensPointSchema>;
 
 export const LensCompanySchema = z.object({
-  ticker: z.string().min(1),
+  ticker: NonEmpty(),
   name: z.string(),
   points: z.array(LensPointSchema),
 });
 export type LensCompany = z.infer<typeof LensCompanySchema>;
 
-export const LensYearStatsSchema = z.preprocess(
-  renameKeys({ total_capex: "total" }),
+export const LensYearStatsSchema = z.pipe(
+  z.transform(renameKeys({ total_capex: "total" })),
   z.object({
-    year: z.number().int(),
-    companies: z.number().int(),
+    year: z.int(),
+    companies: z.int(),
     median: z.number(),
     p25: z.number(),
     p75: z.number(),
@@ -396,20 +403,20 @@ export const LensYearStatsSchema = z.preprocess(
 export type LensYearStats = z.infer<typeof LensYearStatsSchema>;
 
 export const LensNarrativeSchema = z.object({
-  headline: z.string().min(1),
-  points: z.array(ThesisPointSchema).default([]),
+  headline: NonEmpty(),
+  points: z._default(z.array(ThesisPointSchema), []),
 });
 export type LensNarrative = z.infer<typeof LensNarrativeSchema>;
 
-export const LensReportSchema = LensSummarySchema.extend({
+export const LensReportSchema = z.extend(LensSummarySchema, {
   method: z.string(),
-  years: z.array(z.number().int()),
+  years: z.array(z.int()),
   companies: z.array(LensCompanySchema),
   stats: z.array(LensYearStatsSchema),
-  facts: z.array(ClaimSchema).default([]),
-  narrative: LensNarrativeSchema.nullable().default(null).catch(null),
+  facts: z._default(z.array(ClaimSchema), []),
+  narrative: z.catch(z._default(z.nullable(LensNarrativeSchema), null), null),
   generated_at: z.string(),
-  excluded: z.array(z.string()).default([]),
+  excluded: z._default(z.array(z.string()), []),
 });
 export type LensReport = z.infer<typeof LensReportSchema>;
 
@@ -417,12 +424,12 @@ export type LensReport = z.infer<typeof LensReportSchema>;
 
 export const DemoSymbolSchema = z.object({
   symbol: z.string(),
-  name: z.string().nullable().default(null),
+  name: z._default(z.nullable(z.string()), null),
   generated_at: z.string(),
 });
 export type DemoSymbol = z.infer<typeof DemoSymbolSchema>;
 
 export const DemoIndexSchema = z.object({
-  symbols: z.array(DemoSymbolSchema).default([]),
+  symbols: z._default(z.array(DemoSymbolSchema), []),
 });
 export type DemoIndex = z.infer<typeof DemoIndexSchema>;

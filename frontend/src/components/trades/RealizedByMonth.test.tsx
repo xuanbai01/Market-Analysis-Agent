@@ -25,6 +25,18 @@ describe("RealizedByMonth", () => {
     expect(screen.getByTestId("realized-tooltip")).toHaveTextContent("−$180.25");
   });
 
+  it("keeps the end months' names inside a narrow chart", () => {
+    render(<RealizedByMonth months={MONTHS} width={150} />);
+    const labels = screen.getAllByTestId("realized-month");
+    expect(labels.map((t) => t.textContent)).toEqual(["Sep 2026", "Nov 2026"]);
+    for (const t of labels) {
+      const half = ((t.textContent ?? "").length * 6.7) / 2;
+      const x = Number(t.getAttribute("x"));
+      expect(x - half).toBeGreaterThanOrEqual(0);
+      expect(x + half).toBeLessThanOrEqual(150);
+    }
+  });
+
   it("draws nothing with no closed month", () => {
     const { container } = render(<RealizedByMonth months={[]} width={480} />);
     expect(container).toBeEmptyDOMElement();

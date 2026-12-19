@@ -432,6 +432,28 @@ describe("SourceSchema — links are web addresses or nothing (2026-11)", () => 
   });
 });
 
+describe("SourceSchema — the datetimes Pydantic writes (Zod 4, 2026-12)", () => {
+  const base = { tool: "fetch_fundamentals" };
+
+  it("accepts UTC as Z or +00:00, other offsets, and microseconds", () => {
+    for (const fetched_at of [
+      "2026-12-19T08:24:16Z",
+      "2026-12-19T08:24:16.123456Z",
+      "2026-12-19T08:24:16+00:00",
+      "2026-12-19T08:24:16.123456-05:00",
+    ]) {
+      expect(SourceSchema.safeParse({ ...base, fetched_at }).success).toBe(true);
+    }
+  });
+
+  it("refuses a datetime without its offset, or without seconds", () => {
+    // Zod 3 took the last two. Pydantic and isoformat() never write them.
+    for (const fetched_at of ["2026-12-19T08:24:16", "2026-12-19", "2026-12-19T08:24:16+0000", "2026-12-19T08:24+00:00"]) {
+      expect(SourceSchema.safeParse({ ...base, fetched_at }).success).toBe(false);
+    }
+  });
+});
+
 
 describe("LensReportSchema", () => {
   const OLD_SHAPE = {

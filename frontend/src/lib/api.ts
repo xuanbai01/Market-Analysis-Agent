@@ -14,7 +14,7 @@
  * This is the only module that calls ``fetch`` directly. Components
  * use TanStack Query hooks that wrap these functions.
  */
-import { z } from "zod";
+import * as z from "zod/mini";
 import { getStoredToken } from "./auth";
 import {
   type DemoIndex,
@@ -96,13 +96,13 @@ export async function extractErrorTitle(resp: Response): Promise<string> {
   return resp.statusText || `HTTP ${resp.status}`;
 }
 
-export async function parseJsonAndValidate<S extends z.ZodTypeAny>(
+export async function parseJsonAndValidate<S extends z.ZodMiniType>(
   resp: Response,
   schema: S,
 ): Promise<z.output<S>> {
   // Generic over the schema (not its inferred type) so callers always
-  // get the OUTPUT type — i.e. with Zod's ``.default(...)`` already
-  // applied. Going via ``z.ZodType<T>`` would give us the INPUT type
+  // get the OUTPUT type — i.e. with Zod's defaults (``z._default``) already
+  // applied. Going via ``z.ZodMiniType<T>`` would give us the INPUT type
   // and lose the defaults at the type level.
   const json = (await resp.json()) as unknown;
   const parsed = schema.safeParse(json);
@@ -272,7 +272,7 @@ export async function fetchLens(id: string): Promise<LensReport> {
 // serve only stored data for a configured list of tickers, so these send
 // no Authorization header.
 
-async function demoGet<S extends z.ZodTypeAny>(path: string, schema: S): Promise<z.output<S>> {
+async function demoGet<S extends z.ZodMiniType>(path: string, schema: S): Promise<z.output<S>> {
   const resp = await fetch(`${BACKEND_URL}/v1/demo${path}`, { method: "GET" });
   if (!resp.ok) {
     throw new ApiError({ status: resp.status, title: await extractErrorTitle(resp) });

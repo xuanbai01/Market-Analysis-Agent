@@ -3,13 +3,13 @@
  * owner pages import this. Positions carry tastytrade's live figures: they
  * live in memory only (never persisted) and never reach a prompt.
  */
-import { z } from "zod";
+import * as z from "zod/mini";
 
 import { ExpiryChainSchema, ExpirySummarySchema, PositioningSchema } from "./options-schemas";
 
-const MaybeNum = z.number().nullable().default(null);
+const MaybeNum = z._default(z.nullable(z.number()), null);
 
-export const OwnerStatusSchema = z.object({ tastytrade: z.boolean(), vault: z.boolean().default(false) });
+export const OwnerStatusSchema = z.object({ tastytrade: z.boolean(), vault: z._default(z.boolean(), false) });
 export type OwnerStatus = z.infer<typeof OwnerStatusSchema>;
 
 export const LiveQuoteSchema = z.object({
@@ -23,7 +23,7 @@ export const LiveQuoteSchema = z.object({
   gamma: MaybeNum,
   theta: MaybeNum,
   vega: MaybeNum,
-  updated_at: z.string().nullable().default(null),
+  updated_at: z._default(z.nullable(z.string()), null),
 });
 export type LiveQuote = z.infer<typeof LiveQuoteSchema>;
 
@@ -31,25 +31,25 @@ export const PositionLegSchema = z.object({
   account: z.number(),
   kind: z.enum(["call", "put", "stock"]),
   symbol: z.string(),
-  expiry: z.string().nullable().default(null),
+  expiry: z._default(z.nullable(z.string()), null),
   strike: MaybeNum,
   /** Signed: short is negative. */
   quantity: z.number(),
   multiplier: z.number(),
   average_open: MaybeNum,
-  adjusted: z.boolean().default(false),
+  adjusted: z._default(z.boolean(), false),
   /** When an option's expiry closes, from the server's calendar: 4 pm New
    * York, 1 pm on NYSE's half days. Null for stock. */
-  expires_at: z.string().nullable().default(null),
-  quote: LiveQuoteSchema.nullable().default(null),
+  expires_at: z._default(z.nullable(z.string()), null),
+  quote: z._default(z.nullable(LiveQuoteSchema), null),
 });
 export type PositionLeg = z.infer<typeof PositionLegSchema>;
 
 export const PositionGroupSchema = z.object({
   underlying: z.string(),
   symbol: z.string(),
-  quote: LiveQuoteSchema.nullable().default(null),
-  expiries: z.array(z.string()).default([]),
+  quote: z._default(z.nullable(LiveQuoteSchema), null),
+  expiries: z._default(z.array(z.string()), []),
   legs: z.array(PositionLegSchema),
 });
 export type PositionGroup = z.infer<typeof PositionGroupSchema>;
@@ -64,13 +64,13 @@ export const UnanalysedPositionSchema = z.object({
 export const OwnerPositionsSchema = z.object({
   as_of: z.string(),
   // When tastytrade's marks were made: as_of in a session, else the last close.
-  priced_at: z.string().nullable().default(null),
+  priced_at: z._default(z.nullable(z.string()), null),
   accounts: z.number(),
-  groups: z.array(PositionGroupSchema).default([]),
-  unanalysed: z.array(UnanalysedPositionSchema).default([]),
+  groups: z._default(z.array(PositionGroupSchema), []),
+  unanalysed: z._default(z.array(UnanalysedPositionSchema), []),
   source: z.literal("tastytrade"),
-  stale: z.boolean().default(false),
-  truncated: z.boolean().default(false),
+  stale: z._default(z.boolean(), false),
+  truncated: z._default(z.boolean(), false),
 });
 export type OwnerPositions = z.infer<typeof OwnerPositionsSchema>;
 
@@ -79,20 +79,20 @@ export type OwnerPositions = z.infer<typeof OwnerPositionsSchema>;
 export const OwnerTradeSchema = z.object({
   id: z.number(),
   account: z.number(),
-  executed_at: z.string().nullable().default(null),
-  date: z.string().nullable().default(null),
-  type: z.string().nullable().default(null),
-  sub_type: z.string().nullable().default(null),
-  action: z.string().nullable().default(null),
-  symbol: z.string().nullable().default(null),
-  underlying: z.string().nullable().default(null),
-  instrument_type: z.string().nullable().default(null),
+  executed_at: z._default(z.nullable(z.string()), null),
+  date: z._default(z.nullable(z.string()), null),
+  type: z._default(z.nullable(z.string()), null),
+  sub_type: z._default(z.nullable(z.string()), null),
+  action: z._default(z.nullable(z.string()), null),
+  symbol: z._default(z.nullable(z.string()), null),
+  underlying: z._default(z.nullable(z.string()), null),
+  instrument_type: z._default(z.nullable(z.string()), null),
   quantity: MaybeNum,
   price: MaybeNum,
   value: MaybeNum,
-  fees: z.number().default(0),
+  fees: z._default(z.number(), 0),
   net_value: MaybeNum,
-  description: z.string().nullable().default(null),
+  description: z._default(z.nullable(z.string()), null),
   order_id: MaybeNum,
   reverses_id: MaybeNum,
 });
@@ -101,11 +101,11 @@ export type OwnerTrade = z.infer<typeof OwnerTradeSchema>;
 const JournalLegSchema = z.object({
   symbol: z.string(),
   kind: z.enum(["call", "put", "stock"]),
-  expiry: z.string().nullable().default(null),
+  expiry: z._default(z.nullable(z.string()), null),
   strike: MaybeNum,
   /** Signed: short is negative. */
   quantity: z.number(),
-  closed: z.number().default(0),
+  closed: z._default(z.number(), 0),
 });
 export type JournalLeg = z.infer<typeof JournalLegSchema>;
 
@@ -115,60 +115,69 @@ const JournalPositionSchema = z.object({
   underlying: z.string(),
   structure: z.string(),
   legs: z.array(JournalLegSchema),
-  opened_at: z.string().nullable().default(null),
-  closed_at: z.string().nullable().default(null),
+  opened_at: z._default(z.nullable(z.string()), null),
+  closed_at: z._default(z.nullable(z.string()), null),
   /** The trading days (YYYY-MM-DD), shown in place of the UTC timestamps. */
-  opened_on: z.string().nullable().default(null),
-  closed_on: z.string().nullable().default(null),
+  opened_on: z._default(z.nullable(z.string()), null),
+  closed_on: z._default(z.nullable(z.string()), null),
   days_held: MaybeNum,
   status: z.enum(["open", "closed", "partly_closed"]),
-  ended_by: z.enum(["closed", "expired", "assigned", "exercised", "mixed"]).nullable().default(null),
-  origin: z.enum(["assignment", "exercise"]).nullable().default(null),
-  origin_position: z.string().nullable().default(null),
+  ended_by: z._default(z.nullable(z.enum(["closed", "expired", "assigned", "exercised", "mixed"])), null),
+  origin: z._default(z.nullable(z.enum(["assignment", "exercise"])), null),
+  origin_position: z._default(z.nullable(z.string()), null),
   open_cash: MaybeNum,
   close_cash: MaybeNum,
-  fees: z.number().default(0),
+  fees: z._default(z.number(), 0),
   /** On the closed part, fees in; null while open or when it can't be told. */
   realized: MaybeNum,
-  rolled_from: z.string().nullable().default(null),
-  rolled_to: z.string().nullable().default(null),
-  note: z.string().nullable().default(null),
-  transactions: z.array(z.number()).default([]),
+  rolled_from: z._default(z.nullable(z.string()), null),
+  rolled_to: z._default(z.nullable(z.string()), null),
+  note: z._default(z.nullable(z.string()), null),
+  transactions: z._default(z.array(z.number()), []),
 });
 export type JournalPosition = z.infer<typeof JournalPositionSchema>;
 
 const EMPTY_TOTALS = { realized: 0, closed: 0, profitable: 0, partly: 0, unpriced: 0, average_days: null, fees: 0 };
 
 const TradeJournalSchema = z.object({
-  positions: z.array(JournalPositionSchema).default([]),
-  months: z.array(z.object({ month: z.string(), realized: z.number() })).default([]),
-  underlyings: z.array(z.object({ underlying: z.string(), realized: z.number() })).default([]),
-  totals: z
-    .object({
-      realized: z.number().default(0),
-      closed: z.number().default(0),
-      profitable: z.number().default(0),
+  positions: z._default(z.array(JournalPositionSchema), []),
+  months: z._default(z.array(z.object({ month: z.string(), realized: z.number() })), []),
+  underlyings: z._default(z.array(z.object({ underlying: z.string(), realized: z.number() })), []),
+  totals: z._default(
+    z.object({
+      realized: z._default(z.number(), 0),
+      closed: z._default(z.number(), 0),
+      profitable: z._default(z.number(), 0),
       /** Closed in part: their closed parts are in ``realized``. */
-      partly: z.number().default(0),
+      partly: z._default(z.number(), 0),
       /** Closed without a computed P&L (after a split): counted apart. */
-      unpriced: z.number().default(0),
+      unpriced: z._default(z.number(), 0),
       average_days: MaybeNum,
-      fees: z.number().default(0),
-    })
-    .default(EMPTY_TOTALS),
-  unmatched: z
-    .array(z.object({ id: z.number(), date: z.string().nullable().default(null), symbol: z.string().nullable().default(null), reason: z.string() }))
-    .default([]),
+      fees: z._default(z.number(), 0),
+    }),
+    EMPTY_TOTALS,
+  ),
+  unmatched: z._default(
+    z.array(
+      z.object({
+        id: z.number(),
+        date: z._default(z.nullable(z.string()), null),
+        symbol: z._default(z.nullable(z.string()), null),
+        reason: z.string(),
+      }),
+    ),
+    [],
+  ),
 });
 export type TradeJournal = z.infer<typeof TradeJournalSchema>;
 
 export const OwnerTradesSchema = z.object({
-  trades: z.array(OwnerTradeSchema).default([]),
+  trades: z._default(z.array(OwnerTradeSchema), []),
   /** False when tastytrade couldn't be reached: the copy as it stood. */
   synced: z.boolean(),
-  reason: z.string().nullable().default(null),
+  reason: z._default(z.nullable(z.string()), null),
   /** The trades read as positions, computed by the server on each visit. */
-  journal: TradeJournalSchema.default({ positions: [], months: [], underlyings: [], totals: EMPTY_TOTALS, unmatched: [] }),
+  journal: z._default(TradeJournalSchema, { positions: [], months: [], underlyings: [], totals: EMPTY_TOTALS, unmatched: [] }),
 });
 export type OwnerTrades = z.infer<typeof OwnerTradesSchema>;
 
@@ -179,7 +188,7 @@ export const LiveChainSchema = z.object({
   expiry: z.string(),
   spot: z.number(),
   quoted_at: z.string(),
-  updated_at: z.string().nullable().default(null),
+  updated_at: z._default(z.nullable(z.string()), null),
   chain: ExpiryChainSchema,
   source: z.literal("tastytrade"),
 });
@@ -207,19 +216,19 @@ export const IvHistorySchema = z.object({
     hv30: MaybeNum,
     hv60: MaybeNum,
     hv90: MaybeNum,
-    updated_at: z.string().nullable().default(null),
+    updated_at: z._default(z.nullable(z.string()), null),
   }),
-  points: z.array(IvPointSchema).default([]),
+  points: z._default(z.array(IvPointSchema), []),
   year: z.object({
-    sessions: z.number().default(0),
+    sessions: z._default(z.number(), 0),
     iv_low: MaybeNum,
     iv_high: MaybeNum,
     iv_median: MaybeNum,
     iv_rank: MaybeNum,
     iv_percentile: MaybeNum,
   }),
-  iv_since: z.string().nullable().default(null),
-  complete: z.boolean().default(true),
+  iv_since: z._default(z.nullable(z.string()), null),
+  complete: z._default(z.boolean(), true),
   source: z.literal("tastytrade"),
 });
 export type IvHistory = z.infer<typeof IvHistorySchema>;
@@ -231,15 +240,15 @@ export const WholeChainSchema = z.object({
   spot: z.number(),
   quoted_at: z.string(),
   as_of: z.string(),
-  updated_at: z.string().nullable().default(null),
-  expiries: z.array(ExpirySummarySchema).default([]),
+  updated_at: z._default(z.nullable(z.string()), null),
+  expiries: z._default(z.array(ExpirySummarySchema), []),
   positioning: PositioningSchema,
   max_days: z.number(),
   strike_range: z.number(),
   options_read: z.number(),
   options_quoted: z.number(),
-  left_out: z.array(z.string()).default([]),
-  capped: z.boolean().default(false),
+  left_out: z._default(z.array(z.string()), []),
+  capped: z._default(z.boolean(), false),
   source: z.literal("tastytrade"),
 });
 export type WholeChain = z.infer<typeof WholeChainSchema>;

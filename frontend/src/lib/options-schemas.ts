@@ -4,14 +4,14 @@
  * stay out of the main chunk. Unknown fields are ignored; an unknown
  * timing reads as "unknown".
  */
-import { z } from "zod";
+import * as z from "zod/mini";
 
 import { ClaimSchema, ThesisPointSchema } from "./schemas";
 
 const Num = z.number();
-const MaybeNum = z.number().nullable();
+const MaybeNum = z.nullable(z.number());
 
-export const TimingSchema = z.enum(["before_open", "during", "after_close", "unknown"]).catch("unknown");
+export const TimingSchema = z.catch(z.enum(["before_open", "during", "after_close", "unknown"]), "unknown");
 export type Timing = z.infer<typeof TimingSchema>;
 
 export const ExpirySummarySchema = z.object({
@@ -24,15 +24,15 @@ export const ExpirySummarySchema = z.object({
   expected_move: Num,
   low: Num,
   high: Num,
-  straddle: MaybeNum.default(null),
-  straddle_strike: MaybeNum.default(null),
+  straddle: z._default(MaybeNum, null),
+  straddle_strike: z._default(MaybeNum, null),
   call_open_interest: Num,
   put_open_interest: Num,
   call_volume: Num,
   put_volume: Num,
-  includes_earnings: z.boolean().default(false),
-  max_pain: MaybeNum.default(null),
-  net_gex: MaybeNum.default(null),
+  includes_earnings: z._default(z.boolean(), false),
+  max_pain: z._default(MaybeNum, null),
+  net_gex: z._default(MaybeNum, null),
 });
 export type ExpirySummary = z.infer<typeof ExpirySummarySchema>;
 
@@ -78,9 +78,9 @@ export const PositioningSchema = z.object({
   call_open_interest: Num,
   put_open_interest: Num,
   put_call: MaybeNum,
-  top: z.array(TopContractSchema).default([]),
+  top: z._default(z.array(TopContractSchema), []),
   max_pain: MaybeNum,
-  exposure: z.array(StrikeExposureSchema).default([]),
+  exposure: z._default(z.array(StrikeExposureSchema), []),
   call_gex: Num,
   put_gex: Num,
   net_gex: Num,
@@ -99,10 +99,10 @@ export const ExpiryChainSchema = z.object({
   days: Num,
   forward: Num,
   atm_iv: MaybeNum,
-  smile: z.array(SmilePointSchema).default([]),
-  rows: z.array(ChainRowSchema).default([]),
-  open_interest: z.array(OpenInterestPointSchema).default([]),
-  positioning: PositioningSchema.nullable().default(null),
+  smile: z._default(z.array(SmilePointSchema), []),
+  rows: z._default(z.array(ChainRowSchema), []),
+  open_interest: z._default(z.array(OpenInterestPointSchema), []),
+  positioning: z._default(z.nullable(PositioningSchema), null),
 });
 export type ExpiryChain = z.infer<typeof ExpiryChainSchema>;
 
@@ -110,23 +110,23 @@ export const PastMoveSchema = z.object({
   announced: z.string(),
   timing: TimingSchema,
   move: Num,
-  spans_extra_day: z.boolean().default(false),
+  spans_extra_day: z._default(z.boolean(), false),
 });
 export type PastMove = z.infer<typeof PastMoveSchema>;
 
 export const EarningsBlockSchema = z.object({
-  next_date: z.string().nullable(),
-  next_timing: TimingSchema.nullable(),
-  estimated: z.boolean().default(false),
-  reaction_date: z.string().nullable(),
+  next_date: z.nullable(z.string()),
+  next_timing: z.nullable(TimingSchema),
+  estimated: z._default(z.boolean(), false),
+  reaction_date: z.nullable(z.string()),
   implied_move: MaybeNum,
   implied_move_usd: MaybeNum,
   event_sigma: MaybeNum,
   base_vol: MaybeNum,
-  method: z.string().nullable(),
-  refused: z.string().nullable(),
-  expiries: z.array(z.string()).default([]),
-  past: z.array(PastMoveSchema).default([]),
+  method: z.nullable(z.string()),
+  refused: z.nullable(z.string()),
+  expiries: z._default(z.array(z.string()), []),
+  past: z._default(z.array(PastMoveSchema), []),
   past_mean_abs: MaybeNum,
 });
 export type EarningsBlock = z.infer<typeof EarningsBlockSchema>;
@@ -136,9 +136,9 @@ export const OpenInterestTotalSchema = z.object({ date: z.string(), call: Num, p
 export type OpenInterestTotal = z.infer<typeof OpenInterestTotalSchema>;
 
 export const IvHistorySchema = z.object({
-  points: z.array(z.object({ date: z.string(), iv30: Num })).default([]),
+  points: z._default(z.array(z.object({ date: z.string(), iv30: Num })), []),
   sessions: Num,
-  since: z.string().nullable(),
+  since: z.nullable(z.string()),
   percentile: MaybeNum,
   rank: MaybeNum,
 });
@@ -146,30 +146,30 @@ export type IvHistory = z.infer<typeof IvHistorySchema>;
 
 export const OptionsReportSchema = z.object({
   symbol: z.string(),
-  name: z.string().nullable().default(null),
+  name: z._default(z.nullable(z.string()), null),
   status: z.enum(["ok", "no_options", "no_usable_quotes"]),
   spot: MaybeNum,
   quoted_at: z.string(),
   // The server says whether these are the close's quotes; one that
   // predates the field is read as a delayed print.
-  at_close: z.boolean().default(false),
+  at_close: z._default(z.boolean(), false),
   rate: Num,
   rate_assumed: z.boolean(),
   iv30: MaybeNum,
-  iv30_extrapolated: z.boolean().default(false),
+  iv30_extrapolated: z._default(z.boolean(), false),
   iv90: MaybeNum,
   skew25: MaybeNum,
   rv20: MaybeNum,
   rv60: MaybeNum,
   put_call_open_interest: MaybeNum,
   put_call_volume: MaybeNum,
-  expiries: z.array(ExpirySummarySchema).default([]),
-  listed_expiries: z.array(z.string()).default([]),
-  chain: ExpiryChainSchema.nullable(),
-  earnings: EarningsBlockSchema.nullable(),
+  expiries: z._default(z.array(ExpirySummarySchema), []),
+  listed_expiries: z._default(z.array(z.string()), []),
+  chain: z.nullable(ExpiryChainSchema),
+  earnings: z.nullable(EarningsBlockSchema),
   history: IvHistorySchema,
-  open_interest_history: z.array(OpenInterestTotalSchema).default([]),
-  claims: z.array(ClaimSchema).default([]),
+  open_interest_history: z._default(z.array(OpenInterestTotalSchema), []),
+  claims: z._default(z.array(ClaimSchema), []),
   generated_at: z.string(),
 });
 export type OptionsReport = z.infer<typeof OptionsReportSchema>;

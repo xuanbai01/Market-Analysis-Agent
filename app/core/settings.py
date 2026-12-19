@@ -1,12 +1,16 @@
 import base64
 import binascii
+import re
 from typing import Literal
 
-from pydantic import Field, SecretStr, model_validator
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 OWNER_KEY_MIN_LENGTH = 32
 VAULT_KEY_BYTES = 32
+# A ticker the options snapshot reads (options_snapshots.parse_symbols),
+# upper-cased: a letter, then up to nine letters, digits, dots or dashes.
+SNAPSHOT_TICKER = re.compile(r"^[A-Z][A-Z0-9.\-]{0,9}$")
 
 
 class Settings(BaseSettings):
@@ -170,6 +174,18 @@ class Settings(BaseSettings):
     # hide_input_in_errors, pydantic's message would quote the settings'
     # values (a slice of the tastytrade refresh token included) into the log.
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", hide_input_in_errors=True)
+
+    @field_validator("OPTIONS_SNAPSHOT_SYMBOLS", "OPTIONS_FULL_CHAIN_SYMBOLS")
+    @classmethod
+    def _tickers_are_tickers(cls, value: str) -> str:
+        """The run and the alarm read these with parse_symbols, which drops
+        an entry that isn't a ticker: a typo would never be snapshotted and
+        nothing would say. So refuse to start, naming it. The entries come
+        from fly.toml, which is in the repository, so naming one is safe."""
+        bad = [part.strip() for part in value.split(",") if part.strip() and not SNAPSHOT_TICKER.match(part.strip().upper())]
+        if bad:
+            raise ValueError(f"entries that aren't tickers the snapshot can read: {', '.join(map(repr, bad))}")
+        return value
 
     @model_validator(mode="after")
     def _owner_key_is_strong(self) -> "Settings":

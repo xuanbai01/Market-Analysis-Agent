@@ -19,6 +19,13 @@ Christmas Eve, each when it is a session. Their quotes are the 1 pm
 close's, and an option expiring on one has three hours less to run (on a
 weekly, about 2% of its time).
 
+Closures outside the rules (a national day of mourning, a storm) are
+listed in ``UNSCHEDULED_CLOSURES``. NYSE announces one a few days ahead:
+add it there and deploy before the day (docs/deployment.md §8), or the
+snapshot keys the day before's quotes on it and its alarm counts it as
+lost. The list starts in 2022, the first year all the rules above held
+(Juneteenth was new then), so the calendar is right from 2022 on.
+
 No dependency: the rules are a few lines, and a calendar package would go
 into the Dockerfile pin list for this alone.
 """
@@ -75,8 +82,21 @@ def _observed(day: date) -> date:
     return day
 
 
+# Weekdays NYSE closed outside its rules, from 2022.
+UNSCHEDULED_CLOSURES = frozenset({
+    date(2025, 1, 9),  # national day of mourning, President Carter
+})
+
+
 @lru_cache(maxsize=16)
 def holidays(year: int) -> frozenset[date]:
+    """Every weekday NYSE is closed: its rules' holidays and the closures
+    outside them."""
+    return rule_holidays(year) | {day for day in UNSCHEDULED_CLOSURES if day.year == year}
+
+
+@lru_cache(maxsize=16)
+def rule_holidays(year: int) -> frozenset[date]:
     new_year = date(year, 1, 1)
     days = {
         _nth_weekday(year, 1, _MONDAY, 3),  # Martin Luther King Jr. Day

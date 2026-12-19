@@ -5,7 +5,9 @@ from __future__ import annotations
 import asyncio
 import threading
 import time
+import tomllib
 from datetime import UTC, date, datetime
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -183,6 +185,15 @@ def test_ticker_settings_that_are_tickers_start_and_lose_nothing(value: str) -> 
     assert configured.OPTIONS_SNAPSHOT_SYMBOLS == value
     # Every entry the settings accept is one the run keeps.
     assert len(snaps.parse_symbols(value)) == len([part for part in value.split(",") if part.strip()])
+
+
+def test_the_deployed_ticker_settings_pass_the_start_up_check() -> None:
+    """A typo in fly.toml fails here, in CI, instead of stopping the
+    deployed app: Fly updates its one machine in place."""
+    env = tomllib.loads((Path(__file__).parents[1] / "fly.toml").read_text(encoding="utf-8"))["env"]
+    fields = ("OPTIONS_SNAPSHOT_SYMBOLS", "OPTIONS_FULL_CHAIN_SYMBOLS")
+    assert all(env.get(field) for field in fields)
+    settings_module.Settings(_env_file=None, **{field: env[field] for field in fields})  # type: ignore[arg-type]
 
 
 async def test_targets_are_the_configured_then_the_tracked_capped(world: _World) -> None:

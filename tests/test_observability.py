@@ -210,3 +210,29 @@ def test_a_fresh_app_prints_each_external_call_once() -> None:
 
     assert result.stderr.count("external_call service_id=sec.ten_k_risks_diff") == 1
     assert result.stdout.strip() == "False"
+
+
+def test_yfinance_s_own_lines_keep_their_level_and_lose_their_text(caplog: pytest.LogCaptureFixture) -> None:
+    """yfinance names the ticker, and the dates asked for, when Yahoo fails,
+    and it's asked about the owner's holdings and trades (held_to_expiry, the
+    positions page). Its lines go to stderr through Python's last resort."""
+    import logging
+
+    from app.core.logging import configure_logging
+
+    configure_logging()
+    configure_logging()  # one filter, however often it's set up
+    yf_logger = logging.getLogger("yfinance")
+    with caplog.at_level(logging.WARNING, logger="yfinance"):
+        yf_logger.error("$%s: possibly delisted; no price data found (1d %s -> %s)", "ZZQQA", "2021-03-04", "2026-12-20")
+        try:
+            raise ValueError("Failed to get ticker 'ZZQQA'")
+        except ValueError:
+            yf_logger.exception("Failed to get ticker 'ZZQQA' reason: boom")
+    records = [r for r in caplog.records if r.name == "yfinance"]
+    assert [r.levelname for r in records] == ["ERROR", "ERROR"]
+    for record in records:
+        text = record.getMessage() + str(record.exc_info) + str(record.exc_text)
+        assert "ZZQQA" not in text and "2021-03-04" not in text
+        assert "withheld" in record.getMessage()
+    assert len([f for f in yf_logger.filters if type(f).__name__ == "_Withheld"]) == 1

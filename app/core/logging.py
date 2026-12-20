@@ -15,6 +15,11 @@ key. The URL also reaches the log inside an error: httpx puts it in an
 ``HTTPStatusError``'s message, which a failed external call's traceback
 prints, so a key in a query string is masked on every line this prints.
 
+yfinance's own lines are kept at their level with their text withheld:
+when Yahoo fails it names the ticker and the dates asked for, and it's asked
+about the owner's holdings and trades (``held_to_expiry``, the positions
+page's option reads), which the logs carry only as counts (ADR 0009).
+
 ``app`` keeps propagating, so pytest's ``caplog`` (a root handler) sees
 its records. Under uvicorn the root has no handler, so nothing prints
 twice; ``tests/test_observability.py`` checks that in a fresh process.
@@ -41,6 +46,19 @@ _KEY_IN_QUERY = re.compile(r"\b(api_?key|access_token|token)=[^&\s'\"]+", re.IGN
 # A bearer token quoted in an error: h11 puts an illegal header's value,
 # "Bearer <token>", in its message (tastytrade_client, ADR 0009).
 _BEARER = re.compile(r"\b(Bearer)\s+[^\s'\"]+", re.IGNORECASE)
+
+
+_YFINANCE_LOGGER = "yfinance"
+
+
+class _Withheld(logging.Filter):
+    """Keeps a record's level and drops its text, traceback included."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        record.msg = "yfinance logged a %s; its text is withheld (it can name a ticker)"
+        record.args = (record.levelname.lower(),)
+        record.exc_info, record.exc_text, record.stack_info = None, None, None
+        return True
 
 
 class _AppFormatter(logging.Formatter):
@@ -71,3 +89,6 @@ def configure_logging(stream: TextIO | None = None) -> None:
     handler.setFormatter(_AppFormatter(_FORMAT))
     logger.addHandler(handler)
     logger.setLevel(logging.INFO)
+    yf_logger = logging.getLogger(_YFINANCE_LOGGER)
+    if not any(isinstance(f, _Withheld) for f in yf_logger.filters):
+        yf_logger.addFilter(_Withheld())

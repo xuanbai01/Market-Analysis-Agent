@@ -4,6 +4,7 @@ CSV a spreadsheet can't be tricked by. Services are faked here."""
 from __future__ import annotations
 
 from collections.abc import AsyncIterator
+from datetime import date
 from typing import Any
 
 import pytest
@@ -17,6 +18,7 @@ from app.api.v1.routers import owner as owner_router
 from app.core import settings as settings_module
 from app.main import app
 from app.schemas.owner import OwnerTrade
+from app.services import held_to_expiry as hte
 from app.services import owner_vault
 from app.services.owner_trades import SyncFailed
 
@@ -128,6 +130,43 @@ async def test_the_csv_is_a_download_a_spreadsheet_cannot_be_tricked_by(client: 
 
 async def test_the_trades_need_the_owner_key(client: tuple[AsyncClient, _Calls]) -> None:
     ac, calls = client
-    for path in ("/v1/owner/trades", "/v1/owner/trades.csv"):
+    for path in ("/v1/owner/trades", "/v1/owner/trades.csv", "/v1/owner/trades/held-to-expiry"):
         assert (await ac.get(path, headers={deps.OWNER_HEADER: "wrong"})).status_code == 403
     assert calls.synced == 0
+
+
+async def test_held_to_expiry_reads_the_copy_without_syncing(
+    client: tuple[AsyncClient, _Calls], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The trades visit syncs; this one reads the copy as it stands."""
+    ac, calls = client
+    hte.reset()
+    short = "NVDA  261218C00175000"
+    rows = [
+        OwnerTrade(id=1, account=1, executed_at="2026-10-01T15:00:00+00:00", date="2026-10-01", action="Sell to Open",
+                   symbol=short, underlying="NVDA", instrument_type="Equity Option", quantity=1, net_value=480.0, order_id=10),
+        OwnerTrade(id=2, account=1, executed_at="2026-10-21T15:00:00+00:00", date="2026-10-21", action="Buy to Close",
+                   symbol=short, underlying="NVDA", instrument_type="Equity Option", quantity=1, net_value=-200.0, order_id=11),
+    ]
+
+    async def list_trades(_session: Any) -> list[OwnerTrade]:
+        return rows
+
+    monkeypatch.setattr(owner_router, "list_trades", list_trades)
+    monkeypatch.setattr(hte, "fetch_prices", lambda _symbol, _start: hte.Prices(closes={date(2026, 12, 18): 178.0}))
+    try:
+        resp = await ac.get("/v1/owner/trades/held-to-expiry")
+    finally:
+        hte.reset()  # the history it kept stays out of other tests, pass or fail
+    assert resp.status_code == 200 and resp.headers["Cache-Control"] == "no-store"
+    (position,) = resp.json()["positions"]
+    # Sold for 480, bought back for 200; held, the call ends 3 in the money.
+    assert (position["realized"], position["held"], position["settle"]) == (280.0, 180.0, 178.0)
+    assert calls.synced == 0
+
+
+async def test_held_to_expiry_without_the_vault_key_is_a_503(client: tuple[AsyncClient, _Calls]) -> None:
+    ac, calls = client
+    calls.list_fail = owner_vault.VaultUnavailable("the trade copy's key isn't set on the server")
+    resp = await ac.get("/v1/owner/trades/held-to-expiry")
+    assert resp.status_code == 503 and resp.headers["Cache-Control"] == "no-store"

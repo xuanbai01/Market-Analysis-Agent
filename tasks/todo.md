@@ -27,6 +27,14 @@ Step 6 of the plan below, picked together: the owner chose all four candidates, 
 3. [ ] **Watchlist screener** (after step 4): one table across the watchlist from one tastytrade market-metrics call (IV rank and percentile, IV against HV), an expected move from the IV and days to the next report. Live, in memory.
 4. [ ] **Roll and manage** (after step 4): what rolling a held position out an expiry or to other strikes would credit or cost at live quotes, and a digest of positions near a short strike, a wall or a report.
 
+## Browser tests: what's next (2026-12-20)
+
+#165 added Playwright and axe for the sign-in screen, the trades journal and the options page.
+
+- [ ] **A test for the dashboard** (`/symbol/:ticker`, the same page `/demo/:ticker` draws): the most-used page has none, and #165's review found two of its charts still drawing text at 3.2:1, which the tests couldn't see. Needs a made-up report fixture with every card.
+- [ ] **Make `Frontend — Browser Tests (Playwright)` a required check** (the owner's call, in branch protection), once it has run green on a few PRs.
+- [ ] **Low, from #165's review (#16):** `scrollRegion` makes a box focusable whether or not it scrolls, so at a wide window each chart is a tab stop with nothing to scroll. Setting `tabIndex` only while the box overflows (a `ResizeObserver`) would drop them; axe asks only that a box that does scroll can be reached.
+
 ## Done: a less noisy AI review, measured and closed (2026-12-19 to 2026-12-20)
 
 **Outcome:** the review stays as it was. Four changes and one cost cut were measured, and none improved it; what came out is the measuring itself (the labels, the grader, the replays) and reviews skipping their own data files. The details are below and in the changelog.

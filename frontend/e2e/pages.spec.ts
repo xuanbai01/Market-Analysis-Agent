@@ -14,6 +14,8 @@ test("the sign-in screen", async ({ page }) => {
   await page.goto("/");
   await expect(page).toHaveURL(/\/login$/);
   await expect(page.getByLabel("Password")).toBeVisible();
+  // Offered because the demo index lists a ticker.
+  await expect(page.getByRole("link", { name: "See the read-only demo" })).toBeVisible();
   await expectHealthy(page, watch);
 });
 

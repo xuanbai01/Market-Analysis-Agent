@@ -44,7 +44,7 @@ const SURFACE = "#0e1116"; // strata-surface
 const GRID = "#1f2630"; // strata-line
 const CONNECTOR = "#3a4452";
 const AXIS_TEXT = "#7a8494"; // strata-muted
-const ZERO_LINE = "#5a6473";
+const ZERO_LINE = "#5e6878"; // a line: 3:1 or more on canvas, surface and raise
 const LABEL_STYLE = { fontSize: 11, fontFamily: "var(--font-mono, monospace)" };
 
 function surprisePct(actual: number, estimate: number): number | null {

@@ -86,7 +86,7 @@ const PAD_TOP = 10;
 const PAD_BOTTOM = 22;
 
 const GRID_COLOR = "#1f2630"; // strata-line
-const BASELINE_COLOR = "#5a6473"; // a line, which needs 3:1, not text's 4.5:1: the darker grey strata-muted was
+const BASELINE_COLOR = "#5e6878"; // a line, which needs 3:1 (not text's 4.5:1) on canvas, surface and raise
 const AXIS_LABEL_COLOR = "#7a8494"; // strata-muted
 const END_LABEL_COLOR = "#8892a0"; // strata-dim
 const MARKER_RING = "#0e1116"; // strata-surface

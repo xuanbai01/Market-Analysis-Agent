@@ -3,8 +3,9 @@
  * from a made-up fixture, matched by method and path (`*` is one path
  * segment). A call nothing answers gets a 404 and is recorded, so a test
  * fails when the page starts asking for something new. The checks every
- * page gets live here too: no uncaught error, no serious accessibility
- * problem (axe), and on a phone, no page wider than the screen.
+ * page gets live here too: no uncaught error, no file of the app's own that
+ * failed to load, no serious accessibility problem (axe), and no page wider
+ * than the screen.
  */
 import AxeBuilder from "@axe-core/playwright";
 import { type Page, expect } from "@playwright/test";
@@ -22,8 +23,17 @@ export type Answer = unknown | Fail | ((url: URL) => unknown | Fail);
 export interface Watch {
   /** "GET /v1/..." for each call no fixture answered. */
   unmocked: string[];
-  /** Uncaught exceptions and console errors, network statuses aside. */
+  /**
+   * Uncaught exceptions, console errors, and the app's own files (scripts,
+   * styles, fonts) that failed to load. An API call's status is the
+   * fixture's choice, so it isn't one.
+   */
   errors: string[];
+}
+
+/** A call to the API: the app's backend is this same origin in the tests (`playwright.config.ts`). */
+function isApi(url: URL): boolean {
+  return url.pathname.startsWith("/v1/");
 }
 
 function pattern(route: string): RegExp {
@@ -34,7 +44,7 @@ function pattern(route: string): RegExp {
 export async function mockApi(page: Page, routes: Record<string, Answer>): Promise<Watch> {
   const watch: Watch = { unmocked: [], errors: [] };
   const table = Object.entries(routes).map(([route, answer]) => [pattern(route), answer] as const);
-  await page.route(/\/v1\//, async (route) => {
+  await page.route(isApi, async (route) => {
     const url = new URL(route.request().url());
     const key = `${route.request().method()} ${url.pathname}`;
     const found = table.find(([re]) => re.test(key));
@@ -50,8 +60,17 @@ export async function mockApi(page: Page, routes: Record<string, Answer>): Promi
   });
   page.on("pageerror", (err) => watch.errors.push(`pageerror: ${err.message}`));
   page.on("console", (msg) => {
-    // A fixture's 4xx/5xx shows as "Failed to load resource": the test chose it.
+    // Every failed load also logs "Failed to load resource", without saying
+    // what: the two handlers below record the ones that matter.
     if (msg.type() === "error" && !msg.text().startsWith("Failed to load resource")) watch.errors.push(msg.text());
+  });
+  page.on("response", (res) => {
+    const url = new URL(res.url());
+    if (res.status() >= 400 && !isApi(url)) watch.errors.push(`${res.status()} ${url.pathname}`);
+  });
+  page.on("requestfailed", (req) => {
+    const url = new URL(req.url());
+    if (!isApi(url)) watch.errors.push(`failed to load ${url.pathname}: ${req.failure()?.errorText ?? "unknown"}`);
   });
   return watch;
 }

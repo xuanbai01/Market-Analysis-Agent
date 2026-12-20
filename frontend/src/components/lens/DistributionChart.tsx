@@ -102,7 +102,7 @@ export function DistributionChart({ report, height = 300 }: Props) {
 
         <path data-testid="lens-iqr" d={band} fill="#7e9ad4" fillOpacity={0.14} stroke="none" />
         {hover !== null && (
-          <line x1={x(hover)} x2={x(hover)} y1={PAD.top} y2={PAD.top + innerH} stroke="#5a6473" strokeWidth={1} />
+          <line x1={x(hover)} x2={x(hover)} y1={PAD.top} y2={PAD.top + innerH} stroke="#5e6878" strokeWidth={1} />
         )}
 
         {companies.map((c, index) => {

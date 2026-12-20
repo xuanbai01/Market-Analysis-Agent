@@ -117,7 +117,7 @@ const PEER_FILL = "rgb(105, 113, 130)"; // strata-muted-ish
 const SUBJECT_FILL = "rgb(155, 141, 219)"; // strata-peers
 const MEDIAN_STROKE = "rgb(126, 154, 212)"; // strata-highlight
 const GRID_COLOR = "rgb(31, 38, 48)"; // strata-line
-const AXIS_LABEL_COLOR = "rgb(90, 100, 115)"; // strata-muted
+const AXIS_LABEL_COLOR = "#7a8494"; // strata-muted
 
 export function PeerScatterV2({
   peerClaims,

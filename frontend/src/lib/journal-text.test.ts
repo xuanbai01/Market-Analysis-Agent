@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
 
+import type { Group } from "./journal-groups";
 import type { Scorecard } from "./journal-stats";
 import {
   averageHeld,
   drawdownLabel,
   edgeSentence,
   endingLabel,
+  groupsSentence,
   heldLabel,
   lossSplit,
   monthLabel,
@@ -178,5 +180,25 @@ describe("scorecard words", () => {
     expect(drawdownLabel({ amount: 330, from: "2026-03-09", to: "2026-03-12" })).toEqual({ value: "$330", sub: "from a high on Mar 9 to Mar 12" });
     expect(drawdownLabel({ amount: 150, from: null, to: "2026-03-04" })).toEqual({ value: "$150", sub: "from the start to Mar 4" });
     expect(drawdownLabel({ amount: 0, from: null, to: null })).toEqual({ value: "none", sub: "the running total never fell from a high" });
+  });
+});
+
+const group = (label: string, count: number, total: number, wins: number): Group => ({
+  label, count, wins, winRate: wins / count, total, average: total / count, small: count < 5,
+});
+
+describe("what works words", () => {
+  it("names the groups that made the most and the least, from those big enough to read", () => {
+    const groups = [group("long call", 8, 1200, 5), group("long put", 3, 900, 3), group("debit vertical", 6, -450, 2)];
+    expect(groupsSentence(groups)).toBe(
+      "Made the most: long call, +$1,200 over 8 positions (63% won). Made the least: debit vertical, −$450 over 6 positions (33% won).",
+    );
+  });
+
+  it("says when only one group, or none, is big enough", () => {
+    expect(groupsSentence([group("long call", 7, 300, 4), group("long put", 2, -50, 0)])).toBe(
+      "Only long call has 5 positions or more: +$300 over 7 (57% won).",
+    );
+    expect(groupsSentence([group("long call", 2, 300, 1)])).toBe("No group has 5 positions yet, so one position moves each of these.");
   });
 });

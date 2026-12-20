@@ -18,6 +18,7 @@ import { ClosedPositionsChart } from "./ClosedPositionsChart";
 import { JournalSummary } from "./JournalSummary";
 import { RealizedByMonth } from "./RealizedByMonth";
 import { Scorecard } from "./Scorecard";
+import { WhatWorks } from "./WhatWorks";
 
 type StatusFilter = "all" | "open" | "closed";
 
@@ -118,6 +119,7 @@ export function JournalView({ journal, trades, underlying }: { journal: TradeJou
           )}
         </div>
       )}
+      <WhatWorks positions={scoped} />
       <label className="mb-3 flex items-center gap-2 font-mono text-[11px] text-strata-dim">
         Show
         <select

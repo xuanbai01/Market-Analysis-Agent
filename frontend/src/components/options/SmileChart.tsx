@@ -7,6 +7,7 @@ import { useState } from "react";
 import type { ExpiryChain } from "../../lib/options-schemas";
 import { niceTicks } from "../MultiLine";
 import { AxisText, COLOR, Legend, PAD, Tooltip, YGrid, linear, money, pct, useChartWidth } from "./chart-kit";
+import { SCROLL_FOCUS, scrollRegion } from "../../lib/scroll-region";
 
 const HEIGHT = 220;
 
@@ -29,7 +30,7 @@ export function SmileChart({ chain }: { chain: ExpiryChain }) {
   const shown = hover === null ? null : points[hover];
 
   return (
-    <div ref={ref} className="relative w-full overflow-x-auto" data-testid="options-smile">
+    <div ref={ref} className={`relative w-full overflow-x-auto ${SCROLL_FOCUS}`} data-testid="options-smile" {...scrollRegion("Volatility smile")}>
       <Legend items={[{ label: "Puts", color: COLOR.put }, { label: "Calls", color: COLOR.call }]} />
       <svg
         width={W}

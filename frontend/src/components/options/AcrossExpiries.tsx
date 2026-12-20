@@ -6,6 +6,7 @@
 import type { ExpirySummary } from "../../lib/options-schemas";
 import { compactUsd, daysLabel, expiryKind } from "../../lib/options-text";
 import { money, pct, shortDate } from "./chart-kit";
+import { SCROLL_FOCUS, scrollRegion } from "../../lib/scroll-region";
 
 export function drawsAcross(expiries: ExpirySummary[]): boolean {
   return expiries.some((e) => e.max_pain !== null);
@@ -16,7 +17,7 @@ export function AcrossExpiries({ expiries, price }: { expiries: ExpirySummary[];
   if (!drawsAcross(rows)) return null;
   const cell = "px-2 py-1 text-right";
   return (
-    <div className="overflow-x-auto">
+    <div className={`overflow-x-auto ${SCROLL_FOCUS}`} {...scrollRegion("Each expiry")}>
       <table data-testid="options-across" className="w-full font-mono text-[11px] tabular-nums">
         <thead className="text-strata-muted">
           <tr className="border-b border-strata-border">

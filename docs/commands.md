@@ -58,6 +58,17 @@ uv export --frozen --no-dev --no-emit-project --format requirements-txt -o requi
 
 The production image installs `requirements.txt`, the lock's export with hashes, and nothing else. `tests/test_dockerfile_deps.py` fails when it and the lock differ.
 
+## Browser tests (Playwright)
+
+From `frontend/`. They build the app and serve it with `vite preview` on :4173, so nothing else needs to run, and answer every API call from `e2e/fixtures.ts`.
+
+```bash
+npx playwright install chromium        # once, and after Playwright is upgraded
+npm run e2e                            # every page at a desktop and a phone size
+npx playwright test --project=desktop -g "trades"   # one size, one test
+npx playwright show-trace test-results/<test>/trace.zip   # what a failed run saw
+```
+
 ## Lint / typecheck
 
 ```bash

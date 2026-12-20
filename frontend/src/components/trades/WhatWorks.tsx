@@ -15,6 +15,7 @@ import { groupsSentence } from "../../lib/journal-text";
 import type { JournalPosition } from "../../lib/owner-schemas";
 import { signedUsd } from "../../lib/positions-text";
 import { GAIN, LOSS } from "./chart-kit";
+import { SCROLL_FOCUS, scrollRegion } from "../../lib/scroll-region";
 
 /** A total as a bar from the cell's middle: right for a gain, left for a loss. */
 function TotalBar({ total, largest }: { total: number; largest: number }) {
@@ -62,7 +63,7 @@ export function WhatWorks({ positions }: { positions: JournalPosition[] }) {
       <p data-testid="what-works-sentence" className="mb-3 max-w-3xl text-sm text-strata-fg">
         {groupsSentence(groups)}
       </p>
-      <div className="overflow-x-auto">
+      <div className={`overflow-x-auto ${SCROLL_FOCUS}`} {...scrollRegion("What works, by group")}>
         <table className="w-full min-w-[560px] font-mono text-xs">
           <thead className="text-left text-[10px] uppercase tracking-kicker text-strata-muted">
             <tr>

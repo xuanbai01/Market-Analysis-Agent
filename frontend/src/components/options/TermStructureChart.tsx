@@ -9,6 +9,7 @@ import type { ExpirySummary } from "../../lib/options-schemas";
 import { niceTicks } from "../MultiLine";
 import { AxisText, COLOR, FONT, PAD, Tooltip, YGrid, linear, pct, shortDate, sqrtDays, useChartWidth, dayTicks, hitBands } from "./chart-kit";
 import { drawsTerm } from "./draws";
+import { SCROLL_FOCUS, scrollRegion } from "../../lib/scroll-region";
 
 const HEIGHT = 240;
 
@@ -28,7 +29,7 @@ export function TermStructureChart({ expiries, rv20 }: { expiries: ExpirySummary
   const hasEarnings = points.some((p) => p.includes_earnings);
 
   return (
-    <div ref={ref} className="relative w-full overflow-x-auto" data-testid="options-term">
+    <div ref={ref} className={`relative w-full overflow-x-auto ${SCROLL_FOCUS}`} data-testid="options-term" {...scrollRegion("Term structure")}>
       <svg
         width={W}
         height={HEIGHT}

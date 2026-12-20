@@ -10,6 +10,7 @@ import { useState } from "react";
 import type { EarningsBlock, Timing } from "../../lib/options-schemas";
 import { AxisText, COLOR, PAD, Tooltip, linear, money, pct, shortDate, useChartWidth } from "./chart-kit";
 import { drawsEarnings } from "./draws";
+import { SCROLL_FOCUS, scrollRegion } from "../../lib/scroll-region";
 
 const HEIGHT = 200;
 
@@ -34,7 +35,7 @@ export function EarningsMoves({ earnings }: { earnings: EarningsBlock }) {
   const shown = hover === null ? null : past[hover];
 
   return (
-    <div ref={ref} className="relative w-full overflow-x-auto" data-testid="options-earnings">
+    <div ref={ref} className={`relative w-full overflow-x-auto ${SCROLL_FOCUS}`} data-testid="options-earnings" {...scrollRegion("Moves after past reports")}>
       <p data-testid="options-earnings-summary" className="mb-3 text-sm text-strata-dim">
         {earnings.next_date && (
           <>

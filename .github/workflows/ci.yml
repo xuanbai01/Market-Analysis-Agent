@@ -68,6 +68,37 @@ jobs:
       - name: Build
         run: npm run build
 
+  # Each page in a real browser (Chromium, desktop and phone sizes), from
+  # the production build with every API call answered by made-up fixtures:
+  # what each page shows, no uncaught error, no serious axe finding, nothing
+  # wider than a phone's screen (frontend/e2e, docs/testing.md).
+  browser:
+    name: Frontend — Browser Tests (Playwright)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install deps
+        run: npm ci
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Browser tests
+        run: npm run e2e
+      - name: Keep the report of a failed run
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: frontend/playwright-report
+          retention-days: 7
+
   # ── Production image ───────────────────────────────────────────────────────
   # The Dockerfile pip-installs its own dependency list, so the uv-based
   # backend job can't see what the deployed image lacks (a missing

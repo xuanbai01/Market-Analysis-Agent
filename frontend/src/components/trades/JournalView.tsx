@@ -23,6 +23,7 @@ import { JournalSummary } from "./JournalSummary";
 import { RealizedByMonth } from "./RealizedByMonth";
 import { Scorecard } from "./Scorecard";
 import { WhatWorks } from "./WhatWorks";
+import { SCROLL_FOCUS, scrollRegion } from "../../lib/scroll-region";
 
 type StatusFilter = "all" | "open" | "closed";
 
@@ -142,7 +143,7 @@ export function JournalView({ journal, trades, underlying }: { journal: TradeJou
       {shown.length === 0 ? (
         <p className="text-sm text-strata-dim">No positions to show.</p>
       ) : (
-        <div className="overflow-x-auto rounded-md border border-strata-border bg-strata-surface">
+        <div className={`overflow-x-auto rounded-md border border-strata-border bg-strata-surface ${SCROLL_FOCUS}`} {...scrollRegion("Positions")}>
           <table className="w-full min-w-[640px] font-mono text-xs">
             <thead className="text-left text-[10px] uppercase tracking-kicker text-strata-muted">
               <tr>

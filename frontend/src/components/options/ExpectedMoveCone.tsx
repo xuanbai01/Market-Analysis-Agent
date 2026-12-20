@@ -9,6 +9,7 @@ import type { ExpirySummary } from "../../lib/options-schemas";
 import { niceTicks } from "../MultiLine";
 import { AxisText, COLOR, PAD, Tooltip, YGrid, linear, money, pct, shortDate, sqrtDays, useChartWidth, dayTicks, hitBands } from "./chart-kit";
 import { conePoints, drawsCone } from "./draws";
+import { SCROLL_FOCUS, scrollRegion } from "../../lib/scroll-region";
 
 const HEIGHT = 260;
 
@@ -41,7 +42,7 @@ export function ExpectedMoveCone({ expiries, spot, eventDays }: Props) {
   const shown = hover === null ? null : points[hover];
 
   return (
-    <div ref={ref} className="relative w-full overflow-x-auto" data-testid="options-cone">
+    <div ref={ref} className={`relative w-full overflow-x-auto ${SCROLL_FOCUS}`} data-testid="options-cone" {...scrollRegion("Expected move by expiry")}>
       <svg
         width={W}
         height={HEIGHT}

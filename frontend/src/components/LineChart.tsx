@@ -67,7 +67,7 @@ const MONTHLY_PERIOD = /^\d{4}-\d{2}$/;
 const DAY_MS = 86_400_000;
 const LABEL_STYLE = { fontSize: 11, fontFamily: "var(--font-mono, monospace)" };
 
-const AXIS_LABEL_COLOR = "rgb(90, 100, 115)"; // strata-muted
+const AXIS_LABEL_COLOR = "#7a8494"; // strata-muted
 const HOVER_GUIDE_COLOR = "rgb(122, 132, 148)"; // strata-dim
 
 function formatPrice(n: number): string {

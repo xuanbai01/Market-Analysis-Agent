@@ -19,6 +19,7 @@ import { ErrorBanner } from "../ErrorBanner";
 import { useSignOutOn401 } from "../options/useSignOutOn401";
 import { OwnerUnlock } from "../owner/OwnerUnlock";
 import { JournalView } from "./JournalView";
+import { SCROLL_FOCUS, scrollRegion } from "../../lib/scroll-region";
 
 const ALL = "";
 type Tab = "journal" | "transactions";
@@ -156,7 +157,7 @@ function Trades({ ownerKey }: { ownerKey: string }) {
         <JournalView journal={query.data.journal} trades={trades} underlying={underlying} />
       )}
       {tab === "transactions" && shown.length > 0 && (
-        <div className="overflow-x-auto rounded-md border border-strata-border bg-strata-surface">
+        <div className={`overflow-x-auto rounded-md border border-strata-border bg-strata-surface ${SCROLL_FOCUS}`} {...scrollRegion("Transactions")}>
           <table className="w-full min-w-[720px] font-mono text-xs" data-testid="trades-table">
             <thead className="text-left text-[10px] uppercase tracking-kicker text-strata-muted">
               <tr>

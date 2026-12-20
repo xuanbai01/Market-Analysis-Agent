@@ -24,6 +24,7 @@ import {
 } from "../../lib/options-strategy";
 import { money, pct } from "./chart-kit";
 import { PayoffChart } from "./PayoffChart";
+import { SCROLL_FOCUS, scrollRegion } from "../../lib/scroll-region";
 
 const dash = "—";
 
@@ -138,7 +139,7 @@ function LegsTable({
 }) {
   const cell = "px-2 py-1 text-right";
   return (
-    <div className="overflow-x-auto">
+    <div className={`overflow-x-auto ${SCROLL_FOCUS}`} {...scrollRegion("Strategy legs")}>
       <table className="w-full font-mono text-[11px] tabular-nums">
         <thead className="text-strata-muted">
           <tr className="border-b border-strata-border">

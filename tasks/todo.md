@@ -12,7 +12,7 @@ Active sprint for the Market Analysis Agent.
 
 Step 6 of the plan below, picked together: the owner chose all four candidates, one for each stage of a trade. The order follows the plan's rule that nothing is built on figures nobody has checked: the journal matched tastytrade to the cent, while the live pages wait on the owner's checks (step 4). Each is two PRs, backend then page. Nothing here is stored or sent to a model; the owner's trades stay out of prompts.
 
-1. [ ] **Held to expiry** (now: the journal and Yahoo's daily closes only). For each option position closed early, what it would have made held to its expiry, beside what it made, so the Journal shows whether early exits help.
+1. [x] **Held to expiry** (done 2026-12-20; now: the journal and Yahoo's daily closes only). For each option position closed early, what it would have made held to its expiry, beside what it made, so the Journal shows whether early exits help.
    - [x] **Backend** (#163, deployed 2026-12-20 as release v143): `held_to_expiry.py` and `GET /v1/owner/trades/held-to-expiry`.
      - **Which positions:** closed in full by trades (`ended_by` "closed"), with a computed P&L and the opening cash known. One that reached its expiry, or was assigned or exercised, was held already and isn't listed.
      - **The figure:** the opening cash (its fees in) plus each leg's value at the expiry day's close: an option's intrinsic value times 100 shares, a stock leg's shares at the close. No fee at expiry is assumed, and an in-the-money option counts as settled for cash at the close.
@@ -21,11 +21,19 @@ Step 6 of the plan below, picked together: the owner chose all four candidates, 
      - **Not yet:** an expiry whose session hasn't closed (`market_calendar.session_close`, 1 pm on half days), or today's close not yet out.
      - **Yahoo:** one daily history per underlying, from the earliest opening, fetched in memory and never written to `candles` (that would store a list of every ticker traded). On its own thread, one call at a time, a deadline, at most 40 underlyings a read, kept in memory a few hours. Logged as counts, not tickers.
      - **No database connection** during the fetch: `list_trades` already rolls back before it decrypts.
-   - [ ] **Page** (`feature/held-to-expiry-panel`, PR open): a Journal panel following the underlying filter: what the positions closed early made against what holding would have, how many holding would have beaten, each position as a pair, and what's not yet or left out, with why.
+   - [x] **Page** (#164, merged 2026-12-20): a Journal panel following the underlying filter: what the positions closed early made against what holding would have, how many holding would have beaten, each position as a pair, and what's not yet or left out, with why.
    - [ ] **Low, from its security review:** the pinned FastAPI writes a non-finite float as `null`, not an error, so every owner schema's `float` can go out null if a guard is missed (`owner_positions.finite_number`'s docstring still says NaN makes a response unserialisable). Held to expiry refuses one in its schema (`allow_inf_nan=False`); the other owner schemas could do the same.
 2. [ ] **Pre-trade check** (after step 4): in the strategy builder, the fees estimated from the owner's own history as a share of max profit, how often five years of moves went past the breakevens, a report before expiry, and the owner's record on that structure and ticker.
 3. [ ] **Watchlist screener** (after step 4): one table across the watchlist from one tastytrade market-metrics call (IV rank and percentile, IV against HV), an expected move from the IV and days to the next report. Live, in memory.
 4. [ ] **Roll and manage** (after step 4): what rolling a held position out an expiry or to other strikes would credit or cost at live quotes, and a digest of positions near a short strike, a wall or a report.
+
+## Browser tests: what's next (2026-12-20)
+
+#165 added Playwright and axe for the sign-in screen, the trades journal and the options page.
+
+- [ ] **A test for the dashboard** (`/symbol/:ticker`, the same page `/demo/:ticker` draws): the most-used page has none, and #165's review found two of its charts still drawing text at 3.2:1, which the tests couldn't see. Needs a made-up report fixture with every card.
+- [ ] **Make `Frontend — Browser Tests (Playwright)` a required check** (the owner's call, in branch protection), once it has run green on a few PRs.
+- [ ] **Low, from #165's review (#16):** `scrollRegion` makes a box focusable whether or not it scrolls, so at a wide window each chart is a tab stop with nothing to scroll. Setting `tabIndex` only while the box overflows (a `ResizeObserver`) would drop them; axe asks only that a box that does scroll can be reached.
 
 ## Done: a less noisy AI review, measured and closed (2026-12-19 to 2026-12-20)
 

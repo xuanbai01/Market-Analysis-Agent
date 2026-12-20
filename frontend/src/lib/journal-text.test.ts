@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { endingLabel, heldLabel, monthLabel, positionName, summarySentence } from "./journal-text";
-import type { JournalPosition } from "./owner-schemas";
+import { averageHeld, endingLabel, heldLabel, lossSplit, monthLabel, nothingClosed, positionName, summaryTiles } from "./journal-text";
+import type { JournalPosition, TradeJournal } from "./owner-schemas";
 
 const base: JournalPosition = {
   id: "order-1", account: 1, underlying: "NVDA", structure: "short put", legs: [], opened_at: "2026-11-01T15:00:00+00:00",
@@ -9,8 +9,6 @@ const base: JournalPosition = {
   close_cash: null, fees: 1.1, realized: null, rolled_from: null, rolled_to: null, note: null, transactions: [1],
   opened_on: "2026-11-01", closed_on: null,
 };
-
-const text = (s: (string | { strong: string })[]) => s.map((p) => (typeof p === "string" ? p : `**${p.strong}**`)).join("");
 
 describe("journal words", () => {
   it("says how a position stands or ended", () => {
@@ -38,25 +36,77 @@ describe("journal words", () => {
     expect(monthLabel("2026-11")).toBe("Nov 2026");
   });
 
-  it("sums the closed positions in facts, not advice", () => {
-    expect(text(summarySentence({ realized: 1234.5, closed: 12, profitable: 8, partly: 0, unpriced: 0, average_days: 9.4, fees: 56.2 }))).toBe(
-      "**12** positions closed, **8** at a profit (**67%**), held **9 days** on average. Realized: **+$1,235** after **$56** in fees.",
-    );
-    expect(text(summarySentence({ realized: 0, closed: 0, profitable: 0, partly: 0, unpriced: 0, average_days: null, fees: 0 }))).toBe("Nothing closed yet.");
+  it("averages the days held to a tenth", () => {
+    expect(averageHeld(2.4)).toBe("2.4 days");
+    expect(averageHeld(1)).toBe("1 day");
+    expect(averageHeld(12)).toBe("12 days");
+    expect(averageHeld(0)).toBe("same day");
+    expect(averageHeld(0.04)).toBe("same day");
+  });
+});
+
+const totals = (over: Partial<TradeJournal["totals"]>): TradeJournal["totals"] => ({
+  realized: 0, closed: 0, profitable: 0, partly: 0, unpriced: 0, average_days: null, fees: 0, ...over,
+});
+
+describe("summary tiles", () => {
+  it("reads the closed positions as figures, the fees as a share of what they made", () => {
+    const tiles = summaryTiles(totals({ realized: 1234.5, closed: 12, profitable: 8, average_days: 9.4, fees: 165.5 }), { lost: 4, even: 0 });
+    expect(tiles?.realized).toEqual({ value: "+$1,235", sign: "gain", sub: "12 positions closed" });
+    expect(tiles?.winRate).toEqual({ value: "67%", won: 8, lost: 4, even: 0, sub: "8 at a profit, 4 at a loss" });
+    // $1,400 before fees: 12% of it went to fees, 88% was kept.
+    expect(tiles?.fees.value).toBe("$166");
+    expect(tiles?.fees.sub).toBe("12% of the $1,400 made before fees");
+    expect(tiles?.fees.kept).toBeCloseTo(1234.5 / 1400, 6);
+    expect(tiles?.held).toEqual({ value: "9.4 days", sub: "on average, opened to closed" });
+    expect(tiles?.note).toBeNull();
   });
 
-  it("says the realized figure includes partly closed positions", () => {
-    expect(text(summarySentence({ realized: 150, closed: 0, profitable: 0, partly: 1, unpriced: 0, average_days: null, fees: 2 }))).toBe(
-      "Nothing closed in full yet. Realized: **+$150** after **$2** in fees, from **1** partly closed position.",
-    );
+  it("names a position closed at exactly nothing apart from the losses", () => {
+    const tiles = summaryTiles(totals({ realized: 90, closed: 4, profitable: 2, average_days: 3, fees: 10 }), { lost: 1, even: 1 });
+    expect(tiles?.winRate).toEqual({ value: "50%", won: 2, lost: 1, even: 1, sub: "2 at a profit, 1 at a loss, 1 even" });
+  });
+
+  it("says when fees turned a gain into a loss, or came on top of one, and draws no share", () => {
+    const turned = summaryTiles(totals({ realized: -40, closed: 3, profitable: 1, average_days: 2, fees: 100 }), { lost: 2, even: 0 });
+    expect(turned?.realized.sign).toBe("loss");
+    expect(turned?.realized.value).toBe("−$40");
+    expect(turned?.fees.sub).toBe("more than the +$60 made before fees");
+    expect(turned?.fees.kept).toBeNull();
+    const onTop = summaryTiles(totals({ realized: -540, closed: 3, profitable: 0, average_days: 2, fees: 40 }), { lost: 3, even: 0 });
+    expect(onTop?.fees.sub).toBe("on top of a −$500 loss before fees");
+    expect(onTop?.fees.kept).toBeNull();
+    const none = summaryTiles(totals({ realized: 75, closed: 1, profitable: 1, average_days: 2, fees: 0 }), { lost: 0, even: 0 });
+    expect(none?.fees).toEqual({ value: "$0", sub: "none on what closed", kept: null });
+    const rebate = summaryTiles(totals({ realized: 20, closed: 1, profitable: 1, average_days: 1, fees: -2 }), { lost: 0, even: 0 });
+    expect(rebate?.fees).toEqual({ value: "−$2", sub: "a net rebate on what closed", kept: null });
+  });
+
+  it("says the realized figure holds partly closed positions", () => {
+    const both = summaryTiles(totals({ realized: 300, closed: 2, profitable: 2, partly: 1, average_days: 4, fees: 6 }), { lost: 0, even: 0 });
+    expect(both?.realized.sub).toBe("2 closed, 1 partly closed");
+    const partlyOnly = summaryTiles(totals({ realized: 150, partly: 1, fees: 2 }), { lost: 0, even: 0 });
+    expect(partlyOnly?.realized.sub).toBe("from 1 partly closed position");
+    expect(partlyOnly?.winRate).toBeNull(); // nothing closed in full to count
+    expect(partlyOnly?.held).toBeNull();
   });
 
   it("counts apart what closed without a computed P&L", () => {
-    expect(text(summarySentence({ realized: 200, closed: 1, profitable: 1, partly: 0, unpriced: 2, average_days: 3, fees: 1 }))).toBe(
-      "**1** position closed, **1** at a profit (**100%**), held **3 days** on average. Realized: **+$200** after **$1** in fees. **2** more closed without a computed P&L.",
-    );
-    expect(text(summarySentence({ realized: 0, closed: 0, profitable: 0, partly: 0, unpriced: 1, average_days: null, fees: 0 }))).toBe(
-      "**1** position closed without a computed P&L.",
-    );
+    const tiles = summaryTiles(totals({ realized: 200, closed: 1, profitable: 1, unpriced: 2, average_days: 3, fees: 1 }), { lost: 0, even: 0 });
+    expect(tiles?.note).toBe("2 more closed without a computed P&L.");
+  });
+
+  it("has no tiles when nothing closed, and says why", () => {
+    expect(summaryTiles(totals({}), { lost: 0, even: 0 })).toBeNull();
+    expect(nothingClosed(totals({}))).toBe("Nothing closed yet.");
+    expect(nothingClosed(totals({ unpriced: 1 }))).toBe("1 position closed without a computed P&L.");
+  });
+
+  it("splits the closed positions by the sign of their P&L", () => {
+    const closed = (realized: number | null, status: JournalPosition["status"] = "closed") => ({ ...base, status, realized });
+    expect(lossSplit([closed(10), closed(-5), closed(0), closed(-1), closed(null), closed(-9, "partly_closed"), closed(null, "open")])).toEqual({
+      lost: 2,
+      even: 1,
+    });
   });
 });

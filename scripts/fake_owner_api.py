@@ -15,7 +15,11 @@ history is just missing.
 
     uv run python scripts/fake_owner_api.py
 
-then the frontend dev server; in the browser set localStorage
+then the frontend dev server. When Windows reserves port 8000 (Hyper-V's
+excluded ranges; ``netsh interface ipv4 show excludedportrange protocol=tcp``),
+run it with ``PORT=8600`` and the frontend with
+``VITE_BACKEND_URL=http://localhost:8600`` (the launch configurations
+``fake-owner-api-8600`` and ``frontend-to-8600``). Then in the browser set localStorage
 ``market-agent.auth-token`` to ``FAKE_SHARED_SECRET`` and unlock
 ``/positions`` with ``FAKE_OWNER_KEY``. The options page's IV history
 panel reads made-up candles and metrics for any ticker.
@@ -249,4 +253,6 @@ tt.is_configured = lambda: True  # type: ignore[assignment]
 market_router.get_prices_with_cache = prices_from_yahoo  # type: ignore[assignment]
 
 if __name__ == "__main__":
-    uvicorn.run(app, host="127.0.0.1", port=8000)
+    # PORT moves it off 8000, which Windows sometimes reserves (Hyper-V's
+    # excluded port ranges); the frontend then needs VITE_BACKEND_URL to match.
+    uvicorn.run(app, host="127.0.0.1", port=int(os.environ.get("PORT", "8000")))

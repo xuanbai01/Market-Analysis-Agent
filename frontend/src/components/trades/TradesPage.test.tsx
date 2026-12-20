@@ -90,13 +90,17 @@ describe("TradesPage", () => {
     expect(table.querySelectorAll("tbody tr")).toHaveLength(1);
   });
 
-  it("opens on the journal: what closed, the months, the positions", async () => {
+  it("opens on the journal: what closed, each closed position, the months, the positions", async () => {
     setOwnerKey("k".repeat(40));
     vi.mocked(fetchOwnerTrades).mockResolvedValue(TRADES);
     renderPage();
-    expect(await screen.findByTestId("journal-summary")).toHaveTextContent(
-      "1 position closed, 1 at a profit (100%), held 43 days on average. Realized: +$358 after $2 in fees.",
-    );
+    await screen.findByTestId("journal-summary");
+    expect(screen.getByTestId("summary-realized")).toHaveTextContent("+$358");
+    expect(screen.getByTestId("summary-realized")).toHaveTextContent("1 position closed");
+    expect(screen.getByTestId("summary-win-rate")).toHaveTextContent("100%");
+    expect(screen.getByTestId("summary-fees")).toHaveTextContent("$2");
+    expect(screen.getByTestId("summary-held")).toHaveTextContent("43 days");
+    expect(screen.getAllByTestId("closed-bar")).toHaveLength(1); // the open SPY put isn't drawn
     expect(screen.getAllByTestId("realized-bar")).toHaveLength(1);
     const rows = screen.getAllByTestId("journal-row");
     expect(rows).toHaveLength(2);
@@ -136,7 +140,7 @@ describe("TradesPage", () => {
   });
 
   it("says the summary and chart cover every underlying when one is picked", async () => {
-    // The filter narrows the table; the sentence and bars stay whole, and say
+    // The filter narrows the table; the tiles and charts stay whole, and say
     // so, with the picked underlying's own realized figure (#131's AI review).
     setOwnerKey("k".repeat(40));
     vi.mocked(fetchOwnerTrades).mockResolvedValue(TRADES);
@@ -145,7 +149,8 @@ describe("TradesPage", () => {
     expect(screen.queryByTestId("journal-underlying-total")).toBeNull();
     fireEvent.change(screen.getByTestId("trades-underlying-filter"), { target: { value: "NVDA" } });
     expect(screen.getByTestId("journal-underlying-total")).toHaveTextContent("NVDA: +$358 realized");
-    expect(screen.getByTestId("journal-summary")).toHaveTextContent(/^All underlyings:/);
+    expect(screen.getByTestId("journal-summary")).toHaveTextContent(/^All underlyings/);
+    expect(screen.getByText("Each closed position and the running total, all underlyings")).toBeInTheDocument();
     fireEvent.change(screen.getByTestId("trades-underlying-filter"), { target: { value: "SPY" } });
     expect(screen.getByTestId("journal-underlying-total")).toHaveTextContent("SPY: nothing realized yet");
   });

@@ -575,3 +575,16 @@ Per-PR task checklists for Phases 1–5 are in [tasks/archive-phases-1-5.md](../
     - **No test reaches the network.** `src/test-setup.ts` replaces `fetch` in every test with one that fails at once, as a refused connection does. Three files (compare, landing, dashboard) rendered something that fetched without a mock, and happy-dom 21 really connects to `localhost:8000` and prints the refusal.
   - **Backend:** `pytest` 8.3 → 9.2 and `pytest-asyncio` 0.24 → 1.5, with `asyncio_default_fixture_loop_scope = "function"`, which silences its deprecation warning. `requires-python` went to `>=3.11.5`, which drops the second `soupsieve` (2.10) the lock kept for older Pythons (six alerts). Nothing runs one: 3.11.15 locally, 3.11.18 in production, the latest 3.11 in CI.
   - **#150's low:** the datetime test now covers the reports' `generated_at` too, which shares the rule with `Source.fetched_at`.
+- **The journal at a glance (2026-12-19, `feature/journal-summary-chart`):** the owner asked for the Journal's summary as a picture, not a sentence.
+  - **Four tiles** in place of the sentence (`JournalSummary`, wording in `lib/journal-text.ts`):
+    - **Realized**, in the gain or loss colour, with how many positions it covers and any partly closed ones.
+    - **Win rate**, with a bar split by count: at a profit, at a loss, and closed at exactly nothing, which the sentence counted as not at a profit.
+    - **Fees**, with a bar of what the closed positions made before fees, split into kept and fees. It isn't drawn when fees came on top of a loss, turned a gain into one, or were a net rebate; the tile says which.
+    - **Held**, the average to a tenth of a day.
+    - What closed without a computed P&L is still named under them.
+  - **Each closed position and the running total** (`ClosedPositionsChart`): every position closed in full, oldest close first, as a bar from the zero line, with the running total drawn through them and labelled where it ends. One slot a position, so a busy week isn't squeezed; a tick and the month's name where each month starts. Hover gives the position, its close date, its P&L and fees to the cent, and the total so far. Partly closed positions and ones without a computed P&L aren't drawn, and the chart says so. It sits beside the monthly bars on a wide screen, above them on a narrow one.
+  - **Colours:** gain `#52b07c` and loss `#b84a45`, in `trades/chart-kit.ts` for both journal charts. They're the app's green and red set apart in lightness: the old pair measured ΔE 4.1 under deuteranopia, the new 12.5 (the dataviz validator, on the card surface). Text keeps the strata tokens.
+  - **Two fixes the narrower panel needed:** the monthly chart's end month names are kept inside it (the last one was cut off), and the hover box stays inside the chart on a phone.
+  - **The dev-only fake backend takes `PORT`:** Windows had reserved 7987–8086, port 8000 included, so it couldn't start. Two launch configurations run it on 8600 with a frontend pointed there.
+  - **Checked:** the export of the owner's real history, run through the journal's own code, matched tastytrade's totals to the cent, and the page showed the same figure. The browser checks used the fake backend and a made-up 30-position history, on a desktop and a phone, with no errors from the page.
+

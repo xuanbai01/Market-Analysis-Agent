@@ -179,3 +179,12 @@ Each entry has three parts:
 - Ship the lock: the image installs `uv.lock`'s hashed export (`requirements.txt`) and nothing else, so CI tests what production runs and the lock's alerts are production's.
 - Before judging an alert, compare the lock with what's live (`fly ssh console -C "pip list --format=freeze"`).
 - A security check on a request's path reads `scope["path"]`, the path the router matched, never `request.url`, which is built from client headers.
+
+### The owner's figures never go into the repo, not even as test fixtures
+
+**Date:** 2026-12-19
+**Context:** the owner shared their tastytrade export so I could check the Journal against it, then asked for a chart of the Journal's summary.
+**Mistake:** I took the test fixtures from the figures I had just checked: the realized total and fees in the tile tests, four positions' P&L and dates in the chart's test, and the totals in the PR description's test plan. The repository is public. The auto-mode check refused the push; the commits were rebuilt with made-up figures before anything left the machine.
+**Rule:**
+- A fixture, a doc, a commit message or a PR is public: its numbers are made up, never the owner's, however handy the real ones are.
+- Before pushing a branch that touched the owner's pages, grep its diff for the figures the session has seen.

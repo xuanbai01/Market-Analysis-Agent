@@ -2,7 +2,7 @@
  * Words for the trade journal (tastytrade PR D), written in code from the
  * server's figures: facts about past trades, nothing about what to do next.
  */
-import { type Sentence, dateLabel } from "./options-text";
+import { dateLabel } from "./options-text";
 import type { JournalPosition, TradeJournal } from "./owner-schemas";
 import { signedUsd, usd } from "./positions-text";
 
@@ -34,31 +34,85 @@ export function monthLabel(month: string): string {
   return new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString("en-US", { month: "short", year: "numeric", timeZone: "UTC" });
 }
 
-/** What closed, how often at a profit, how long held, and what it came to
- * (partial closes included, and said so); what closed without a computed
- * P&L (after a split) is counted apart. */
-export function summarySentence(totals: TradeJournal["totals"]): Sentence {
-  const plural = (n: number) => (n === 1 ? "" : "s");
-  const parts: Sentence = [];
+const plural = (n: number) => (n === 1 ? "" : "s");
+
+/** "2.4 days", "1 day", "same day": an average held, to a tenth of a day. */
+export function averageHeld(days: number): string {
+  const tenth = Math.round(days * 10) / 10;
+  if (tenth === 0) return "same day";
+  return `${tenth.toLocaleString("en-US", { maximumFractionDigits: 1 })} day${tenth === 1 ? "" : "s"}`;
+}
+
+/** Of the positions closed in full with a computed P&L, how many lost and how
+ * many came out at exactly nothing; the rest are the totals' ``profitable``. */
+export interface LossSplit {
+  lost: number;
+  even: number;
+}
+
+export function lossSplit(positions: JournalPosition[]): LossSplit {
+  let lost = 0;
+  let even = 0;
+  for (const p of positions) {
+    if (p.status !== "closed" || p.realized === null) continue;
+    if (p.realized < 0) lost += 1;
+    else if (p.realized === 0) even += 1;
+  }
+  return { lost, even };
+}
+
+export interface SummaryTiles {
+  realized: { value: string; sign: "gain" | "loss" | "flat"; sub: string };
+  /** Positions closed in full, by the sign of their P&L; null before one closes. */
+  winRate: { value: string; won: number; lost: number; even: number; sub: string } | null;
+  /** ``kept``: the share of what the positions made before fees that was kept,
+   * when that reads (a gain before fees, still one after). */
+  fees: { value: string; sub: string; kept: number | null };
+  held: { value: string; sub: string } | null;
+  note: string | null;
+}
+
+function feesTile(totals: TradeJournal["totals"]): SummaryTiles["fees"] {
+  const value = usd(totals.fees);
+  if (Math.abs(totals.fees) < 0.005) return { value, sub: "none on what closed", kept: null };
+  if (totals.fees < 0) return { value, sub: "a net rebate on what closed", kept: null };
+  const gross = totals.realized + totals.fees; // what the positions made before fees
+  if (gross <= 0) return { value, sub: `on top of a ${usd(gross)} loss before fees`, kept: null };
+  if (totals.realized < 0) return { value, sub: `more than the ${signedUsd(gross)} made before fees`, kept: null };
+  return { value, sub: `${Math.round((totals.fees / gross) * 100)}% of the ${usd(gross)} made before fees`, kept: totals.realized / gross };
+}
+
+/** The journal's headline figures as tiles: what was realized (partial closes
+ * included, and said so), how often a position closed at a profit, what went
+ * to fees, how long positions were held. Null when nothing has closed. */
+export function summaryTiles(totals: TradeJournal["totals"], split: LossSplit): SummaryTiles | null {
+  if (totals.closed === 0 && totals.partly === 0) return null;
+  const rounded = Math.round(totals.realized);
+  const realizedSub =
+    totals.closed === 0
+      ? `from ${totals.partly} partly closed position${plural(totals.partly)}`
+      : totals.partly > 0
+        ? `${totals.closed} closed, ${totals.partly} partly closed`
+        : `${totals.closed} position${plural(totals.closed)} closed`;
+  let winRate: SummaryTiles["winRate"] = null;
   if (totals.closed > 0) {
-    const share = Math.round((totals.profitable / totals.closed) * 100);
-    parts.push({ strong: `${totals.closed}` }, ` position${plural(totals.closed)} closed, `, { strong: `${totals.profitable}` });
-    parts.push(" at a profit (", { strong: `${share}%` }, ")");
-    if (totals.average_days !== null) parts.push(", held ", { strong: heldLabel(Math.round(totals.average_days)) }, " on average");
-    parts.push(".");
-  } else if (totals.partly > 0) {
-    parts.push("Nothing closed in full yet.");
+    const won = totals.profitable;
+    const words = [`${won} at a profit`];
+    if (split.lost > 0) words.push(`${split.lost} at a loss`);
+    if (split.even > 0) words.push(`${split.even} even`);
+    winRate = { value: `${Math.round((won / totals.closed) * 100)}%`, won, lost: split.lost, even: split.even, sub: words.join(", ") };
   }
-  if (totals.closed > 0 || totals.partly > 0) {
-    parts.push(" Realized: ", { strong: signedUsd(totals.realized) }, " after ", { strong: usd(totals.fees) }, " in fees");
-    if (totals.partly > 0) {
-      parts.push(totals.closed > 0 ? ", including " : ", from ", { strong: `${totals.partly}` }, ` partly closed position${plural(totals.partly)}`);
-    }
-    parts.push(".");
-  }
-  if (totals.unpriced > 0) {
-    if (parts.length === 0) return [{ strong: `${totals.unpriced}` }, ` position${plural(totals.unpriced)} closed without a computed P&L.`];
-    parts.push(" ", { strong: `${totals.unpriced}` }, " more closed without a computed P&L.");
-  }
-  return parts.length === 0 ? ["Nothing closed yet."] : parts;
+  return {
+    realized: { value: signedUsd(totals.realized), sign: rounded > 0 ? "gain" : rounded < 0 ? "loss" : "flat", sub: realizedSub },
+    winRate,
+    fees: feesTile(totals),
+    held: totals.closed > 0 && totals.average_days !== null ? { value: averageHeld(totals.average_days), sub: "on average, opened to closed" } : null,
+    note: totals.unpriced > 0 ? `${totals.unpriced} more closed without a computed P&L.` : null,
+  };
+}
+
+/** What the journal says when there are no tiles to show. */
+export function nothingClosed(totals: TradeJournal["totals"]): string {
+  if (totals.unpriced > 0) return `${totals.unpriced} position${plural(totals.unpriced)} closed without a computed P&L.`;
+  return "Nothing closed yet.";
 }

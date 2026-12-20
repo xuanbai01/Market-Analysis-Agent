@@ -1,30 +1,23 @@
 /**
  * The /trades page's Journal tab (tastytrade PR D): the owner's trades read
- * as positions by the server (``trade_journal``). A sentence on what closed,
- * realized P&L by month, then each position (newest opened first) with how
- * it stands or ended; a row opens to its legs and the fills behind it.
+ * as positions by the server (``trade_journal``). Tiles with what closed,
+ * each closed position with the running total and realized P&L by month,
+ * then each position (newest opened first) with how it stands or ended; a
+ * row opens to its legs and the fills behind it.
  * Facts about past trades, nothing about what to do next.
  */
 import { Fragment, useMemo, useState } from "react";
 
-import { endingLabel, heldLabel, positionName, summarySentence } from "../../lib/journal-text";
-import { dateLabel, type Sentence } from "../../lib/options-text";
+import { endingLabel, heldLabel, positionName } from "../../lib/journal-text";
+import { dateLabel } from "../../lib/options-text";
 import type { JournalPosition, OwnerTrade, TradeJournal } from "../../lib/owner-schemas";
 import { legLabel, signedUsd } from "../../lib/positions-text";
 import { cents, quantity, tradeTime } from "../../lib/trades-format";
+import { ClosedPositionsChart, closedInFull } from "./ClosedPositionsChart";
+import { JournalSummary } from "./JournalSummary";
 import { RealizedByMonth } from "./RealizedByMonth";
 
 type StatusFilter = "all" | "open" | "closed";
-
-function Words({ sentence }: { sentence: Sentence }) {
-  return (
-    <>
-      {sentence.map((part, i) =>
-        typeof part === "string" ? <Fragment key={i}>{part}</Fragment> : <strong key={i} className="text-strata-hi">{part.strong}</strong>,
-      )}
-    </>
-  );
-}
 
 function opened(position: JournalPosition): string {
   const day = position.opened_on ?? position.opened_at?.slice(0, 10); // the trading day
@@ -86,6 +79,9 @@ export function JournalView({ journal, trades, underlying }: { journal: TradeJou
     .sort((a, b) => (b.opened_at ?? "").localeCompare(a.opened_at ?? "")); // by the fill's time: a total order
   const unmatched = journal.unmatched.length;
   const pickedRealized = journal.underlyings.find((u) => u.underlying === underlying)?.realized;
+  // Each chart draws only when it has something to: no empty panel in the row.
+  const hasClosed = closedInFull(journal.positions).length > 0;
+  const hasMonths = journal.months.length > 0;
 
   return (
     <section data-testid="journal">
@@ -94,17 +90,26 @@ export function JournalView({ journal, trades, underlying }: { journal: TradeJou
           {underlying}: {pickedRealized === undefined ? "nothing realized yet" : `${signedUsd(pickedRealized)} realized`}
         </p>
       )}
-      <p data-testid="journal-summary" className="mb-4 text-sm text-strata-fg">
-        {/* The filter narrows the table only: say what the sentence covers. */}
-        {underlying && <span className="text-strata-dim">All underlyings: </span>}
-        <Words sentence={summarySentence(journal.totals)} />
-      </p>
-      {journal.months.length > 0 && (
-        <div className="mb-6 rounded-md border border-strata-border bg-strata-surface p-4">
-          <h2 className="mb-2 font-mono text-[10px] uppercase tracking-kicker text-strata-muted">
-            Realized P&amp;L by month closed{underlying ? ", all underlyings" : ""}
-          </h2>
-          <RealizedByMonth months={journal.months} />
+      <JournalSummary journal={journal} picked={underlying !== ""} />
+      {(hasClosed || hasMonths) && (
+        // The underlying filter narrows the table only: the charts say they cover every underlying.
+        <div className={`mb-6 grid gap-3 ${hasClosed && hasMonths ? "lg:grid-cols-3" : ""}`}>
+          {hasClosed && (
+            <div className={`rounded-md border border-strata-border bg-strata-surface p-4 ${hasMonths ? "lg:col-span-2" : ""}`}>
+              <h2 className="mb-2 font-mono text-[10px] uppercase tracking-kicker text-strata-muted">
+                Each closed position and the running total{underlying ? ", all underlyings" : ""}
+              </h2>
+              <ClosedPositionsChart positions={journal.positions} />
+            </div>
+          )}
+          {hasMonths && (
+            <div className="rounded-md border border-strata-border bg-strata-surface p-4">
+              <h2 className="mb-2 font-mono text-[10px] uppercase tracking-kicker text-strata-muted">
+                Realized P&amp;L by month closed{underlying ? ", all underlyings" : ""}
+              </h2>
+              <RealizedByMonth months={journal.months} />
+            </div>
+          )}
         </div>
       )}
       <label className="mb-3 flex items-center gap-2 font-mono text-[11px] text-strata-dim">

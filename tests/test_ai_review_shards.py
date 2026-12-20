@@ -171,3 +171,10 @@ def test_split_diff_of_nothing_is_empty():
 @pytest.mark.parametrize("path", ["uv.lock", "frontend/package-lock.json", "docs/x.png", "a/b.snap"])
 def test_generated_and_binary_files_are_left_out(path):
     assert shards.is_generated(path)
+
+
+def test_the_review_s_own_data_files_are_generated_not_reviewed():
+    # The labels and replay records are data: #161's review read about 600K tokens of them.
+    assert shards.is_generated("scripts/ai_review_labels.json")
+    assert shards.is_generated("scripts/ai_review_replays/baseline-run-3.json")
+    assert not shards.is_generated("scripts/ai_review.py")

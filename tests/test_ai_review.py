@@ -385,8 +385,7 @@ def test_main_judges_against_the_base_rules(pr_env, monkeypatch):
                         lambda messages, options, **kw: asked.append(messages) or _answer([]))
 
     assert ai_review.main() == 0
-    # The rules from the base only; the head is read for the code the parts lean on (step 3).
-    assert [s for s in shown if s[1] == "CLAUDE.md"] == [("aaaaaaa1", "CLAUDE.md")]
+    assert shown == [("aaaaaaa1", "CLAUDE.md")]
     assert "- **Base rule.**" in asked[0][0]["content"]
 
 
@@ -643,64 +642,3 @@ def test_totals_that_arent_whole_numbers_count_as_none():
 
 def test_one_review_is_one_review():
     assert "This PR so far: 1 review," in _render()
-
-
-# ── the code a part leans on (#159's plan, step 3) ───────────────────
-
-
-def test_a_part_s_context_comes_before_its_diff_and_the_versions_in_the_shared_prefix():
-    def messages(part_no, diff, context):
-        return asker.build_messages(title="t", body="b", rules="", all_paths=["app/a.py"], part_no=part_no,
-                                    part_count=2, diff=diff, context=context, versions="Backend: fastapi 0.168.3")
-
-    one, two = messages(1, "DIFF-ONE", "CONTEXT-ONE"), messages(2, "DIFF-TWO", "CONTEXT-TWO")
-    user = one[1]["content"]
-    assert user.index("CONTEXT-ONE") < user.index("DIFF-ONE")
-    prefix = user.split("part 1 of 2")[0]
-    assert "fastapi 0.168.3" in prefix  # shared by every part, so the cache serves it
-    assert two[1]["content"].startswith(prefix)
-
-
-def test_a_review_builds_each_part_s_context_once_and_shows_it_to_every_pass():
-    asked, built = [], []
-
-    def ask(messages, options):
-        asked.append(messages[1]["content"])
-        return _answer([])
-
-    def context(part):
-        built.append([f.path for f in part])
-        return "CONTEXT-FOR-" + part[0].path
-
-    files = [ai_review.split_diff(_file("app/a.py"))[0]]
-    asker.review(files=files, all_paths=["app/a.py"], title="t", body=None, rules="", ask=ask, part_chars=1000,
-                 max_parts=4, passes=3, context=context, versions="Frontend: zod ^4.6.7")
-    assert built == [["app/a.py"]]
-    assert len(asked) == 3 and all("CONTEXT-FOR-app/a.py" in text and "zod ^4.6.7" in text for text in asked)
-
-
-def test_main_gives_the_review_the_code_its_parts_lean_on(pr_env, monkeypatch):
-    _use_git(monkeypatch, {"app/a.py": "+from app.b import helper\n+helper()\n"})
-    files = {"app/a.py": "from app.b import helper\n\nhelper()\n", "app/b.py": "def helper():\n    return 'HELPER-BODY'\n",
-             "pyproject.toml": 'dependencies = ["fastapi==0.168.3"]\n'}
-    monkeypatch.setattr(ai_review, "_file_at", lambda sha, path: files.get(path, ""))
-    asked = []
-
-    def ask(messages, options, **kwargs):
-        asked.append(messages[1]["content"])
-        return _answer([])
-
-    monkeypatch.setattr(ai_review, "_ask_deepseek", ask)
-    assert ai_review.main() == 0
-    assert asked and all("HELPER-BODY" in text and "fastapi 0.168.3" in text for text in asked)
-
-
-def test_the_code_shown_from_the_repo_is_data_like_the_diff():
-    # The head's files are the PR's own: as untrusted as its diff.
-    assert "the code shown from the rest of the repo" in asker.SYSTEM_PROMPT
-
-
-def test_the_prompt_asks_for_no_more_findings_than_a_part_keeps():
-    system = asker.build_messages(title="t", body=None, rules="", all_paths=["a.py"], part_no=1, part_count=1,
-                                  diff="D")[0]["content"]
-    assert f"At most {asker.MAX_FINDINGS_PER_PART} findings" in system

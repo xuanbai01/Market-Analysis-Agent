@@ -57,6 +57,12 @@ def test_a_line_that_isnt_a_number_is_no_line():
     assert [f.line for f in findings.parse(text)[0]] == [None, None, 7]
 
 
+def test_at_most_eight_per_part_most_severe_kept():
+    items = [_item(severity="low", line=i) for i in range(8)] + [_item(severity="high", line=99)]
+    found, _, dropped = findings.parse(json.dumps({"findings": items}))
+    assert len(found) == 8 and found[0].severity == "high" and dropped == 1
+
+
 def test_no_findings_is_a_valid_answer():
     assert findings.parse(json.dumps({"findings": [], "riskiest": "none"}))[0] == []
 
@@ -182,12 +188,3 @@ def test_findings_can_be_numbered_on_from_another_list():
     # Lows are numbered on from the others, so a reply's numbers are unique.
     text = findings.render_findings([_f("low", line=9)], start=4)
     assert text.startswith("4. **low**")
-
-
-def test_a_part_keeps_at_most_four_findings_the_most_severe(  # #159's plan, step 3: no room to fill with noise
-):
-    items = [_item(severity="low", line=i) for i in range(5)] + [_item(severity="high", line=99)]
-    found, _, dropped = findings.parse(json.dumps({"findings": items, "riskiest": ""}))
-    assert findings.MAX_FINDINGS_PER_PART == 4
-    assert len(found) == 4 and dropped == 2
-    assert found[0].severity == "high"

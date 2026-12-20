@@ -105,12 +105,9 @@ def run_parts(c: dict, rules: str, ask, thinking: bool, passes: int) -> dict:
     """Configs B, C and D: this branch's review, in parts."""
     rng = f"{c['base']}...{c['head']}"
     paths = ai_review._changed_paths(rng)
-    read = ai_review.head_reader(c["head"])
     outcome = ai_review_ask.review(files=ai_review.collect_files(rng, paths), all_paths=paths, title=c["title"],
                                    body=c["body"], rules=rules, ask=ask, part_chars=ai_review.PART_CHARS,
-                                   max_parts=ai_review.MAX_PARTS, passes=passes, thinking=thinking,
-                                   context=lambda part: ai_review.part_context(part, read),
-                                   versions=ai_review.library_versions(read))
+                                   max_parts=ai_review.MAX_PARTS, passes=passes, thinking=thinking)
     return {"findings": [f"{f.severity} · {f.path}:{f.line} — {f.defect} Fails when: {f.failure}"
                          + (f" (raised by {f.passes} passes)" if f.passes > 1 else "") for f in outcome.findings],
             "structured": [{"severity": f.severity, "path": f.path, "line": f.line, "defect": f.defect,

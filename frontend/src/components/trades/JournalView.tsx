@@ -2,6 +2,8 @@
  * The /trades page's Journal tab (tastytrade PR D): the owner's trades read
  * as positions by the server (``trade_journal``). Tiles with what closed,
  * each closed position with the running total and realized P&L by month,
+ * the scorecard, what works, habits, the positions closed early against
+ * holding them to expiry,
  * then each position (newest opened first) with how it stands or ended; a
  * row opens to its legs and the fills behind it.
  * Facts about past trades, nothing about what to do next.
@@ -16,6 +18,7 @@ import { legLabel } from "../../lib/positions-text";
 import { cents, quantity, tradeTime } from "../../lib/trades-format";
 import { ClosedPositionsChart } from "./ClosedPositionsChart";
 import { Habits } from "./Habits";
+import { HeldToExpiry } from "./HeldToExpiry";
 import { JournalSummary } from "./JournalSummary";
 import { RealizedByMonth } from "./RealizedByMonth";
 import { Scorecard } from "./Scorecard";
@@ -122,6 +125,7 @@ export function JournalView({ journal, trades, underlying }: { journal: TradeJou
       )}
       <WhatWorks positions={scoped} />
       <Habits positions={scoped} />
+      <HeldToExpiry positions={journal.positions} underlying={underlying} />
       <label className="mb-3 flex items-center gap-2 font-mono text-[11px] text-strata-dim">
         Show
         <select

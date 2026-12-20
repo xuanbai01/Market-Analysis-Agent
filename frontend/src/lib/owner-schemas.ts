@@ -109,7 +109,7 @@ const JournalLegSchema = z.object({
 });
 export type JournalLeg = z.infer<typeof JournalLegSchema>;
 
-const JournalPositionSchema = z.object({
+export const JournalPositionSchema = z.object({
   id: z.string(),
   account: z.number(),
   underlying: z.string(),
@@ -191,6 +191,37 @@ export const OwnerTradesSchema = z.object({
   journal: z._default(TradeJournalSchema, { positions: [], months: [], underlyings: [], totals: EMPTY_TOTALS, unmatched: [] }),
 });
 export type OwnerTrades = z.infer<typeof OwnerTradesSchema>;
+
+/** A position closed early that isn't compared: its expiry is still ahead,
+ * or it can't be valued, and why (the server's words). */
+const HeldOutSchema = z.object({
+  id: z.string(),
+  underlying: z.string(),
+  expiry: z._default(z.nullable(z.string()), null),
+  reason: z.string(),
+});
+export type HeldOut = z.infer<typeof HeldOutSchema>;
+
+/** Each option position closed early beside what holding it to expiry
+ * would have made (``held_to_expiry``): the opening cash plus each leg's
+ * value at the expiry day's close, ``settle``, in the terms it opened on. */
+const HeldPositionSchema = z.object({
+  id: z.string(),
+  underlying: z.string(),
+  expiry: z.string(),
+  closed_on: z._default(z.nullable(z.string()), null),
+  settle: z.number(),
+  realized: z.number(),
+  held: z.number(),
+});
+export type HeldPosition = z.infer<typeof HeldPositionSchema>;
+
+export const HeldToExpirySchema = z.object({
+  positions: z._default(z.array(HeldPositionSchema), []),
+  not_yet: z._default(z.array(HeldOutSchema), []),
+  left_out: z._default(z.array(HeldOutSchema), []),
+});
+export type HeldToExpiry = z.infer<typeof HeldToExpirySchema>;
 
 /** One expiry at tastytrade's live quotes, shaped like the delayed chain
  * (our own IVs from their mids). The owner's only; never persisted. */

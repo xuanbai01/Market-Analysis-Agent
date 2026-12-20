@@ -5,6 +5,8 @@
  */
 import { ApiError, BACKEND_URL, authHeaders, extractErrorTitle, parseJsonAndValidate, parseRetryAfter } from "./api";
 import {
+  type HeldToExpiry,
+  HeldToExpirySchema,
   type IvHistory,
   IvHistorySchema,
   type LiveChain,
@@ -51,6 +53,11 @@ export function fetchOwnerPositions(key: string): Promise<OwnerPositions> {
 /** The owner's trades from the encrypted copy, synced from tastytrade first. */
 export function fetchOwnerTrades(key: string): Promise<OwnerTrades> {
   return ownerGet("/v1/owner/trades", key, (resp) => parseJsonAndValidate(resp, OwnerTradesSchema));
+}
+
+/** Each option position closed early beside holding it to expiry, from the copy as it stands. */
+export function fetchHeldToExpiry(key: string): Promise<HeldToExpiry> {
+  return ownerGet("/v1/owner/trades/held-to-expiry", key, (resp) => parseJsonAndValidate(resp, HeldToExpirySchema));
 }
 
 /** The stored copy as a CSV file to keep. */

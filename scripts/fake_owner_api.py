@@ -5,7 +5,8 @@ a Claude session must not see it).
 Runs the real app on 127.0.0.1:8000, with tastytrade's answers taken from
 fixtures below (a covered call on NVDA and a long SPY put, nothing anyone
 holds), and ``/trades`` from a made-up history (an expiry, a vertical, an
-assignment, a roll, an open put, a close with nothing to match) in place of
+assignment, a roll, an open put, a close with nothing to match, and a few
+positions closed early for held to expiry) in place of
 the encrypted copy. Whatever ``.env`` says, it runs with a throwaway shared secret and
 owner key, no LLM, news, FRED or tastytrade keys, and a database address
 nothing listens on, so it can't spend, write anywhere or reach the real
@@ -233,6 +234,15 @@ TRADES = [
     _trade(12, "2026-11-13", "Buy to Close", "NVDA  261120C00175000", 1, -121.1, order=106, fees=1.1),
     _trade(13, "2026-11-13", "Sell to Open", "NVDA  261218C00180000", 1, 308.9, order=106, fees=1.1),
     _trade(14, "2026-11-03", "Buy to Open", "SPY   261218P00640000", 2, -1222.2, order=107, fees=2.2),
+    # Closed early, for held to expiry: a put, a calendar (left out) and one whose expiry is ahead (not yet).
+    _trade(15, "2026-10-06", "Sell to Open", "AMD   261120P00140000", 1, 250.9, order=108, fees=1.1),
+    _trade(16, "2026-10-27", "Buy to Close", "AMD   261120P00140000", 1, -90.1, order=109, fees=0.1),
+    _trade(17, "2026-11-02", "Sell to Open", "NVDA  261218C00200000", 1, 298.9, order=110, fees=1.1),
+    _trade(18, "2026-11-02", "Buy to Open", "NVDA  270115C00200000", 1, -521.1, order=110, fees=1.1),
+    _trade(19, "2026-11-20", "Buy to Close", "NVDA  261218C00200000", 1, -150.1, order=111, fees=0.1),
+    _trade(20, "2026-11-20", "Sell to Close", "NVDA  270115C00200000", 1, 329.9, order=111, fees=0.1),
+    _trade(21, "2026-11-24", "Sell to Open", "NVDA  270115P00150000", 1, 208.9, order=112, fees=1.1),
+    _trade(22, "2026-12-10", "Buy to Close", "NVDA  270115P00150000", 1, -60.1, order=113, fees=0.1),
 ]
 
 

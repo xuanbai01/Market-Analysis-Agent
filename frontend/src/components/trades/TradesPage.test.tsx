@@ -1,18 +1,19 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ApiError } from "../../lib/api";
 import { clearOwnerKey, getOwnerKey, setOwnerKey } from "../../lib/owner";
-import { fetchOwnerTrades, fetchOwnerTradesCsv } from "../../lib/owner-api";
-import { type OwnerTrades, OwnerTradesSchema } from "../../lib/owner-schemas";
+import { fetchHeldToExpiry, fetchOwnerTrades, fetchOwnerTradesCsv } from "../../lib/owner-api";
+import { HeldToExpirySchema, type OwnerTrades, OwnerTradesSchema } from "../../lib/owner-schemas";
 import TradesPage from "./TradesPage";
 
 vi.mock("../../lib/owner-api", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../lib/owner-api")>()),
   fetchOwnerTrades: vi.fn(),
   fetchOwnerTradesCsv: vi.fn(),
+  fetchHeldToExpiry: vi.fn(),
 }));
 
 const TRADES: OwnerTrades = OwnerTradesSchema.parse({
@@ -62,8 +63,13 @@ function renderPage() {
   );
 }
 
+beforeEach(() => {
+  vi.mocked(fetchHeldToExpiry).mockResolvedValue(HeldToExpirySchema.parse({}));
+});
+
 afterEach(() => {
   clearOwnerKey();
+  vi.mocked(fetchHeldToExpiry).mockReset();
   vi.mocked(fetchOwnerTrades).mockReset();
   vi.mocked(fetchOwnerTradesCsv).mockReset();
 });
@@ -111,6 +117,31 @@ describe("TradesPage", () => {
     expect(rows[0]).toHaveTextContent("+$357.76");
     expect(rows[1]).toHaveTextContent("open");
     expect(screen.queryByTestId("trades-table")).toBeNull();
+  });
+
+  it("puts the positions closed early beside holding them to expiry, with the owner key", async () => {
+    setOwnerKey("k".repeat(40));
+    vi.mocked(fetchOwnerTrades).mockResolvedValue(TRADES);
+    vi.mocked(fetchHeldToExpiry).mockResolvedValue(
+      HeldToExpirySchema.parse({
+        positions: [{ id: "order-2", underlying: "NVDA", expiry: "2026-12-18", closed_on: "2026-11-13", settle: 178, realized: 357.76, held: 178.86 }],
+      }),
+    );
+    renderPage();
+    const rows = await screen.findAllByTestId("held-row");
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toHaveTextContent("NVDA short call");
+    expect(fetchHeldToExpiry).toHaveBeenCalledWith("k".repeat(40));
+  });
+
+  it("forgets a key the comparison is refused with", async () => {
+    setOwnerKey("k".repeat(40));
+    vi.mocked(fetchOwnerTrades).mockResolvedValue(TRADES);
+    vi.mocked(fetchHeldToExpiry).mockRejectedValue(new ApiError({ status: 403, title: "This needs the owner key." }));
+    renderPage();
+    expect(await screen.findByTestId("owner-unlock")).toBeInTheDocument();
+    expect(getOwnerKey()).toBeNull();
+    await waitFor(() => expect(client.getQueryData(["owner-held-to-expiry"])).toBeUndefined());
   });
 
   it("opens a position to its legs and the fills behind it", async () => {

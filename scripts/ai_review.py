@@ -149,7 +149,7 @@ def _left_out(plan: Plan | None, failed: list[str]) -> str:
 def render_comment(*, findings: list[Finding], riskiest: list[str], head_sha: str, model: str, parts: int,
                    usage: Usage, plan: Plan | None, mode: str, earlier: list[dict], failed: list[str],
                    since: str | None = None, passes: int = 1, failed_passes: int = 0,
-                   totals: dict | None = None, gated: dict[str, int] | None = None) -> str:
+                   totals: dict | None = None, gated: int = 0) -> str:
     plural = "part" if parts == 1 else "parts"
     times = f", {passes} passes each" if passes > 1 else ""
     if mode == "incremental" and since:
@@ -179,25 +179,15 @@ def render_comment(*, findings: list[Finding], riskiest: list[str], head_sha: st
     if failed_passes:
         footer += (f" {failed_passes} of {parts * passes} passes failed; the other passes over"
                    " their parts stand.")
-    footer += _gated_note(gated or {})
+    if gated:
+        # What the gate dropped, so nothing vanishes unseen.
+        footer += f" The gate dropped {gated} finding{'' if gated == 1 else 's'} that contradicted {'itself' if gated == 1 else 'themselves'}."
     so_far = add_totals(totals, usage)
     reviews = f"{so_far['reviews']} review" + ("" if so_far["reviews"] == 1 else "s")
     footer += (f" This PR so far: {reviews}, {so_far['read']:,} tokens read "
                f"({so_far['cached']:,} cached), {so_far['written']:,} written.")
     state = {"sha": head_sha, "findings": merge_state_findings(earlier, findings), "tokens": so_far}
     return "\n\n".join(sections) + f"\n\n---\n<sub>{footer}</sub>\n{embed_state(state)}\n"
-
-
-_GATE_REASONS = {"quote": "quoting code that isn't in the diff", "contradicts itself": "contradicting itself"}
-
-
-def _gated_note(gated: dict[str, int]) -> str:
-    """What the gate dropped, so nothing vanishes unseen."""
-    total = sum(gated.values())
-    if not total:
-        return ""
-    why = ", ".join(f"{n} {_GATE_REASONS.get(reason, reason)}" for reason, n in gated.items() if n)
-    return f" The gate dropped {total} finding{'' if total == 1 else 's'}: {why}."
 
 
 def add_totals(totals: dict | None, usage: Usage) -> dict:

@@ -23,7 +23,7 @@ _spec.loader.exec_module(ai_review)
 asker = sys.modules["ai_review_ask"]
 
 
-def _file(path: str, body: str = "+total = count + 1\n") -> str:
+def _file(path: str, body: str = "+x = 1\n") -> str:
     return (
         f"diff --git a/{path} b/{path}\n"
         f"index 1111111..2222222 100644\n"
@@ -43,9 +43,8 @@ def _answer(findings: list | None = None, finish: str = "stop", text: str | None
                                "completion_tokens_details": {"reasoning_tokens": 40}}}
 
 
-def _finding(path="app/a.py", line=1, severity="high", defect="bug", failure="input x", quote="total = count + 1"):
-    # The quote is the default diff's line (_file): the gate drops a finding quoting what isn't there.
-    return {"severity": severity, "path": path, "line": line, "defect": defect, "failure": failure, "quote": quote}
+def _finding(path="app/a.py", line=1, severity="high", defect="bug", failure="input x"):
+    return {"severity": severity, "path": path, "line": line, "defect": defect, "failure": failure}
 
 
 # ── the rules ────────────────────────────────────────────────────────
@@ -346,8 +345,7 @@ def test_main_says_so_on_the_pr_when_nothing_is_reviewable(pr_env, monkeypatch):
 
 def test_main_reviews_each_part_and_posts_one_comment(pr_env, monkeypatch):
     seen = []
-    _use_git(monkeypatch, {"app/a.py": "+total = count + 1  # a\n", "tests/test_a.py": "+t\n",
-                         "app/b.py": "+total = count + 1  # b\n"}, seen)
+    _use_git(monkeypatch, {"app/a.py": "+a\n", "tests/test_a.py": "+t\n", "app/b.py": "+b\n"}, seen)
     # About 110 characters a file: a.py and its test share a part, b.py doesn't fit.
     monkeypatch.setattr(ai_review, "PART_CHARS", 300)
     asked = []
@@ -355,7 +353,7 @@ def test_main_reviews_each_part_and_posts_one_comment(pr_env, monkeypatch):
     def ask(messages, options, **kwargs):
         asked.append(messages[1]["content"])
         assert options["thinking"] == {"type": "disabled"}  # off unless AI_REVIEW_THINKING=low
-        path = "app/a.py" if "# a\n" in messages[1]["content"] else "app/b.py"
+        path = "app/a.py" if "\n+a\n" in messages[1]["content"] else "app/b.py"
         return _answer([_finding(path=path, severity="low" if path == "app/b.py" else "high")])
 
     monkeypatch.setattr(ai_review, "_ask_deepseek", ask)
@@ -437,11 +435,11 @@ def test_another_label_asks_nothing(pr_env, monkeypatch):
 
 
 def test_a_part_that_fails_is_named_and_the_rest_posted(pr_env, monkeypatch):
-    _use_git(monkeypatch, {"app/a.py": "+total = count + 1  # a\n", "app/b.py": "+total = count + 1  # b\n"})
+    _use_git(monkeypatch, {"app/a.py": "+a\n", "app/b.py": "+b\n"})
     monkeypatch.setattr(ai_review, "PART_CHARS", 100)
 
     def ask(messages, options, **kwargs):
-        if "# b\n" in messages[1]["content"]:
+        if "\n+b\n" in messages[1]["content"]:
             raise RuntimeError("HTTP 500")
         return _answer([_finding()])
 
@@ -649,26 +647,23 @@ def test_one_review_is_one_review():
 # ── the gate (#159's plan, step 2) ───────────────────────────────────
 
 
-def test_a_review_drops_findings_its_gate_refuses_and_counts_them():
+def test_a_review_drops_findings_that_contradict_themselves_and_counts_them():
     def ask(messages, options):
-        return _answer([_finding(defect="kept"), _finding(defect="misquoted", quote="y = 2"),
-                        _finding(defect="hedged", failure="nothing here is a bug")])
+        return _answer([_finding(defect="kept"), _finding(defect="hedged", failure="nothing here is a bug")])
 
     files = [ai_review.split_diff(_file("app/a.py"))[0]]
     outcome = asker.review(files=files, all_paths=["app/a.py"], title="t", body=None, rules="", ask=ask,
                            part_chars=1000, max_parts=4, passes=1)
     assert [f.defect for f in outcome.findings] == ["kept"]
-    assert outcome.gated == {"quote": 1, "contradicts itself": 1}
+    assert outcome.gated == 1
 
 
 def test_the_comment_says_what_the_gate_dropped():
-    body = ai_review.render_comment(findings=[], riskiest=[], head_sha="abc1234", model="m", parts=1,
-                                    usage=asker.Usage(), plan=None, mode="full", earlier=[], failed=[],
-                                    gated={"quote": 2, "contradicts itself": 1})
-    assert "The gate dropped 3 findings: 2 quoting code that isn't in the diff, 1 contradicting itself." in body
+    def body(gated):
+        return ai_review.render_comment(findings=[], riskiest=[], head_sha="abc1234", model="m", parts=1,
+                                        usage=asker.Usage(), plan=None, mode="full", earlier=[], failed=[],
+                                        gated=gated)
 
-
-def test_the_prompt_asks_for_the_quoted_line_and_defines_severity():
-    system = asker.SYSTEM_PROMPT
-    assert '"quote"' in system
-    assert "high only for" in system
+    assert "The gate dropped 3 findings that contradicted themselves." in body(3)
+    assert "The gate dropped 1 finding that contradicted itself." in body(1)
+    assert "The gate dropped" not in body(0)

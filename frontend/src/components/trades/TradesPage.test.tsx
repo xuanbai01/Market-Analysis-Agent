@@ -182,8 +182,12 @@ describe("TradesPage", () => {
     expect(screen.getByTestId("summary-realized")).toHaveTextContent("2 positions closed");
     expect(screen.getAllByTestId("closed-bar")).toHaveLength(2);
     expect(screen.getAllByTestId("realized-bar")).toHaveLength(2);
+    expect(screen.getByTestId("scorecard")).toHaveTextContent("2 positions closed in full");
+    expect(screen.getByTestId("stat-largest-loss")).toHaveTextContent("−$120");
 
     pick("NVDA");
+    expect(screen.getByTestId("scorecard")).toHaveTextContent("1 position closed in full");
+    expect(screen.getByTestId("stat-largest-loss")).toHaveTextContent("none");
     expect(screen.getByTestId("summary-realized")).toHaveTextContent("+$358");
     expect(screen.getByTestId("summary-realized")).toHaveTextContent("1 position closed");
     expect(screen.getByTestId("summary-win-rate")).toHaveTextContent("100%");
@@ -202,6 +206,7 @@ describe("TradesPage", () => {
     // SPY holds only an open put: nothing closed to show, and no empty charts.
     pick("SPY");
     expect(screen.getByTestId("journal-summary")).toHaveTextContent("Nothing closed yet.");
+    expect(screen.queryByTestId("scorecard")).toBeNull();
     expect(screen.queryByTestId("closed-bar")).toBeNull();
     expect(screen.queryByTestId("realized-bar")).toBeNull();
     expect(screen.getAllByTestId("journal-row")).toHaveLength(1);

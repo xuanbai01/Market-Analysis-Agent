@@ -304,8 +304,54 @@ def test_the_totals_only_hold_what_the_positions_show() -> None:
     ])
     (p,) = j.positions
     assert p.realized is None
-    assert j.months == [] and j.underlyings == [] and j.totals.realized == 0.0
+    assert j.months == [] and j.totals.realized == 0.0
     assert (j.totals.closed, j.totals.unpriced) == (0, 1)
+    # Its underlying is listed, so a page filtered to it can say what closed.
+    (nvda,) = j.underlyings
+    assert (nvda.underlying, nvda.realized, nvda.months) == ("NVDA", 0.0, [])
+    assert (nvda.totals.closed, nvda.totals.unpriced) == (0, 1)
+
+
+def test_each_underlying_gets_its_own_totals_and_months() -> None:
+    """The page filtered to one underlying shows that underlying's figures,
+    built the way the whole journal's are: the realized P&L by the month
+    each part closed, and only the closed parts' fees."""
+    spy = occ("2026-12-18", "P", 600, root="SPY")
+    put150 = occ("2026-12-18", "P", 150)
+    j = tj.build_journal([
+        # NVDA: a call closed in two parts across two months, and a put closed at a loss.
+        t(1, "2026-10-01", "Sell to Open", C175, 2, 400.0, order=1, fees=2.0),
+        t(2, "2026-10-20", "Buy to Close", C175, 1, -50.0, order=2, fees=1.0),
+        t(3, "2026-11-04", "Buy to Close", C175, 1, -30.0, order=3, fees=1.0),
+        t(4, "2026-11-02", "Buy to Open", put150, 1, -300.0, order=4, fees=1.0),
+        t(5, "2026-11-09", "Sell to Close", put150, 1, 100.0, order=5, fees=1.0),
+        # SPY: one partly closed position, half its entry fees still open.
+        t(6, "2026-11-06", "Buy to Open", spy, 2, -1000.0, order=6, underlying="SPY", fees=2.0),
+        t(7, "2026-12-01", "Sell to Close", spy, 1, 700.0, order=7, underlying="SPY", fees=1.0),
+        # QQQ: open only, so not listed.
+        t(8, "2026-12-02", "Buy to Open", occ("2026-12-18", "C", 500, root="QQQ"), 1, -200.0, order=8, underlying="QQQ"),
+    ])
+    by = {u.underlying: u for u in j.underlyings}
+    assert sorted(by) == ["NVDA", "SPY"]
+    nvda, spy_total = by["NVDA"], by["SPY"]
+    # Net values already hold the fees, as tastytrade's do. The call: 200 − 50 in
+    # October, 200 − 30 in November; the put: −300 + 100, in November.
+    assert [(m.month, m.realized) for m in nvda.months] == [("2026-10", pytest.approx(150.0)), ("2026-11", pytest.approx(-30.0))]
+    assert (nvda.totals.closed, nvda.totals.profitable, nvda.totals.partly) == (2, 1, 0)
+    assert nvda.totals.realized == nvda.realized == pytest.approx(120.0)
+    assert nvda.totals.fees == pytest.approx(6.0)
+    assert nvda.totals.average_days == pytest.approx((34 + 7) / 2)
+    # SPY: half the position closed, with half its entry fees and all the close's.
+    assert (spy_total.totals.closed, spy_total.totals.partly) == (0, 1)
+    assert spy_total.totals.realized == pytest.approx(-500.0 + 700.0)
+    assert spy_total.totals.fees == pytest.approx(1.0 + 1.0)
+    assert spy_total.totals.average_days is None
+    assert [m.month for m in spy_total.months] == ["2026-12"]
+    # The underlyings add up to the whole journal.
+    assert sum(u.totals.realized for u in j.underlyings) == pytest.approx(j.totals.realized)
+    assert sum(u.totals.fees for u in j.underlyings) == pytest.approx(j.totals.fees)
+    assert sum(u.totals.closed for u in j.underlyings) == j.totals.closed
+    assert sum(u.totals.partly for u in j.underlyings) == j.totals.partly
 
 
 def test_a_cash_settlement_booked_apart_isnt_guessed() -> None:

@@ -8,6 +8,58 @@ Active sprint for the Market Analysis Agent.
 >
 > **Surface shape:** [ADR 0005](../docs/adr/0005-symbol-centric-dashboard.md) — pivot from "click Generate → static report" to **symbol-centric dashboard** (`/symbol/:ticker`) with adaptive layouts. Same backend; new frontend architecture.
 
+## Plan: a less noisy AI review (2026-12-19, waiting on the owner's go-ahead)
+
+**Why:** since #146 the DeepSeek review raised 81 findings and 13 held (16%), under docs/workflow.md §8's line of one in five. Over the last five PRs (#154–#158) it was 5 of 40. Each one that misses costs a check against the code and a reply. The 13 that held were mostly test gaps and wording, and none of the 13 PRs had a bug found later.
+
+**Why the 68 missed** (graded from the replies on #146–#158):
+
+| Cause | Count | Example |
+|---|---|---|
+| Rests on code outside the diff: a helper, the server's Pydantic types, a Zod default, the file's imports, the base config | 21 (31%) | "`os` isn't imported" (#152), "a date could be malformed" for a Pydantic `date` (#157) |
+| A behaviour the code's comments or the PR say is intended | 14 (21%) | "fees count only the closed parts" (#154), the rule since #131 |
+| Misreads the code in the diff | 13 (19%) | "the box isn't clamped" (#152), "`>=` overwrites the date" for a strict `>` (#156) |
+| Wrong about a library or tool | 8 (12%) | five Zod 4 Mini claims (#150), Vitest's `clearMocks` (#151) |
+| No concrete failure, or garbled | 6 (9%) | "nothing here is a bug", "wait, concretely…" |
+| Wrong about a test | 4 (6%) | "the test doesn't pin it" for a test a planted fault failed (#156) |
+| Arithmetic slip | 2 (3%) | the geometry of a label (#152) |
+
+Two things that don't help: agreement between passes (three-pass findings missed as often as one-pass ones), and the severity labels (a wording slip came back "high", #158).
+
+**What to change, each aimed at a cause, each measured before it stays:**
+
+1. **A labelled set and a replay that grades itself** (no change to the review). The 81 findings go into a file with held or not and the cause, from the replies' `Held:`/`Didn't hold:` lines and their reasons. `scripts/ai_review_eval.py` gets an arm for the branch's review and matches its findings to the labelled ones (path, line within 5, words in common). What doesn't match is graded by hand against the code, as now. First, replay today's review twice over #146–#158 to see how much two runs of the same review differ, since the review isn't deterministic.
+2. **A gate in code** (misreads, garbled, arithmetic: about 30%):
+   - **A quote:** each finding quotes the line it rests on, and one whose quote isn't in its part is dropped.
+   - **A traced failure:** `failure` must give the values the input takes through the quoted lines.
+   - **Self-contradiction:** a finding that contradicts itself ("wait", "nothing here is a bug", "okay to omit", "unreachable") is dropped.
+   - **Severities defined:** high only for a wrong figure shown, data lost, a security hole or a crash on a path the code reaches.
+   - **Shown in the comment:** the comment says how many findings the gate dropped, so nothing vanishes unseen.
+3. **The code the diff leans on** (outside the diff: 31%). Each part also gets, within a budget of about 20K characters:
+   - the changed files' imports;
+   - the definitions of the names its changed lines import or call (a Python helper by `ast`, a TS export by its `export` line);
+   - the Pydantic and Zod types the changed code reads;
+   - the library versions (`pyproject.toml`, `package.json`), with a rule that a finding resting on a library's behaviour names the version it assumes;
+   - a rule that values the shown types rule out aren't failures.
+   Standard library only, as the script is now.
+4. **Intended behaviour** (21%): a behaviour a comment beside the code or the PR description says is intended is a decision. It's raised only when it breaks a project rule. Kept only if the replay shows it suppresses no real finding.
+
+**What counts as better, replayed on #146–#158 (and #128–#131 for the large PRs):**
+- the 13 real findings kept, at least 11, every medium one among them;
+- the share that holds at 35% or more;
+- tokens per PR at most 1.5 times today's;
+- no more fix rounds than now.
+
+A change that misses any of these is dropped. A replay costs well under a dollar on `deepseek-flash`.
+
+**As PRs**, each with its replay table in the changelog:
+- [ ] (1) the labelled set and the self-grading replay, with today's baseline run twice;
+- [ ] (2) the gate;
+- [ ] (3) the context;
+- [ ] (4) the intent rule.
+
+After (4), docs/workflow.md §8 and the review's docstring describe what stayed.
+
 ## In progress: what the trade history shows beyond its total (2026-12-19)
 
 The owner asked what their trades can tell them beyond gains and losses: "what can make us improve". Three panels on the Journal, each following the underlying filter. All of it is worked out from the positions the journal already lists: it's never stored, never sent to a model (the owner's trades stay out of prompts), and it states facts, not advice or grades. Positions closed in full count, so a partly closed position's split fees and months, which need the server, don't come in. One panel at a time, in the owner's order:

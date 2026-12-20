@@ -124,6 +124,11 @@ def main() -> int:
     parser.add_argument("--repeat", type=int, default=1, choices=(1, 2, 3), help="runs of each review")
     parser.add_argument("--repo", default=os.environ.get("GITHUB_REPOSITORY", "xuanbai01/Market-Analysis-Agent"))
     args = parser.parse_args()
+    unknown = sorted(set(args.configs) - set("ABCD"))
+    if unknown or not args.configs:
+        # The workflow checks this too; run by hand, a typo mustn't write empty runs (#160's review).
+        print(f"::error::--configs takes letters A to D, not {''.join(unknown) or 'nothing'}.")
+        return 2
     key = os.environ.get("DEEPSEEK_API_KEY", "")
     if not key:
         print("::error::DEEPSEEK_API_KEY is not set.")

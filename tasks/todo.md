@@ -29,7 +29,7 @@ Two things that don't help: agreement between passes (three-pass findings missed
 **What to change, each aimed at a cause, each measured before it stays:**
 
 1. **A labelled set and a replay that grades itself** (no change to the review). The 81 findings go into a file with held or not and the cause, from the replies' `Held:`/`Didn't hold:` lines and their reasons. `scripts/ai_review_eval.py` gets an arm for the branch's review and matches its findings to the labelled ones (path, line within 5, words in common). What doesn't match is graded by hand against the code, as now. First, replay today's review twice over #146–#158 to see how much two runs of the same review differ, since the review isn't deterministic.
-2. **A gate in code** (misreads, garbled, arithmetic: about 32%):
+2. **A gate in code** (misreads, garbled, arithmetic: about 32%; tried and dropped, below):
    - **A quote:** each finding quotes the line it rests on, and one whose quote isn't in its part is dropped.
    - **A traced failure:** `failure` must give the values the input takes through the quoted lines.
    - **Self-contradiction:** a finding that contradicts itself ("wait", "nothing here is a bug", "okay to omit", "unreachable") is dropped.
@@ -60,7 +60,17 @@ A change that misses any of these is dropped. A run costs a few cents on `deepse
 
 **As PRs**, each with its replay table in the changelog:
 - [x] (1) the labelled set and the self-grading replay, with today's baseline run three times (`chore/ai-review-labels`);
-- [ ] (2) the gate;
+- [x] (2) the gate: **tried and dropped** (2026-12-20, the owner's call on the bar). Three replays each, real findings confirmed by hand:
+
+  | | Today's review | Full gate | Filter only |
+  |---|---|---|---|
+  | Real findings re-found (of 13) | 8, 2, 2 (mean 4) | 1, 1, 0 (mean 0.7) | 4, 5, 3 (mean 4) |
+  | Known misses repeated, a run | mean 29 | mean 23 | mean 28 |
+  | Findings a run | 76–86 | 61–64 | 77–89 |
+
+  - **Full gate:** a quoted line checked against the diff, a traced failure, severities defined, findings that walk themselves back dropped. The stricter prompt made the model hold back real findings with the noise. The quote check itself dropped 2 findings in three runs: the model quotes real lines and misreads them anyway.
+  - **Filter only:** the self-contradiction filter on today's prompt. It cost no real findings (none of the 13 in the labels either) but dropped only 3–7 findings a run, far from halving the misses.
+  - **Records:** both are kept in `scripts/ai_review_replays/`.
 - [ ] (3) the context;
 - [ ] (4) the intent rule.
 

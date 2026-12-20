@@ -23,6 +23,11 @@ Active mitigations for the OWASP Top 10, scoped to this project's stack (FastAPI
     - **Requests:** owner requests refuse redirects (`redirect: "error"`), since a redirect would carry the header elsewhere, and are never cached.
     - **The positions in memory:** tastytrade's figures live only in the query cache, never persisted. The positions query has `gcTime: 0` and is removed whenever the key goes.
   - **No list of holdings:** the positions page reads option reports with `track=false`, so the owner's underlyings aren't recorded as option-page views.
+  - **Held to expiry** (`held_to_expiry`, `/v1/owner/trades/held-to-expiry`):
+    - **What reaches Yahoo:** the underlyings the owner has traded, one daily history each, as the positions page's option reads already send its holdings. Nothing of the trades themselves.
+    - **Memory only:** the histories are kept in memory (at most 64, 6 hours), never written to `candles`: the prices route's ingest would store a list of every ticker traded. A test pins that the module touches no database or ingest.
+    - **Bounds:** at most 40 underlyings and 45 s a read, one Yahoo call at a time on the module's own thread.
+    - **Logs:** counts only. A Yahoo error is kept as its class, since its message can name the ticker. yfinance's own logger, outside `app.*`, can still print a ticker Yahoo doesn't know.
   - **The live chain** (`owner_live_chain`, the options page's Live switch):
     - **Isolation:** tastytrade's quotes go only to the owner's page, never to the options read or Yahoo's report cache. The owner's live chains are queried under their own key and dropped from memory on unmount.
     - **Ticker:** the route's ticker pattern only accepts what tastytrade's path allowlist takes.

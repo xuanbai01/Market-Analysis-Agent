@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.v1.dependencies import get_session, require_owner
 from app.schemas.owner import (
+    HeldToExpiry,
     IvHistory,
     LiveChain,
     OwnerPositions,
@@ -19,6 +20,7 @@ from app.schemas.owner import (
     WholeChain,
 )
 from app.services import owner_vault, tastytrade_client
+from app.services.held_to_expiry import held_to_expiry
 from app.services.owner_iv_history import IvHistoryUnavailable, NoHistory, iv_history
 from app.services.owner_live_chain import LiveChainUnavailable, NotListed, live_chain
 from app.services.owner_positions import PositionsUnavailable, get_positions
@@ -83,6 +85,19 @@ async def owner_trades_csv(session: AsyncSession = Depends(get_session)) -> Resp
         media_type="text/csv; charset=utf-8",
         headers={"Content-Disposition": 'attachment; filename="trades.csv"'},
     )
+
+
+@router.get("/trades/held-to-expiry", response_model=HeldToExpiry)
+async def owner_held_to_expiry(session: AsyncSession = Depends(get_session)) -> HeldToExpiry:
+    """What each option position closed early would have made held to its
+    expiry (``held_to_expiry``): the stored copy as it stands (the trades
+    route syncs it) and Yahoo's closes, never stored; 503 without the vault
+    key."""
+    try:
+        trades = await list_trades(session)
+    except owner_vault.VaultUnavailable as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    return await held_to_expiry(await journal_of(trades))
 
 
 @router.get("/options/{symbol}/live/{expiry}", response_model=LiveChain)

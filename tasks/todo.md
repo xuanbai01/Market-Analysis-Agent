@@ -8,6 +8,24 @@ Active sprint for the Market Analysis Agent.
 >
 > **Surface shape:** [ADR 0005](../docs/adr/0005-symbol-centric-dashboard.md) — pivot from "click Generate → static report" to **symbol-centric dashboard** (`/symbol/:ticker`) with adaptive layouts. Same backend; new frontend architecture.
 
+## In progress: four features from the owner's trading (2026-12-20)
+
+Step 6 of the plan below, picked together: the owner chose all four candidates, one for each stage of a trade. The order follows the plan's rule that nothing is built on figures nobody has checked: the journal matched tastytrade to the cent, while the live pages wait on the owner's checks (step 4). Each is two PRs, backend then page. Nothing here is stored or sent to a model; the owner's trades stay out of prompts.
+
+1. [ ] **Held to expiry** (now: the journal and Yahoo's daily closes only). For each option position closed early, what it would have made held to its expiry, beside what it made, so the Journal shows whether early exits help.
+   - [ ] **Backend** (`feature/held-to-expiry`, PR open): `held_to_expiry.py` and `GET /v1/owner/trades/held-to-expiry`.
+     - **Which positions:** closed in full by trades (`ended_by` "closed"), with a computed P&L and the opening cash known. One that reached its expiry, or was assigned or exercised, was held already and isn't listed.
+     - **The figure:** the opening cash (its fees in) plus each leg's value at the expiry day's close: an option's intrinsic value times 100 shares, a stock leg's shares at the close. No fee at expiry is assumed, and an in-the-money option counts as settled for cash at the close.
+     - **The close in the position's terms:** Yahoo's close is adjusted for every split since, so it's multiplied by the splits after the position opened. The same rule covers a split before or after the expiry.
+     - **Left out, with the reason:** legs on different expiries (calendars and diagonals: the far leg's value needs a past IV); an index option (it settles on an index print, some at the open); an adjusted option, whose root isn't its underlying (its deliverable isn't 100 shares); no close for the expiry day; Yahoo unreadable for the underlying.
+     - **Not yet:** an expiry whose session hasn't closed (`market_calendar.session_close`, 1 pm on half days), or today's close not yet out.
+     - **Yahoo:** one daily history per underlying, from the earliest opening, fetched in memory and never written to `candles` (that would store a list of every ticker traded). On its own thread, one call at a time, a deadline, at most 40 underlyings a read, kept in memory a few hours. Logged as counts, not tickers.
+     - **No database connection** during the fetch: `list_trades` already rolls back before it decrypts.
+   - **Page:** a Journal panel following the underlying filter: what the positions closed early made against what holding would have, how many holding would have beaten, each position as a pair, and what's not yet or left out, with why.
+2. [ ] **Pre-trade check** (after step 4): in the strategy builder, the fees estimated from the owner's own history as a share of max profit, how often five years of moves went past the breakevens, a report before expiry, and the owner's record on that structure and ticker.
+3. [ ] **Watchlist screener** (after step 4): one table across the watchlist from one tastytrade market-metrics call (IV rank and percentile, IV against HV), an expected move from the IV and days to the next report. Live, in memory.
+4. [ ] **Roll and manage** (after step 4): what rolling a held position out an expiry or to other strikes would credit or cost at live quotes, and a digest of positions near a short strike, a wall or a report.
+
 ## Done: a less noisy AI review, measured and closed (2026-12-19 to 2026-12-20)
 
 **Outcome:** the review stays as it was. Four changes and one cost cut were measured, and none improved it; what came out is the measuring itself (the labels, the grader, the replays) and reviews skipping their own data files. The details are below and in the changelog.
@@ -135,7 +153,7 @@ The owner asked what their trades can tell them beyond gains and losses: "what c
    - [ ] **Delete the old IV Snapshot runs:** the runs before 2026-12-18 have public logs that name tracked tickers (`gh run delete`).
    - [ ] **`/docs` and `/openapi.json`:** open in production (security.md A05: "revisit before public launch"), and the demo is public now. Keep them or close them. The owner routes are already left out of the schema.
    - [ ] **`docs/screenshots/`:** commit it or delete it. The README screenshots (C1 below) are still to be captured by hand.
-6. **Pick the next feature** (together, after step 4): the owner lists what they still go to another site, or tastytrade's app, for when they trade. Claude turns the top item into a plan here, with an ADR if it changes the product's shape, as two PRs: backend, then page. The older ideas stay open below: the buybacks vs dividends lens, the options follow-ups, Phase 6.
+6. **Pick the next feature** *(picked 2026-12-20: the four features at the top, the first built now on checked figures only)* (together, after step 4): the owner lists what they still go to another site, or tastytrade's app, for when they trade. Claude turns the top item into a plan here, with an ADR if it changes the product's shape, as two PRs: backend, then page. The older ideas stay open below: the buybacks vs dividends lens, the options follow-ups, Phase 6.
 
 ## In progress: Dependabot's first alerts (2026-12-19)
 

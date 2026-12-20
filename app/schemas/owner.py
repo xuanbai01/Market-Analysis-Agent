@@ -221,6 +221,38 @@ class OwnerTrades(BaseModel):
     journal: TradeJournal = Field(default_factory=TradeJournal)
 
 
+class HeldPosition(BaseModel):
+    """A position closed early, beside what it would have made held to its
+    expiry (``held_to_expiry``). Cash is signed like the trades."""
+
+    id: str
+    underlying: str
+    expiry: date
+    closed_on: date | None = None
+    # The underlying's close on the expiry day, in the terms the position
+    # opened on (back before any split since).
+    settle: float
+    realized: float
+    # The opening cash, its fees in, plus each leg's value at that close.
+    held: float
+
+
+class HeldOut(BaseModel):
+    """A position closed early that isn't compared: its expiry is still
+    ahead, or it can't be valued, and why."""
+
+    id: str
+    underlying: str
+    expiry: date | None = None
+    reason: str
+
+
+class HeldToExpiry(BaseModel):
+    positions: list[HeldPosition] = Field(default_factory=list)
+    not_yet: list[HeldOut] = Field(default_factory=list)
+    left_out: list[HeldOut] = Field(default_factory=list)
+
+
 class LiveChain(BaseModel):
     """One expiry's chain at tastytrade's live quotes (owner_live_chain): the
     same shape as the delayed chain, our own IVs from their mids. Shown to the

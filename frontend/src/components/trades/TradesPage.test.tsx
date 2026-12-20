@@ -139,20 +139,73 @@ describe("TradesPage", () => {
     expect(screen.getByTestId("journal-row")).toHaveTextContent("NVDA");
   });
 
-  it("says the summary and chart cover every underlying when one is picked", async () => {
-    // The filter narrows the table; the tiles and charts stay whole, and say
-    // so, with the picked underlying's own realized figure (#131's AI review).
+  it("shows the picked underlying's own figures in the tiles and both charts, and every one's under All", async () => {
+    // The server builds each underlying's months and totals as it builds the
+    // whole journal's: a partly closed position's fees and a close in parts
+    // can't be added up here from the positions.
+    const aaplCall = "AAPL  261218C00230000";
+    const twoTickers = OwnerTradesSchema.parse({
+      ...TRADES,
+      trades: [
+        ...TRADES.trades,
+        { id: 5, account: 1, executed_at: "2026-10-06T15:30:00Z", action: "Sell to Close", symbol: aaplCall, underlying: "AAPL", quantity: 1, price: 2.0, fees: 1, net_value: 199 },
+        { id: 4, account: 1, executed_at: "2026-10-01T15:30:00Z", action: "Buy to Open", symbol: aaplCall, underlying: "AAPL", quantity: 1, price: 3.18, fees: 1, net_value: -319 },
+      ],
+      journal: {
+        ...TRADES.journal,
+        positions: [
+          ...TRADES.journal.positions,
+          {
+            id: "order-3", account: 1, underlying: "AAPL", structure: "long call", status: "closed", ended_by: "closed",
+            opened_at: "2026-10-01T15:30:00+00:00", closed_at: "2026-10-06T15:30:00+00:00", opened_on: "2026-10-01", closed_on: "2026-10-06", days_held: 5,
+            legs: [{ symbol: aaplCall, kind: "call", expiry: "2026-12-18", strike: 230, quantity: 1, closed: 1 }],
+            open_cash: -319, close_cash: 199, fees: 2, realized: -120, transactions: [4, 5],
+          },
+        ],
+        months: [{ month: "2026-10", realized: -120 }, { month: "2026-11", realized: 357.76 }],
+        underlyings: [
+          { underlying: "AAPL", realized: -120, months: [{ month: "2026-10", realized: -120 }], totals: { realized: -120, closed: 1, profitable: 0, average_days: 5, fees: 2 } },
+          { underlying: "NVDA", realized: 357.76, months: [{ month: "2026-11", realized: 357.76 }], totals: { realized: 357.76, closed: 1, profitable: 1, average_days: 43, fees: 2.24 } },
+        ],
+        totals: { realized: 237.76, closed: 2, profitable: 1, average_days: 24, fees: 4.24 },
+        // A row the journal couldn't match, on one of the AAPL trades.
+        unmatched: [{ id: 5, date: "2026-10-06", symbol: aaplCall, reason: "nothing open to close" }],
+      },
+    });
     setOwnerKey("k".repeat(40));
-    vi.mocked(fetchOwnerTrades).mockResolvedValue(TRADES);
+    vi.mocked(fetchOwnerTrades).mockResolvedValue(twoTickers);
     renderPage();
     await screen.findAllByTestId("journal-row");
-    expect(screen.queryByTestId("journal-underlying-total")).toBeNull();
-    fireEvent.change(screen.getByTestId("trades-underlying-filter"), { target: { value: "NVDA" } });
-    expect(screen.getByTestId("journal-underlying-total")).toHaveTextContent("NVDA: +$358 realized");
-    expect(screen.getByTestId("journal-summary")).toHaveTextContent(/^All underlyings/);
-    expect(screen.getByText("Each closed position and the running total, all underlyings")).toBeInTheDocument();
-    fireEvent.change(screen.getByTestId("trades-underlying-filter"), { target: { value: "SPY" } });
-    expect(screen.getByTestId("journal-underlying-total")).toHaveTextContent("SPY: nothing realized yet");
+    const pick = (value: string) => fireEvent.change(screen.getByTestId("trades-underlying-filter"), { target: { value } });
+
+    expect(screen.getByTestId("summary-realized")).toHaveTextContent("+$238");
+    expect(screen.getByTestId("summary-realized")).toHaveTextContent("2 positions closed");
+    expect(screen.getAllByTestId("closed-bar")).toHaveLength(2);
+    expect(screen.getAllByTestId("realized-bar")).toHaveLength(2);
+
+    pick("NVDA");
+    expect(screen.getByTestId("summary-realized")).toHaveTextContent("+$358");
+    expect(screen.getByTestId("summary-realized")).toHaveTextContent("1 position closed");
+    expect(screen.getByTestId("summary-win-rate")).toHaveTextContent("100%");
+    expect(screen.getByTestId("summary-held")).toHaveTextContent("43 days");
+    expect(screen.getAllByTestId("closed-bar").map((b) => b.getAttribute("data-id"))).toEqual(["order-2"]);
+    expect(screen.getAllByTestId("realized-bar")).toHaveLength(1);
+
+    expect(screen.queryByTestId("journal-unmatched")).toBeNull(); // AAPL's row, not NVDA's
+
+    pick("AAPL");
+    expect(screen.getByTestId("journal-unmatched")).toHaveTextContent("nothing open to close");
+    expect(screen.getByTestId("summary-realized")).toHaveTextContent("−$120");
+    expect(screen.getByTestId("summary-win-rate")).toHaveTextContent("0%");
+    expect(screen.getAllByTestId("closed-bar").map((b) => b.getAttribute("data-id"))).toEqual(["order-3"]);
+
+    // SPY holds only an open put: nothing closed to show, and no empty charts.
+    pick("SPY");
+    expect(screen.getByTestId("journal-summary")).toHaveTextContent("Nothing closed yet.");
+    expect(screen.queryByTestId("closed-bar")).toBeNull();
+    expect(screen.queryByTestId("realized-bar")).toBeNull();
+    expect(screen.getAllByTestId("journal-row")).toHaveLength(1);
+    expect(screen.queryByText(/all underlyings/i)).toBeNull();
   });
 
   it("names what couldn't be matched", async () => {

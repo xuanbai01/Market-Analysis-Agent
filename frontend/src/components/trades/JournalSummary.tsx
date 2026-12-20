@@ -3,12 +3,13 @@
  * glance: what was realized, how often a position closed at a profit (a bar
  * split by count), what went to fees (a bar of what the positions made
  * before fees, split into kept and fees), and how long positions were held.
- * The figures are the server's totals; the words come from journal-text.
+ * The figures are the server's totals, the whole journal's or one
+ * underlying's, with the positions they cover; the words come from journal-text.
  */
 import type { ReactNode } from "react";
 
 import { lossSplit, nothingClosed, summaryTiles } from "../../lib/journal-text";
-import type { TradeJournal } from "../../lib/owner-schemas";
+import type { JournalPosition, TradeJournal } from "../../lib/owner-schemas";
 import { GAIN, LOSS, NEUTRAL } from "./chart-kit";
 
 interface Part {
@@ -69,12 +70,12 @@ function Tile({
 
 const SIGN_CLASS = { gain: "text-strata-pos", loss: "text-strata-neg", flat: "text-strata-hi" } as const;
 
-export function JournalSummary({ journal, picked }: { journal: TradeJournal; picked: boolean }) {
-  const tiles = summaryTiles(journal.totals, lossSplit(journal.positions));
+export function JournalSummary({ totals, positions }: { totals: TradeJournal["totals"]; positions: JournalPosition[] }) {
+  const tiles = summaryTiles(totals, lossSplit(positions));
   if (tiles === null) {
     return (
       <p data-testid="journal-summary" className="mb-4 text-sm text-strata-dim">
-        {nothingClosed(journal.totals)}
+        {nothingClosed(totals)}
       </p>
     );
   }
@@ -88,8 +89,6 @@ export function JournalSummary({ journal, picked }: { journal: TradeJournal; pic
         ];
   return (
     <section data-testid="journal-summary" aria-label="What closed" className="mb-4">
-      {/* The underlying filter narrows the table only: say what these cover. */}
-      {picked && <p className="mb-1.5 font-mono text-[10px] uppercase tracking-kicker text-strata-muted">All underlyings</p>}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Tile testId="summary-realized" label="Realized" value={realized.value} valueClass={SIGN_CLASS[realized.sign]} sub={realized.sub} />
         {winRate && (

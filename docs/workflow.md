@@ -71,7 +71,13 @@ DeepSeek reviews each PR in CI (`.github/workflows/ai-review.yml`).
     - a missed bug is of a kind a lens should catch;
     - fix rounds go past three;
     - tokens per PR creep up.
-  - **To measure a change to the reviewer,** replay past PRs: `gh workflow run live-eval.yml --ref <branch> -f suite=review`.
+  - **To measure a change to the reviewer,** replay past PRs and grade the replay against the labelled findings:
+    - `gh workflow run live-eval.yml --ref <branch> -f suite=review -f prs="146 148 149 150 151 152 153 154 155 156 157 158" -f configs=D -f repeat=2`;
+    - download its `review-eval` artifact;
+    - `python scripts/ai_review_grade.py review-eval.json`. It reports the real findings that came back, the known misses, the new findings to grade by hand, and the share that held.
+    - **Confirm the real-finding matches by hand:** the grader lists them, and wording alone can pair two findings about one file.
+    - **Compare averages, never single runs:** three identical runs of today's review re-found 8, 2 and 2 of the same 13 real findings (`scripts/ai_review_replays/` holds that baseline).
+  - **The labels** are in `scripts/ai_review_labels.json`, built from the replies by `python scripts/ai_review_labels.py --since 145`, with each miss's cause graded by hand. Rebuilding keeps the causes, so keep replying with the `Held:`/`Didn't hold:` lines.
 
 ## Task Management
 

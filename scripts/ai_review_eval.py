@@ -9,8 +9,11 @@ four ways:
   C  the same, one pass, thinking off
   D  the same, FULL_PASSES passes with their lenses, thinking off (what CI runs)
 
-Writes every finding and the tokens each way spent to a JSON file, for
-grading by hand against what the later rounds found (docs/changelog.md).
+Writes every finding and the tokens each way spent to a JSON file. The
+part reviews (B, C, D) also write each finding's fields, which
+scripts/ai_review_grade.py grades against the labelled findings
+(scripts/ai_review_labels.json). --repeat runs each review more than once
+(D, D2, ...), to see how much two runs of the same review differ.
 
 """
 from __future__ import annotations
@@ -107,6 +110,8 @@ def run_parts(c: dict, rules: str, ask, thinking: bool, passes: int) -> dict:
                                    max_parts=ai_review.MAX_PARTS, passes=passes, thinking=thinking)
     return {"findings": [f"{f.severity} · {f.path}:{f.line} — {f.defect} Fails when: {f.failure}"
                          + (f" (raised by {f.passes} passes)" if f.passes > 1 else "") for f in outcome.findings],
+            "structured": [{"severity": f.severity, "path": f.path, "line": f.line, "defect": f.defect,
+                            "failure": f.failure, "passes": f.passes} for f in outcome.findings],
             "usage": _usage(outcome.usage), "seconds": round(outcome.seconds), "parts": len(outcome.plan.parts),
             "failed": outcome.failed, "docs": outcome.plan.docs, "over_budget": outcome.plan.over_budget}
 
@@ -116,6 +121,7 @@ def main() -> int:
     parser.add_argument("numbers", type=int, nargs="+")
     parser.add_argument("--out", default="review-eval.json")
     parser.add_argument("--configs", default="ABCD", help="which of A, B, C, D to run")
+    parser.add_argument("--repeat", type=int, default=1, choices=(1, 2, 3), help="runs of each review")
     parser.add_argument("--repo", default=os.environ.get("GITHUB_REPOSITORY", "xuanbai01/Market-Analysis-Agent"))
     args = parser.parse_args()
     key = os.environ.get("DEEPSEEK_API_KEY", "")
@@ -134,7 +140,11 @@ def main() -> int:
                        "B": (run_parts, c, rules, ask, True, 1),
                        "C": (run_parts, c, rules, ask, False, 1),
                        "D": (run_parts, c, rules, ask, False, ai_review_ask.FULL_PASSES)}
-            jobs = {name: pool.submit(*configs[name]) for name in args.configs if name in configs}
+            jobs = {
+                name if run == 1 else f"{name}{run}": pool.submit(*configs[name])
+                for name in args.configs if name in configs
+                for run in range(1, args.repeat + 1)
+            }
             runs = {}
             for name, job in jobs.items():
                 try:

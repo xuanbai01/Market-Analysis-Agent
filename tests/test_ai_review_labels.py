@@ -104,5 +104,22 @@ def test_a_finding_no_reply_answered_is_left_unlabelled():
 
 def test_a_rebuild_keeps_the_causes_graded_by_hand():
     found = labels.label_rounds(158, [{"at": "2026-12-19T10:00:00Z", "text": FULL}], [])
-    kept = labels.keep_causes(found, [{"pr": 158, "sha": "6099de7", "number": 2, "cause": "outside the diff"}])
+    kept = labels.keep_causes(found, [{"pr": 158, "sha": "6099de7", "number": 2, "defect": "A whole-file claim.",
+                                      "cause": "outside the diff"}])
     assert [f.get("cause") for f in kept] == [None, "outside the diff", None]
+
+
+def test_a_review_re_run_on_the_same_commit_is_its_own_round(  # #160's review
+):
+    rerun = FULL.replace("The fall misses a tie.", "A different first finding.")
+    rounds = [{"at": "2026-12-19T10:00:00Z", "text": FULL}, {"at": "2026-12-19T12:00:00Z", "text": rerun}]
+    replies = [{"at": "2026-12-19T12:30:00Z", "body": "<!-- ai-review:reply -->\nHeld: 1\nDidn't hold: 2-3"}]
+    found = labels.label_rounds(158, rounds, replies)
+    firsts = [f for f in found if f["number"] == 1]
+    assert [(f["defect"], f["held"]) for f in firsts] == [("The fall misses a tie.", None), ("A different first finding.", True)]
+
+
+def test_a_rebuild_doesnt_carry_a_cause_onto_another_finding_with_the_same_number():
+    found = labels.label_rounds(158, [{"at": "2026-12-19T10:00:00Z", "text": FULL}], [])
+    previous = [{"pr": 158, "sha": "6099de7", "number": 1, "defect": "Some other finding.", "cause": "misread"}]
+    assert labels.keep_causes(found, previous)[0]["cause"] is None

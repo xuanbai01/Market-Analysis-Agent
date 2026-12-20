@@ -618,4 +618,18 @@ Per-PR task checklists for Phases 1–5 are in [tasks/archive-phases-1-5.md](../
   - **Worked out in the page** (`lib/journal-groups.ts`) from the positions, for whatever the underlying filter leaves. Never stored, never in a prompt; facts, no advice.
   - **#156's low:** the scorecard's break-even label now starts at its mark in the meter's left half and ends at it in the right half, so it stays beside the mark at either end. Before, it was clamped to 12–88% and drifted away from a mark near an end.
   - **Checked:** planted faults (the time of day read in UTC, groups left unordered) failed four tests. In a browser, the fake backend and a made-up 30-position history with varied expiries and open times were checked on desktop and phone widths.
+- **Habits (2026-12-19, `feature/journal-habits`)**, the third insight panel, under What works and following the underlying filter. One card each, a sentence written in code beside small bars; a card with nothing to show is left out:
+  - **Holding:** losers' average days held against winners', to a tenth of a day.
+  - **After a loss:** each position read by how the last position closed before it opened. A position closed after the next one opened doesn't count, since its result wasn't known yet. The card shows the average premium and win rate after a loss against after a win.
+  - **Share of the premium:** what winners made and losers gave up, debit positions against what they cost and credit positions against what they took in, as bars from a middle line.
+  - **How positions ended:** closed early, expired, assigned, exercised, closed in parts, each with its count and total.
+  - **Fees by size:** fees as a share of the premium in four size bands, the smallest against the largest in words.
+  - **Where it's worked out:** in the page (`lib/journal-habits.ts`), from the positions closed in full. Never stored, never in a prompt; facts, no advice.
+  - **#157's lows:**
+    - What works' bars are now hidden from screen readers (the figure beside each says the same).
+    - A tie on the total among the groups big enough to read is said as a tie, not "made the least".
+    - Its time of day on half days goes to `tasks/todo.md`.
+  - **Checked:**
+    - Planted faults failed six tests: a position counting as "before" one it closed after, and credit positions measured as debit.
+    - In a browser, the fake backend and a made-up 30-position history (debit and credit, expiries and assignments) were checked. On desktop the cards sit two to a row; on a phone they stack, as wide as the Journal.
 

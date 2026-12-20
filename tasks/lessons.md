@@ -122,6 +122,7 @@ Each entry has three parts:
 **Context:** The half-day closes PR (#112).
 **Mistake:** `git add CLAUDE.md docs tasks` staged the owner's untracked `docs/screenshots/` PNGs along with the doc edits; only the AI review's "not reviewed — generated" line showed it. Those files were the owner's to commit or delete.
 **Rule:** stage changed files by name (or `git add -u` for tracked ones) and read `git show --stat HEAD` before pushing. Untracked files in the tree belong to the owner unless this session created them.
+**Again, 2026-12-19:** resolving #154's docs conflicts, `git add docs` staged the same `docs/screenshots/` into the merge commit, and it was pushed. Switching branches then removed the folder from the working copy, because the branch I'd left tracked it. The merge commit was amended without it and force-pushed to the PR branch (never `main`), and the files came back from that commit, untracked. Never `git add` a directory here, a conflict resolution included: name the files, or use `git add -u`.
 
 ### Run only the tools the project has
 

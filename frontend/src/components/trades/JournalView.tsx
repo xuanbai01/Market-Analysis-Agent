@@ -10,8 +10,8 @@ import { Fragment, useMemo, useState } from "react";
 
 import { endingLabel, heldLabel, positionName } from "../../lib/journal-text";
 import { dateLabel } from "../../lib/options-text";
-import type { JournalPosition, OwnerTrade, TradeJournal } from "../../lib/owner-schemas";
-import { legLabel, signedUsd } from "../../lib/positions-text";
+import { EMPTY_SCOPE, type JournalPosition, type JournalScope, type OwnerTrade, type TradeJournal } from "../../lib/owner-schemas";
+import { legLabel } from "../../lib/positions-text";
 import { cents, quantity, tradeTime } from "../../lib/trades-format";
 import { ClosedPositionsChart, closedInFull } from "./ClosedPositionsChart";
 import { JournalSummary } from "./JournalSummary";
@@ -77,37 +77,40 @@ export function JournalView({ journal, trades, underlying }: { journal: TradeJou
     .filter((p) => !underlying || p.underlying === underlying)
     .filter((p) => status === "all" || (status === "closed" ? p.status === "closed" : p.status !== "closed"))
     .sort((a, b) => (b.opened_at ?? "").localeCompare(a.opened_at ?? "")); // by the fill's time: a total order
-  const unmatched = journal.unmatched.length;
-  const pickedRealized = journal.underlyings.find((u) => u.underlying === underlying)?.realized;
+  // A row the journal couldn't match belongs to its trade's underlying; one
+  // whose trade isn't in the list can't be placed, so every view shows it.
+  const unmatchedRows = underlying
+    ? journal.unmatched.filter((u) => {
+        const trade = tradeById.get(u.id);
+        return trade === undefined || trade.underlying === underlying;
+      })
+    : journal.unmatched;
+  const unmatched = unmatchedRows.length;
+  // The underlying filter scopes everything below it. A picked underlying's
+  // months and totals come from the server, built as the whole journal's
+  // are (a partly closed position's fees and a close in parts can't be added
+  // up here); one with nothing closed isn't listed and shows nothing closed.
+  const scope: JournalScope = underlying ? (journal.underlyings.find((u) => u.underlying === underlying) ?? EMPTY_SCOPE) : journal;
+  const scoped = underlying ? journal.positions.filter((p) => p.underlying === underlying) : journal.positions;
   // Each chart draws only when it has something to: no empty panel in the row.
-  const hasClosed = closedInFull(journal.positions).length > 0;
-  const hasMonths = journal.months.length > 0;
+  const hasClosed = closedInFull(scoped).length > 0;
+  const hasMonths = scope.months.length > 0;
 
   return (
     <section data-testid="journal">
-      {underlying && (
-        <p data-testid="journal-underlying-total" className="mb-1 text-sm text-strata-hi">
-          {underlying}: {pickedRealized === undefined ? "nothing realized yet" : `${signedUsd(pickedRealized)} realized`}
-        </p>
-      )}
-      <JournalSummary journal={journal} picked={underlying !== ""} />
+      <JournalSummary totals={scope.totals} positions={scoped} />
       {(hasClosed || hasMonths) && (
-        // The underlying filter narrows the table only: the charts say they cover every underlying.
         <div className={`mb-6 grid gap-3 ${hasClosed && hasMonths ? "lg:grid-cols-3" : ""}`}>
           {hasClosed && (
             <div className={`rounded-md border border-strata-border bg-strata-surface p-4 ${hasMonths ? "lg:col-span-2" : ""}`}>
-              <h2 className="mb-2 font-mono text-[10px] uppercase tracking-kicker text-strata-muted">
-                Each closed position and the running total{underlying ? ", all underlyings" : ""}
-              </h2>
-              <ClosedPositionsChart positions={journal.positions} />
+              <h2 className="mb-2 font-mono text-[10px] uppercase tracking-kicker text-strata-muted">Each closed position and the running total</h2>
+              <ClosedPositionsChart positions={scoped} />
             </div>
           )}
           {hasMonths && (
             <div className="rounded-md border border-strata-border bg-strata-surface p-4">
-              <h2 className="mb-2 font-mono text-[10px] uppercase tracking-kicker text-strata-muted">
-                Realized P&amp;L by month closed{underlying ? ", all underlyings" : ""}
-              </h2>
-              <RealizedByMonth months={journal.months} />
+              <h2 className="mb-2 font-mono text-[10px] uppercase tracking-kicker text-strata-muted">Realized P&amp;L by month closed</h2>
+              <RealizedByMonth months={scope.months} />
             </div>
           )}
         </div>
@@ -183,7 +186,7 @@ export function JournalView({ journal, trades, underlying }: { journal: TradeJou
             {unmatched} transaction{unmatched === 1 ? " isn't" : "s aren't"} in the journal; each is in the Transactions tab:
           </p>
           <ul className="mt-1 list-inside list-disc">
-            {journal.unmatched.map((u) => (
+            {unmatchedRows.map((u) => (
               <li key={u.id}>
                 {u.date ?? "—"} · {u.symbol ?? "—"}: {u.reason}
               </li>

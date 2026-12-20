@@ -139,24 +139,32 @@ export type JournalPosition = z.infer<typeof JournalPositionSchema>;
 
 const EMPTY_TOTALS = { realized: 0, closed: 0, profitable: 0, partly: 0, unpriced: 0, average_days: null, fees: 0 };
 
+const MonthTotalsSchema = z._default(z.array(z.object({ month: z.string(), realized: z.number() })), []);
+
+const JournalTotalsSchema = z._default(
+  z.object({
+    realized: z._default(z.number(), 0),
+    closed: z._default(z.number(), 0),
+    profitable: z._default(z.number(), 0),
+    /** Closed in part: their closed parts are in ``realized``. */
+    partly: z._default(z.number(), 0),
+    /** Closed without a computed P&L (after a split): counted apart. */
+    unpriced: z._default(z.number(), 0),
+    average_days: MaybeNum,
+    fees: z._default(z.number(), 0),
+  }),
+  EMPTY_TOTALS,
+);
+
 const TradeJournalSchema = z.object({
   positions: z._default(z.array(JournalPositionSchema), []),
-  months: z._default(z.array(z.object({ month: z.string(), realized: z.number() })), []),
-  underlyings: z._default(z.array(z.object({ underlying: z.string(), realized: z.number() })), []),
-  totals: z._default(
-    z.object({
-      realized: z._default(z.number(), 0),
-      closed: z._default(z.number(), 0),
-      profitable: z._default(z.number(), 0),
-      /** Closed in part: their closed parts are in ``realized``. */
-      partly: z._default(z.number(), 0),
-      /** Closed without a computed P&L (after a split): counted apart. */
-      unpriced: z._default(z.number(), 0),
-      average_days: MaybeNum,
-      fees: z._default(z.number(), 0),
-    }),
-    EMPTY_TOTALS,
+  months: MonthTotalsSchema,
+  /** Each underlying with something closed, its months and totals built as the whole journal's are. */
+  underlyings: z._default(
+    z.array(z.object({ underlying: z.string(), realized: z.number(), months: MonthTotalsSchema, totals: JournalTotalsSchema })),
+    [],
   ),
+  totals: JournalTotalsSchema,
   unmatched: z._default(
     z.array(
       z.object({
@@ -170,6 +178,9 @@ const TradeJournalSchema = z.object({
   ),
 });
 export type TradeJournal = z.infer<typeof TradeJournalSchema>;
+export type JournalScope = Pick<TradeJournal, "months" | "totals">;
+/** What a journal filtered to an underlying with nothing closed shows. */
+export const EMPTY_SCOPE: JournalScope = { months: [], totals: EMPTY_TOTALS };
 
 export const OwnerTradesSchema = z.object({
   trades: z._default(z.array(OwnerTradeSchema), []),

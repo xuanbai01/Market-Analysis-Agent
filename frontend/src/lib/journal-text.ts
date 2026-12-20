@@ -85,7 +85,8 @@ function feesTile(totals: TradeJournal["totals"]): SummaryTiles["fees"] {
   if (totals.fees < 0) return { value, sub: "a net rebate on what closed", kept: null };
   const gross = totals.realized + totals.fees; // what the positions made before fees
   // The words say gain or loss, so the amounts carry no sign.
-  if (gross <= 0) return { value, sub: `on top of a ${usd(-gross)} loss before fees`, kept: null };
+  if (Math.abs(gross) < 0.5) return { value, sub: "on top of breaking even before fees", kept: null };
+  if (gross < 0) return { value, sub: `on top of a ${usd(-gross)} loss before fees`, kept: null };
   if (totals.realized < 0) return { value, sub: `more than the ${usd(gross)} made before fees`, kept: null };
   return { value, sub: `${Math.round((totals.fees / gross) * 100)}% of the ${usd(gross)} made before fees`, kept: totals.realized / gross };
 }

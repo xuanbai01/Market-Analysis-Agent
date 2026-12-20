@@ -76,6 +76,9 @@ describe("summary tiles", () => {
     const onTop = summaryTiles(totals({ realized: -540, closed: 3, profitable: 0, average_days: 2, fees: 40 }), { lost: 3, even: 0 });
     expect(onTop?.fees.sub).toBe("on top of a $500 loss before fees"); // the loss in words, not a minus
     expect(onTop?.fees.kept).toBeNull();
+    // Even before fees: no "$0 loss" (#153's AI review).
+    const even = summaryTiles(totals({ realized: -40, closed: 1, profitable: 0, average_days: 2, fees: 40 }), { lost: 1, even: 0 });
+    expect(even?.fees.sub).toBe("on top of breaking even before fees");
     const none = summaryTiles(totals({ realized: 75, closed: 1, profitable: 1, average_days: 2, fees: 0 }), { lost: 0, even: 0 });
     expect(none?.fees).toEqual({ value: "$0", sub: "none on what closed", kept: null });
     const rebate = summaryTiles(totals({ realized: 20, closed: 1, profitable: 1, average_days: 1, fees: -2 }), { lost: 0, even: 0 });

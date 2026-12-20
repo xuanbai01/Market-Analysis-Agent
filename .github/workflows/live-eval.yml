@@ -58,6 +58,10 @@ on:
         description: Which reviews to replay, of A B C D (suite "review" only)
         type: string
         default: "ABCD"
+      repeat:
+        description: Runs of each review, 1 to 3 (suite "review" only)
+        type: string
+        default: "1"
 
 permissions:
   contents: read
@@ -177,11 +181,13 @@ jobs:
           # Through the environment, not interpolated into the script.
           PRS: ${{ inputs.prs }}
           CONFIGS: ${{ inputs.configs }}
+          REPEAT: ${{ inputs.repeat }}
         run: |
           case "$PRS" in *[!0-9\ ]*) echo "::error::prs takes PR numbers only."; exit 1;; esac
           case "$CONFIGS" in *[!ABCD]*|"") echo "::error::configs takes letters A to D."; exit 1;; esac
+          case "$REPEAT" in 1|2|3) ;; *) echo "::error::repeat takes 1, 2 or 3."; exit 1;; esac
           # shellcheck disable=SC2086 # one argument per PR number
-          python scripts/ai_review_eval.py $PRS --configs "$CONFIGS" --out review-eval.json
+          python scripts/ai_review_eval.py $PRS --configs "$CONFIGS" --repeat "$REPEAT" --out review-eval.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:

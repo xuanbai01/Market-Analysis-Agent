@@ -3,16 +3,21 @@ import { describe, expect, it } from "vitest";
 import type { Group } from "./journal-groups";
 import type { Scorecard } from "./journal-stats";
 import {
+  afterSentence,
   averageHeld,
   drawdownLabel,
   edgeSentence,
   endingLabel,
+  exitsSentence,
+  feesSentence,
   groupsSentence,
   heldLabel,
+  holdingSentence,
   lossSplit,
   monthLabel,
   nothingClosed,
   positionName,
+  premiumSentences,
   profitFactorLabel,
   streakLabel,
   summaryTiles,
@@ -200,5 +205,60 @@ describe("what works words", () => {
       "Only long call has 5 positions or more: +$300 over 7 (57% won).",
     );
     expect(groupsSentence([group("long call", 2, 300, 1)])).toBe("No group has 5 positions yet, so one position moves each of these.");
+  });
+
+  it("says when the groups big enough to read all made the same (#157's review)", () => {
+    expect(groupsSentence([group("long call", 6, 500, 4), group("long put", 5, 500, 3)])).toBe("The 2 groups with 5 positions or more each made +$500.");
+  });
+});
+
+describe("habit words", () => {
+  it("compares how long losers and winners were held", () => {
+    expect(holdingSentence({ winDays: 0.7, lossDays: 3, wins: 3, losses: 3 })).toBe("Losers were held longer than winners: 3 days on average, against 0.7 days.");
+    expect(holdingSentence({ winDays: 5, lossDays: 1, wins: 2, losses: 2 })).toBe("Losers were held shorter than winners: 1 day on average, against 5 days.");
+    expect(holdingSentence({ winDays: 2, lossDays: 2.04, wins: 2, losses: 2 })).toBe("Losers and winners were held about as long: 2 days on average.");
+    expect(holdingSentence({ winDays: 2, lossDays: null, wins: 2, losses: 0 })).toBe("No losing positions to compare.");
+    expect(holdingSentence({ winDays: null, lossDays: 2, wins: 0, losses: 2 })).toBe("No winning positions to compare.");
+  });
+
+  it("sets what came after a loss against what came after a win", () => {
+    const after = { afterLoss: { count: 2, averageSize: 1750, winRate: 0.5, averagePnl: 200 }, afterWin: { count: 3, averageSize: 366.7, winRate: 1 / 3, averagePnl: -200 } };
+    expect(afterSentence(after)).toBe(
+      "After a loss, the next position's premium averaged $1,750 and it won 50% of the time (2 positions); after a win, $367 and 33% (3).",
+    );
+    expect(afterSentence({ ...after, afterLoss: null })).toBe("No position opened after a loss yet.");
+    expect(afterSentence({ ...after, afterWin: null })).toBe("No position opened after a win yet.");
+  });
+
+  it("gives what winners made and losers gave up, as a share of the premium", () => {
+    expect(premiumSentences({ debit: { winners: 0.35, losers: -0.3 }, credit: { winners: 0.5, losers: -2.25 } })).toEqual([
+      "Debit positions that won made 35% of what they cost, on average; those that lost gave up 30%.",
+      "Credit positions that won kept 50% of what they took in; those that lost gave back 225% of it.",
+    ]);
+    expect(premiumSentences({ debit: { winners: 0.2, losers: null }, credit: null })).toEqual(["Debit positions that won made 20% of what they cost, on average; none lost."]);
+    expect(premiumSentences({ debit: { winners: null, losers: -0.4 }, credit: null })).toEqual(["None of the debit positions won; those that lost gave up 40% of what they cost, on average."]);
+  });
+
+  it("says how the positions ended", () => {
+    expect(
+      exitsSentence([
+        { ending: "closed", count: 4, total: 750, wins: 3 },
+        { ending: "expired", count: 1, total: -300, wins: 0 },
+        { ending: "assigned", count: 1, total: -450, wins: 0 },
+      ]),
+    ).toBe("4 of 6 positions were closed before expiry (+$750), 1 expired (−$300) and 1 was assigned (−$450).");
+    expect(exitsSentence([{ ending: "closed", count: 2, total: 50, wins: 1 }])).toBe("All 2 positions were closed before expiry (+$50).");
+  });
+
+  it("sets the fees against the premium on the smallest and largest positions", () => {
+    expect(
+      feesSentence([
+        { band: "under $500", count: 3, feeShare: 5 / 900 },
+        { band: "$500–$2,000", count: 2, feeShare: 7 / 1600 },
+        { band: "$2,000–$10,000", count: 1, feeShare: 5 / 2500 },
+      ]),
+    ).toBe("Fees were 0.6% of the premium on positions under $500, against 0.2% on $2,000–$10,000.");
+    expect(feesSentence([{ band: "under $500", count: 3, feeShare: 0.0123 }])).toBe("Fees were 1.2% of the premium, every position under $500.");
+    expect(feesSentence([])).toBeNull();
   });
 });

@@ -184,6 +184,7 @@ describe("TradesPage", () => {
     expect(screen.getAllByTestId("realized-bar")).toHaveLength(2);
     expect(screen.getByTestId("scorecard")).toHaveTextContent("2 positions closed in full");
     expect(screen.getByRole("tab", { name: "Ticker" })).toBeInTheDocument(); // two tickers to group by
+    expect(screen.getByTestId("habit-exits")).toHaveTextContent("All 2 positions were closed before expiry (+$238).");
     expect(screen.getByTestId("stat-largest-loss")).toHaveTextContent("−$120");
 
     pick("NVDA");
@@ -211,6 +212,7 @@ describe("TradesPage", () => {
     expect(screen.getByTestId("journal-summary")).toHaveTextContent("Nothing closed yet.");
     expect(screen.queryByTestId("scorecard")).toBeNull();
     expect(screen.queryByTestId("what-works")).toBeNull();
+    expect(screen.queryByTestId("habits")).toBeNull();
     expect(screen.queryByTestId("closed-bar")).toBeNull();
     expect(screen.queryByTestId("realized-bar")).toBeNull();
     expect(screen.getAllByTestId("journal-row")).toHaveLength(1);

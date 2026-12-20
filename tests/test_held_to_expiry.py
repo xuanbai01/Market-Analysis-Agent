@@ -72,8 +72,9 @@ async def test_a_vertical_closed_early_against_holding_it(monkeypatch: pytest.Mo
     assert p.settle == pytest.approx(close)
     assert p.held == pytest.approx(held)
     assert result.not_yet == [] and result.left_out == []
-    # One history per underlying, from the earliest opening.
-    assert yahoo.calls == [("NVDA", date(2026, 10, 1))]
+    # One history per underlying, from 1 January of the year it was first
+    # traded: Yahoo needn't learn the day.
+    assert yahoo.calls == [("NVDA", date(2026, 1, 1))]
 
 
 async def test_a_position_that_reached_its_expiry_is_not_listed(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -170,6 +171,8 @@ async def test_a_split_before_the_open_changes_nothing(monkeypatch: pytest.Monke
         (_vertical(underlying="XSP"), "index"),
         # An adjusted option after a corporate action: its deliverable isn't 100 shares.
         (_vertical(underlying="NVDA", root="NVDA1"), "adjusted"),
+        # Nothing but a ticker reaches Yahoo's address.
+        (_vertical(underlying="NVDA?", root="NVDA"), "isn't a ticker"),
     ],
 )
 async def test_what_it_cannot_value_is_left_out_with_the_reason(
@@ -190,15 +193,21 @@ async def test_a_class_share_reads_as_yahoo_s_ticker(monkeypatch: pytest.MonkeyP
     assert yahoo.calls[0][0] == "BRK-B"
 
 
-async def test_yahoo_failing_leaves_out_only_its_underlying_and_is_tried_again(monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_yahoo_failing_leaves_out_only_its_underlying_for_a_while(monkeypatch: pytest.MonkeyPatch) -> None:
+    clock = _Clock()
+    monkeypatch.setattr(hte, "_clock", clock)
     yahoo = _yahoo(monkeypatch, {"NVDA": hte.Prices(closes={DEC18: 170.0}), "AMD": RuntimeError("AMD: no data")})
     trades = _vertical() + _vertical(underlying="AMD", order=60)
     result = await _held(trades)
     assert [p.underlying for p in result.positions] == ["NVDA"]
     (out,) = result.left_out
     assert out.underlying == "AMD" and "couldn't be read" in out.reason
+    # NVDA's history is kept hours, AMD's failure 15 minutes: a ticker Yahoo
+    # stopped listing isn't asked about on every visit.
+    assert [o.reason for o in (await _held(trades)).left_out] == [out.reason]
+    assert [s for s, _ in yahoo.calls] == ["NVDA", "AMD"]
+    clock.now += 16 * 60
     await _held(trades)
-    # NVDA's history is kept; AMD's failure isn't.
     assert [s for s, _ in yahoo.calls] == ["NVDA", "AMD", "AMD"]
 
 
@@ -209,12 +218,35 @@ async def test_no_close_on_a_past_expiry_day_is_left_out_not_zero(monkeypatch: p
     assert "no close" in out.reason and result.positions == []
 
 
-async def test_a_ticker_yahoo_has_nothing_for_is_left_out_and_tried_again(monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_a_ticker_yahoo_has_nothing_for_is_asked_again_after_a_while(monkeypatch: pytest.MonkeyPatch) -> None:
+    clock = _Clock()
+    monkeypatch.setattr(hte, "_clock", clock)
     yahoo = _yahoo(monkeypatch, {})
     (out,) = (await _held(_vertical())).left_out
     assert "no prices" in out.reason
     await _held(_vertical())
+    assert len(yahoo.calls) == 1
+    clock.now += 16 * 60
+    await _held(_vertical())
     assert len(yahoo.calls) == 2
+
+
+class YFRateLimitError(Exception):
+    """Named as yfinance's is: the module goes by the class's name."""
+
+
+async def test_a_rate_limit_stops_the_read(monkeypatch: pytest.MonkeyPatch) -> None:
+    trades = [*_vertical(underlying="AAA", order=100), *_vertical(underlying="BBB", order=110), *_vertical(underlying="CCC", order=120)]
+    yahoo = _yahoo(monkeypatch, {"AAA": YFRateLimitError("Too Many Requests. Rate limited. Try after a while.")})
+    result = await _held(trades)
+    assert [s for s, _ in yahoo.calls] == ["AAA"]
+    assert [o.reason for o in result.left_out] == [hte.THROTTLED] * 3
+
+
+async def test_a_close_that_overflows_is_left_out_not_sent_as_null(monkeypatch: pytest.MonkeyPatch) -> None:
+    _yahoo(monkeypatch, {"NVDA": hte.Prices(closes={DEC18: 1e300}, splits=((date(2026, 11, 2), 1e10),))})
+    (out,) = (await _held(_vertical())).left_out
+    assert out.reason == hte.NOT_A_PRICE
 
 
 async def test_a_slow_yahoo_is_cut_off_by_the_deadline(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -224,8 +256,8 @@ async def test_a_slow_yahoo_is_cut_off_by_the_deadline(monkeypatch: pytest.Monke
     assert "in time" in out.reason
 
 
-async def test_at_most_so_many_underlyings_a_read(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(hte, "MAX_UNDERLYINGS", 1)
+async def test_at_most_so_many_fetches_a_read_and_the_rest_next_time(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(hte, "MAX_FETCHES", 1)
     amd = [
         t(70, "2026-10-01", "Sell to Open", occ("2026-12-18", "C", 175, "AMD"), 1, 480.0, order=70, underlying="AMD"),
         t(71, "2026-11-02", "Buy to Close", occ("2026-12-18", "C", 175, "AMD"), 1, -200.0, order=71, underlying="AMD"),
@@ -237,6 +269,10 @@ async def test_at_most_so_many_underlyings_a_read(monkeypatch: pytest.MonkeyPatc
     (out,) = result.left_out
     assert out.underlying == "NVDA" and "one read" in out.reason
     assert [s for s, _ in yahoo.calls] == ["AMD"]
+    # AMD's history is kept, so the next read's one fetch goes to NVDA.
+    result = await _held(_vertical() + amd)
+    assert sorted(p.underlying for p in result.positions) == ["AMD", "NVDA"]
+    assert [s for s, _ in yahoo.calls] == ["AMD", "NVDA"]
 
 
 def _covered_call(stock_closed: str, call_closed: str) -> list[OwnerTrade]:
@@ -291,33 +327,45 @@ class _Clock:
         return self.now
 
 
-@pytest.mark.parametrize(("last_bar", "minutes", "fetched"), [
-    (DEC18, 20, 2),  # ends in today's bar, which Yahoo may still move: kept 15 minutes
-    (DEC18, 10, 1),
-    (date(2026, 12, 17), 20, 1),  # ends before today: kept hours
-])
-async def test_a_history_ending_today_is_kept_briefly(
-    monkeypatch: pytest.MonkeyPatch, last_bar: date, minutes: int, fetched: int
-) -> None:
-    clock = _Clock()
-    monkeypatch.setattr(hte, "_clock", clock)
-    closes = {date(2026, 12, 17): 171.0, last_bar: 170.0}
-    yahoo = _yahoo(monkeypatch, {"NVDA": hte.Prices(closes=closes)})
-    evening = datetime(2026, 12, 18, 22, tzinfo=UTC)
-    await _held(_vertical(), now=evening)
-    clock.now += minutes * 60
-    await _held(_vertical(), now=evening)
-    assert len(yahoo.calls) == fetched
+async def test_an_intraday_bar_is_never_taken_for_the_close(monkeypatch: pytest.MonkeyPatch) -> None:
+    # A 3 pm read, for an older expiry, holds today's bar as it stood then.
+    dec11 = date(2026, 12, 11)
+    yahoo = _yahoo(monkeypatch, {"NVDA": hte.Prices(closes={dec11: 160.0, DEC18: 175.0})})
+    trades = _vertical() + _vertical("2026-12-11", order=90)
+    first = await _held(trades, now=datetime(2026, 12, 18, 20, tzinfo=UTC))
+    assert (len(first.positions), len(first.not_yet)) == (1, 1)
+    yahoo.prices["NVDA"] = hte.Prices(closes={dec11: 160.0, DEC18: 178.0})
+    later = await _held(trades, now=datetime(2026, 12, 18, 21, 30, tzinfo=UTC))
+    assert {p.expiry: p.settle for p in later.positions} == {dec11: 160.0, DEC18: 178.0}
+    assert len(yahoo.calls) == 2
+
+
+async def test_a_close_yahoo_posts_later_is_read_again(monkeypatch: pytest.MonkeyPatch) -> None:
+    yahoo = _yahoo(monkeypatch, {"NVDA": hte.Prices(closes={date(2026, 12, 17): 171.0})})
+    first = await _held(_vertical(), now=datetime(2026, 12, 18, 21, 30, tzinfo=UTC))
+    assert len(first.not_yet) == 1
+    yahoo.prices["NVDA"] = hte.Prices(closes={date(2026, 12, 17): 171.0, DEC18: 170.0})
+    later = await _held(_vertical(), now=datetime(2026, 12, 18, 21, 40, tzinfo=UTC))
+    assert len(later.positions) == 1 and len(yahoo.calls) == 2
+
+
+async def test_a_close_yahoo_skipped_is_not_asked_for_again(monkeypatch: pytest.MonkeyPatch) -> None:
+    # A gap before the last bar won't fill in: left out, the history kept.
+    yahoo = _yahoo(monkeypatch, {"NVDA": hte.Prices(closes={date(2026, 12, 17): 171.0, date(2026, 12, 21): 172.0})})
+    for _ in range(2):
+        (out,) = (await _held(_vertical())).left_out
+        assert "no close" in out.reason
+    assert len(yahoo.calls) == 1
 
 
 async def test_an_earlier_opening_than_what_is_kept_is_fetched_again(monkeypatch: pytest.MonkeyPatch) -> None:
     yahoo = _yahoo(monkeypatch, {"NVDA": hte.Prices(closes={DEC18: 170.0, date(2026, 11, 20): 170.0})})
     await _held(_vertical())
     earlier = _vertical("2026-11-20", order=90)
-    for trade in earlier[:2]:  # opened in September, before the history kept
-        trade.date, trade.executed_at = "2026-09-01", "2026-09-01T15:00:00+00:00"
+    for trade in earlier[:2]:  # opened the year before the history kept
+        trade.date, trade.executed_at = "2025-12-01", "2025-12-01T15:00:00+00:00"
     await _held(_vertical() + earlier)
-    assert yahoo.calls == [("NVDA", date(2026, 10, 1)), ("NVDA", date(2026, 9, 1))]
+    assert yahoo.calls == [("NVDA", date(2026, 1, 1)), ("NVDA", date(2025, 1, 1))]
 
 
 async def test_at_most_so_many_histories_are_kept(monkeypatch: pytest.MonkeyPatch) -> None:

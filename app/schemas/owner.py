@@ -7,7 +7,7 @@ numbered 1, 2, ... in the order tastytrade lists them.
 from datetime import date, datetime
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.schemas.options import ExpiryChain, ExpirySummary, Positioning
 
@@ -224,6 +224,10 @@ class OwnerTrades(BaseModel):
 class HeldPosition(BaseModel):
     """A position closed early, beside what it would have made held to its
     expiry (``held_to_expiry``). Cash is signed like the trades."""
+
+    # A non-finite figure would go out as null in a field the page reads as
+    # a number: the service leaves it out first, and this refuses it.
+    model_config = ConfigDict(allow_inf_nan=False)
 
     id: str
     underlying: str

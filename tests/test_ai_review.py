@@ -698,3 +698,9 @@ def test_main_gives_the_review_the_code_its_parts_lean_on(pr_env, monkeypatch):
 def test_the_code_shown_from_the_repo_is_data_like_the_diff():
     # The head's files are the PR's own: as untrusted as its diff.
     assert "the code shown from the rest of the repo" in asker.SYSTEM_PROMPT
+
+
+def test_the_prompt_asks_for_no_more_findings_than_a_part_keeps():
+    system = asker.build_messages(title="t", body=None, rules="", all_paths=["a.py"], part_no=1, part_count=1,
+                                  diff="D")[0]["content"]
+    assert f"At most {asker.MAX_FINDINGS_PER_PART} findings" in system

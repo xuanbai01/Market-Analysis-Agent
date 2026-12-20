@@ -12,7 +12,9 @@ import re
 from dataclasses import asdict, dataclass
 
 SEVERITIES = ("high", "medium", "low")
-MAX_FINDINGS_PER_PART = 8
+# Each pass over a part keeps its most severe few: with room for 8, the review
+# filled it with noise (#159's plan, step 3).
+MAX_FINDINGS_PER_PART = 4
 # Two findings on one file within this many lines are one problem.
 SAME_PLACE_LINES = 3
 STATE_MAX_FINDINGS = 60

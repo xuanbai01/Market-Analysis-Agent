@@ -26,7 +26,7 @@ from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 
-from ai_review_findings import Finding, merge_duplicates, parse
+from ai_review_findings import MAX_FINDINGS_PER_PART, Finding, merge_duplicates, parse
 from ai_review_shards import FileDiff, Plan, plan_parts
 
 # A full review's passes; a fix round's diff is small, so one.
@@ -74,7 +74,7 @@ Skip style, naming, formatting and taste. You see one part of the pull request: 
 
 Answer with one JSON object and nothing else:
 {{"findings": [{{"severity": "high|medium|low", "path": "app/services/x.py", "line": 42, "defect": "one sentence on the defect", "failure": "a concrete input or state that makes it fail"}}], "riskiest": "one sentence: the riskiest part of what you read"}}
-- At most 8 findings, most severe first. Path as in the diff header, line in the new file.
+- At most {max_findings} findings, most severe first. Path as in the diff header, line in the new file.
 - A finding needs a concrete failing input or state; without one, leave it out.
 - If nothing is worth raising, return an empty list. Do not invent findings to fill space.
 
@@ -189,7 +189,8 @@ def build_messages(*, title: str, body: str | None, rules: str, all_paths: list[
     notes = notes or {}
     files = "\n".join(f"- {p}" + (f" ({notes[p]})" if p in notes else "") for p in all_paths)
     return [
-        {"role": "system", "content": SYSTEM_PROMPT.format(rules=rules or "(none found)")},
+        {"role": "system", "content": SYSTEM_PROMPT.format(rules=rules or "(none found)",
+                                                            max_findings=MAX_FINDINGS_PER_PART)},
         {"role": "user", "content": USER_PROMPT.format(
             title=title, body=(body or "").strip() or "(no description)", files=files, earlier=earlier,
             versions=VERSIONS_PROMPT.format(versions=versions) if versions else "",

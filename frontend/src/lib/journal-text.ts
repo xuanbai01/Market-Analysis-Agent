@@ -3,6 +3,7 @@
  * server's figures: facts about past trades, nothing about what to do next.
  */
 import { type Group, SMALL_GROUP } from "./journal-groups";
+import type { AfterSide, Ending, Holding, Shares, SizeBand } from "./journal-habits";
 import type { Drawdown, Scorecard } from "./journal-stats";
 import { dateLabel } from "./options-text";
 import type { JournalPosition, TradeJournal } from "./owner-schemas";
@@ -156,7 +157,93 @@ export function groupsSentence(groups: Group[]): string {
   if (readable.length === 1) return `Only ${readable[0].label} has ${SMALL_GROUP} positions or more: ${groupFacts(readable[0], "")}.`;
   const most = readable[0];
   const least = readable[readable.length - 1];
+  if (Math.round(most.total * 100) === Math.round(least.total * 100)) {
+    return `The ${readable.length} groups with ${SMALL_GROUP} positions or more each made ${signedUsd(most.total)}.`;
+  }
   return `Made the most: ${most.label}, ${groupFacts(most, " positions")}. Made the least: ${least.label}, ${groupFacts(least, " positions")}.`;
+}
+
+/** How long losers were held against winners, to a tenth of a day. */
+export function holdingSentence(h: Holding): string {
+  if (h.lossDays === null) return "No losing positions to compare.";
+  if (h.winDays === null) return "No winning positions to compare.";
+  const loss = Math.round(h.lossDays * 10);
+  const win = Math.round(h.winDays * 10);
+  if (loss === win) return `Losers and winners were held about as long: ${averageHeld(h.lossDays)} on average.`;
+  return `Losers were held ${loss > win ? "longer" : "shorter"} than winners: ${averageHeld(h.lossDays)} on average, against ${averageHeld(h.winDays)}.`;
+}
+
+/** What came after a loss against what came after a win. */
+export function afterSentence({ afterLoss, afterWin }: { afterLoss: AfterSide | null; afterWin: AfterSide | null }): string {
+  if (afterLoss === null) return "No position opened after a loss yet.";
+  if (afterWin === null) return "No position opened after a win yet.";
+  const lossCount = `(${afterLoss.count} position${plural(afterLoss.count)})`;
+  const lossPart =
+    afterLoss.averageSize === null
+      ? `the next position won ${percent(afterLoss.winRate)} of the time ${lossCount}`
+      : `the next position's premium averaged ${usd(afterLoss.averageSize)} and it won ${percent(afterLoss.winRate)} of the time ${lossCount}`;
+  const winPart =
+    afterWin.averageSize === null ? `${percent(afterWin.winRate)} (${afterWin.count})` : `${usd(afterWin.averageSize)} and ${percent(afterWin.winRate)} (${afterWin.count})`;
+  return `After a loss, ${lossPart}; after a win, ${winPart}.`;
+}
+
+/** What winners made and losers gave up, as a share of the premium: one
+ * sentence for debit positions, one for credit ones, each when there are any. */
+export function premiumSentences({ debit, credit }: { debit: Shares | null; credit: Shares | null }): string[] {
+  const size = (share: number) => `${Math.round(Math.abs(share) * 100)}%`;
+  const sentences: string[] = [];
+  if (debit && (debit.winners !== null || debit.losers !== null)) {
+    if (debit.winners !== null && debit.losers !== null) {
+      sentences.push(`Debit positions that won made ${size(debit.winners)} of what they cost, on average; those that lost gave up ${size(debit.losers)}.`);
+    } else if (debit.winners !== null) {
+      sentences.push(`Debit positions that won made ${size(debit.winners)} of what they cost, on average; none lost.`);
+    } else if (debit.losers !== null) {
+      sentences.push(`None of the debit positions won; those that lost gave up ${size(debit.losers)} of what they cost, on average.`);
+    }
+  }
+  if (credit && (credit.winners !== null || credit.losers !== null)) {
+    if (credit.winners !== null && credit.losers !== null) {
+      sentences.push(`Credit positions that won kept ${size(credit.winners)} of what they took in; those that lost gave back ${size(credit.losers)} of it.`);
+    } else if (credit.winners !== null) {
+      sentences.push(`Credit positions that won kept ${size(credit.winners)} of what they took in; none lost.`);
+    } else if (credit.losers !== null) {
+      sentences.push(`None of the credit positions won; those that lost gave back ${size(credit.losers)} of what they took in.`);
+    }
+  }
+  return sentences;
+}
+
+const ENDED: Record<Ending["ending"], (n: number) => string> = {
+  closed: (n) => `${n === 1 ? "was" : "were"} closed before expiry`,
+  expired: () => "expired",
+  assigned: (n) => `${n === 1 ? "was" : "were"} assigned`,
+  exercised: (n) => `${n === 1 ? "was" : "were"} exercised`,
+  mixed: (n) => `${n === 1 ? "was" : "were"} closed in parts`,
+};
+
+/** How the positions ended: the count and total of each ending. */
+export function exitsSentence(endings: Ending[]): string {
+  const all = endings.reduce((sum, e) => sum + e.count, 0);
+  if (endings.length === 1) {
+    const [only] = endings;
+    return `All ${all} position${plural(all)} ${ENDED[only.ending](all)} (${signedUsd(only.total)}).`;
+  }
+  const phrases = endings.map((e, i) =>
+    i === 0
+      ? `${e.count} of ${all} positions ${ENDED[e.ending](e.count)} (${signedUsd(e.total)})`
+      : `${e.count} ${ENDED[e.ending](e.count)} (${signedUsd(e.total)})`,
+  );
+  return `${phrases.slice(0, -1).join(", ")} and ${phrases[phrases.length - 1]}.`;
+}
+
+/** What fees took, as a share of the premium, on the smallest positions against the largest. */
+export function feesSentence(bands: SizeBand[]): string | null {
+  if (bands.length === 0) return null;
+  const share = (b: SizeBand) => `${(b.feeShare * 100).toFixed(1)}%`;
+  if (bands.length === 1) return `Fees were ${share(bands[0])} of the premium, every position ${bands[0].band}.`;
+  const small = bands[0];
+  const large = bands[bands.length - 1];
+  return `Fees were ${share(small)} of the premium on positions ${small.band}, against ${share(large)} on ${large.band}.`;
 }
 
 /** "1.72": gross wins over gross losses. */

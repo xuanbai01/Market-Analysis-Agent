@@ -21,7 +21,7 @@ function TotalBar({ total, largest }: { total: number; largest: number }) {
   const width = largest > 0 ? (Math.abs(total) / largest) * 50 : 0;
   const gain = total >= 0;
   return (
-    <div className="relative h-2.5 w-full min-w-[6rem]">
+    <div aria-hidden="true" className="relative h-2.5 w-full min-w-[6rem]">
       <div className="absolute inset-y-[-3px] left-1/2 w-px bg-strata-border" />
       <div
         data-testid="group-bar"

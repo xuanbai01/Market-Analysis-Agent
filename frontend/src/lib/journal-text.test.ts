@@ -71,15 +71,25 @@ describe("summary tiles", () => {
     const turned = summaryTiles(totals({ realized: -40, closed: 3, profitable: 1, average_days: 2, fees: 100 }), { lost: 2, even: 0 });
     expect(turned?.realized.sign).toBe("loss");
     expect(turned?.realized.value).toBe("−$40");
-    expect(turned?.fees.sub).toBe("more than the +$60 made before fees");
+    expect(turned?.fees.sub).toBe("more than the $60 made before fees");
     expect(turned?.fees.kept).toBeNull();
     const onTop = summaryTiles(totals({ realized: -540, closed: 3, profitable: 0, average_days: 2, fees: 40 }), { lost: 3, even: 0 });
-    expect(onTop?.fees.sub).toBe("on top of a −$500 loss before fees");
+    expect(onTop?.fees.sub).toBe("on top of a $500 loss before fees"); // the loss in words, not a minus
     expect(onTop?.fees.kept).toBeNull();
     const none = summaryTiles(totals({ realized: 75, closed: 1, profitable: 1, average_days: 2, fees: 0 }), { lost: 0, even: 0 });
     expect(none?.fees).toEqual({ value: "$0", sub: "none on what closed", kept: null });
     const rebate = summaryTiles(totals({ realized: 20, closed: 1, profitable: 1, average_days: 1, fees: -2 }), { lost: 0, even: 0 });
     expect(rebate?.fees).toEqual({ value: "−$2", sub: "a net rebate on what closed", kept: null });
+  });
+
+  it("shows fees under a dollar to the cent, not as $0", () => {
+    const small = summaryTiles(totals({ realized: 40, closed: 1, profitable: 1, average_days: 1, fees: 0.3 }), { lost: 0, even: 0 });
+    expect(small?.fees.value).toBe("$0.30");
+    expect(small?.fees.sub).toBe("1% of the $40 made before fees");
+    const smallRebate = summaryTiles(totals({ realized: 40, closed: 1, profitable: 1, average_days: 1, fees: -0.3 }), { lost: 0, even: 0 });
+    expect(smallRebate?.fees).toEqual({ value: "−$0.30", sub: "a net rebate on what closed", kept: null });
+    const dollar = summaryTiles(totals({ realized: 40, closed: 1, profitable: 1, average_days: 1, fees: 1.4 }), { lost: 0, even: 0 });
+    expect(dollar?.fees.value).toBe("$1");
   });
 
   it("says the realized figure holds partly closed positions", () => {

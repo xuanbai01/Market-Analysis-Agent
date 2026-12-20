@@ -587,4 +587,11 @@ Per-PR task checklists for Phases 1–5 are in [tasks/archive-phases-1-5.md](../
   - **Two fixes the narrower panel needed:** the monthly chart's end month names are kept inside it (the last one was cut off), and the hover box stays inside the chart on a phone.
   - **The dev-only fake backend takes `PORT`:** Windows had reserved 7987–8086, port 8000 included, so it couldn't start. Two launch configurations run it on 8600 with a frontend pointed there.
   - **Checked:** the export of the owner's real history, run through the journal's own code, matched tastytrade's totals to the cent, and the page showed the same figure. The browser checks used the fake backend and a made-up 30-position history, on a desktop and a phone, with no errors from the page.
+- **The journal's fee wording, and tastytrade's fee corrections (2026-12-19, `fix/journal-fee-wording`):**
+  - **From #152's AI review** (2 of 21 held, both wording; 19 didn't, mostly about code that wasn't there, such as a missing import or an unclamped box):
+    - "on top of a −$500 loss before fees" now reads "a $500 loss", and "the +$60 made" reads "the $60 made": the words say gain or loss, so the amounts carry no sign.
+    - Fees under a dollar show to the cent ("$0.30") rather than as "$0", or "−$0" for a rebate.
+  - **tastytrade flags every fee as estimated.** The copy replaces a row stored with estimated fees once tastytrade sends the final ones, but tastytrade flags every transaction's fees as estimated, a year-old one too. It corrects them with a weekly "Regulatory fee adjustment", a balance adjustment of a few cents, and the copy stores that as its own row, so the copy still matches tastytrade's history to the cent. No code changed: a fix comparing the fees themselves was planned, then dropped once the owner's export showed the corrections arrive this way. `owner_trades`' docstring and architecture.md say so.
+  - **The owner's checklist:** the trade copy's key, the copy's count and the Journal's totals are checked (`tasks/owner-todo.md` §3).
+  - **Windows reserved port 8000** on this machine (7987–8086); `tasks/todo.md`'s Windows notes say how to check, and which launch configurations to use.
 

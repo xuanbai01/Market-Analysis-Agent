@@ -55,7 +55,7 @@ describe("JournalSummary", () => {
   it("draws no fee share when fees came on top of a loss", () => {
     render(<JournalSummary journal={journal({ realized: -540, closed: 1, average_days: 2, fees: 40 }, [position("a", -540)])} picked={false} />);
     expect(within(screen.getByTestId("summary-fees")).queryAllByTestId("split-part")).toHaveLength(0);
-    expect(screen.getByTestId("summary-fees")).toHaveTextContent("on top of a −$500 loss before fees");
+    expect(screen.getByTestId("summary-fees")).toHaveTextContent("on top of a $500 loss before fees");
     expect(within(screen.getByTestId("summary-realized")).getByTestId("summary-value")).toHaveClass("text-strata-neg");
   });
 

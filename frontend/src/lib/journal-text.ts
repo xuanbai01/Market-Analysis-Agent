@@ -72,13 +72,21 @@ export interface SummaryTiles {
   note: string | null;
 }
 
+/** Fees in dollars, or to the cent under a dollar, where whole dollars would read "$0". */
+function feesValue(v: number): string {
+  if (Math.abs(v) < 0.005) return "$0";
+  if (Math.abs(v) >= 1) return usd(v);
+  return `${v < 0 ? "−" : ""}$${Math.abs(v).toFixed(2)}`;
+}
+
 function feesTile(totals: TradeJournal["totals"]): SummaryTiles["fees"] {
-  const value = usd(totals.fees);
+  const value = feesValue(totals.fees);
   if (Math.abs(totals.fees) < 0.005) return { value, sub: "none on what closed", kept: null };
   if (totals.fees < 0) return { value, sub: "a net rebate on what closed", kept: null };
   const gross = totals.realized + totals.fees; // what the positions made before fees
-  if (gross <= 0) return { value, sub: `on top of a ${usd(gross)} loss before fees`, kept: null };
-  if (totals.realized < 0) return { value, sub: `more than the ${signedUsd(gross)} made before fees`, kept: null };
+  // The words say gain or loss, so the amounts carry no sign.
+  if (gross <= 0) return { value, sub: `on top of a ${usd(-gross)} loss before fees`, kept: null };
+  if (totals.realized < 0) return { value, sub: `more than the ${usd(gross)} made before fees`, kept: null };
   return { value, sub: `${Math.round((totals.fees / gross) * 100)}% of the ${usd(gross)} made before fees`, kept: totals.realized / gross };
 }
 

@@ -7,6 +7,7 @@ import { useState } from "react";
 import type { ExpiryChain } from "../../lib/options-schemas";
 import { niceTicks } from "../MultiLine";
 import { AxisText, COLOR, Legend, PAD, Tooltip, linear, markerText, money, useChartWidth } from "./chart-kit";
+import { SCROLL_FOCUS, scrollRegion } from "../../lib/scroll-region";
 
 const HEIGHT = 220;
 
@@ -32,7 +33,7 @@ export function OpenInterestChart({ chain, spot }: { chain: ExpiryChain; spot: n
   const shown = hover === null ? null : points[hover];
 
   return (
-    <div ref={ref} className="relative w-full overflow-x-auto" data-testid="options-oi">
+    <div ref={ref} className={`relative w-full overflow-x-auto ${SCROLL_FOCUS}`} data-testid="options-oi" {...scrollRegion("Open interest by strike")}>
       <Legend items={[{ label: "Calls", color: COLOR.call }, { label: "Puts", color: COLOR.put }]} />
       <svg
         width={W}

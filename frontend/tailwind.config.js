@@ -15,7 +15,7 @@ export default {
           raise: "#141923", // raised / hover
           line: "#1f2630", // hairline rules
           border: "#2a3343", // card border
-          muted: "#5a6473", // meta / labels
+          muted: "#7a8494", // meta / labels: 4.5:1 or more on canvas, surface and raise (axe, 2026-12-20; was #5a6473, 2.9-3.3:1)
           dim: "#8892a0", // secondary text
           fg: "#e6e9ef", // body text
           hi: "#f5f7fb", // headings

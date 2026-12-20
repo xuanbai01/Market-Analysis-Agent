@@ -43,6 +43,7 @@ import {
 import { ROUTES } from "../../lib/routes";
 import { SentenceText } from "../options/chart-kit";
 import { PositionPayoffChart } from "./PositionPayoffChart";
+import { SCROLL_FOCUS, scrollRegion } from "../../lib/scroll-region";
 
 const FIVE_MINUTES = 5 * 60_000;
 const AN_HOUR = 60 * 60_000;
@@ -59,7 +60,7 @@ const num = (v: number | null | undefined, digits = 2) => (v === null || v === u
 
 function LegsTable({ legs, now }: { legs: PositionLeg[]; now: Date }) {
   return (
-    <div className="overflow-x-auto">
+    <div className={`overflow-x-auto ${SCROLL_FOCUS}`} {...scrollRegion("Legs")}>
       <table className="mb-3 w-full min-w-[520px] font-mono text-xs" data-testid="position-legs">
         <thead className="text-left text-[10px] uppercase tracking-kicker text-strata-muted">
           <tr>

@@ -42,6 +42,7 @@ import { Panel } from "./Panel";
 import { SmileChart } from "./SmileChart";
 import { StrategyBuilder } from "./StrategyBuilder";
 import { useSignOutOn401 } from "./useSignOutOn401";
+import { SCROLL_FOCUS, scrollRegion } from "../../lib/scroll-region";
 
 interface Props {
   symbol: string;
@@ -324,7 +325,7 @@ function ChainTable({ chain }: { chain: ExpiryChain }) {
   };
   const heads = ["Bid", "Ask", "IV", "Δ", "OI", "Vol"];
   return (
-    <div className="mt-6 overflow-x-auto">
+    <div className={`mt-6 overflow-x-auto ${SCROLL_FOCUS}`} {...scrollRegion("Option chain")}>
       <table data-testid="options-chain-table" className="w-full font-mono text-[11px] tabular-nums">
         <thead className="text-strata-muted">
           <tr>

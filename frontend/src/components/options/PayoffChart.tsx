@@ -12,6 +12,7 @@ import type { Analysis, PricedLeg } from "../../lib/options-strategy";
 import { CONTRACT_SIZE, payoff } from "../../lib/options-strategy";
 import { niceTicks } from "../MultiLine";
 import { AxisText, COLOR, Legend, PAD, Tooltip, YGrid, hitBands, linear, money, useChartWidth } from "./chart-kit";
+import { SCROLL_FOCUS, scrollRegion } from "../../lib/scroll-region";
 
 const HEIGHT = 240;
 const HOVER_STOPS = 60;
@@ -59,7 +60,7 @@ export function PayoffChart({ mid, natural, forward, sigma }: Props) {
   const shownPrice = hover === null ? null : stops[hover];
 
   return (
-    <div ref={ref} className="relative w-full overflow-x-auto" data-testid="strategy-payoff">
+    <div ref={ref} className={`relative w-full overflow-x-auto ${SCROLL_FOCUS}`} data-testid="strategy-payoff" {...scrollRegion("Strategy payoff at expiry")}>
       <Legend
         items={[
           ...(mid ? [{ label: "At mid", color: COLOR.hi }] : []),

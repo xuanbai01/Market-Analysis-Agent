@@ -11,6 +11,7 @@ import type { Positioning } from "../../lib/options-schemas";
 import { compactUsd, strikeLabel } from "../../lib/options-text";
 import { niceTicks } from "../MultiLine";
 import { AxisText, COLOR, PAD, Tooltip, YGrid, linear, markerText, money, useChartWidth } from "./chart-kit";
+import { SCROLL_FOCUS, scrollRegion } from "../../lib/scroll-region";
 
 const HEIGHT = 220;
 
@@ -46,7 +47,7 @@ export function ExposureChart({ positioning, field, price, testId }: Props) {
   const what = field === "gex" ? "gamma" : "delta";
 
   return (
-    <div ref={ref} className="relative w-full overflow-x-auto" data-testid={testId}>
+    <div ref={ref} className={`relative w-full overflow-x-auto ${SCROLL_FOCUS}`} data-testid={testId} {...scrollRegion("Exposure by strike")}>
       <svg
         width={W}
         height={HEIGHT}

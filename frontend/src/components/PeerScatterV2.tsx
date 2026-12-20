@@ -35,6 +35,7 @@ import {
   groupPeersForAxes,
 } from "../lib/peer-grouping";
 import type { Claim } from "../lib/schemas";
+import { SCROLL_FOCUS, scrollRegion } from "../lib/scroll-region";
 
 // ── Axis presets ─────────────────────────────────────────────────────
 
@@ -190,7 +191,7 @@ export function PeerScatterV2({
   }
 
   return (
-    <div ref={measureRef} className="hidden overflow-x-auto sm:block">
+    <div ref={measureRef} className={`hidden overflow-x-auto sm:block ${SCROLL_FOCUS}`} {...scrollRegion("Peers")}>
       {/* Preset pills. */}
       <div className="mb-2 flex flex-wrap items-center gap-2">
         <span className="font-mono text-[10px] uppercase tracking-kicker text-strata-peers">

@@ -13,6 +13,7 @@ import { type Market, type Scenario, breakevens, firstExpiry, pnlAtExpiry, pnlIn
 import { signedUsd } from "../../lib/positions-text";
 import { niceTicks } from "../MultiLine";
 import { AxisText, COLOR, Legend, PAD, Tooltip, YGrid, hitBands, linear, markerText, money, useChartWidth } from "../options/chart-kit";
+import { SCROLL_FOCUS, scrollRegion } from "../../lib/scroll-region";
 
 const HEIGHT = 260;
 const SAMPLES = 120;
@@ -71,7 +72,7 @@ export function PositionPayoffChart({ group, market, scenario, sigma }: Props) {
 
   return (
     // overflow-x-auto: below the chart's minimum width it scrolls inside its card.
-    <div ref={ref} className="relative w-full overflow-x-auto" data-testid="position-payoff">
+    <div ref={ref} className={`relative w-full overflow-x-auto ${SCROLL_FOCUS}`} data-testid="position-payoff" {...scrollRegion("Payoff")}>
       <Legend
         items={[
           ...(expiryPath && expiry ? [{ label: `At ${dateLabel(expiry)}'s close`, color: COLOR.hi }] : []),

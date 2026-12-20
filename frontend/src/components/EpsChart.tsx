@@ -43,7 +43,7 @@ const RING = "#8892a0"; // strata-dim
 const SURFACE = "#0e1116"; // strata-surface
 const GRID = "#1f2630"; // strata-line
 const CONNECTOR = "#3a4452";
-const AXIS_TEXT = "#5a6473"; // strata-muted
+const AXIS_TEXT = "#7a8494"; // strata-muted
 const ZERO_LINE = "#5a6473";
 const LABEL_STYLE = { fontSize: 11, fontFamily: "var(--font-mono, monospace)" };
 

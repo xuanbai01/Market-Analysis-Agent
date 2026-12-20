@@ -23,6 +23,7 @@ import { dateLabel } from "../../lib/options-text";
 import { signedUsd } from "../../lib/positions-text";
 import { useSignOutOn401 } from "../options/useSignOutOn401";
 import { GAIN, LOSS, NEUTRAL, SURFACE, TOTAL, signedCents } from "./chart-kit";
+import { SCROLL_FOCUS, scrollRegion } from "../../lib/scroll-region";
 
 const SHOWN_FIRST = 10;
 // The pair's track (whatever is left), made, held, early vs held; the name
@@ -163,7 +164,7 @@ export function HeldToExpiryView({ data, pending, error, positions, underlying }
             </span>
             <span>the line between: green where closing early made more, red where holding would have</span>
           </p>
-          <div className="overflow-x-auto">
+          <div className={`overflow-x-auto ${SCROLL_FOCUS}`} {...scrollRegion("Each position closed early")}>
             <div className="min-w-[480px] font-mono text-xs">
               <div className={`grid ${COLUMNS} gap-3 px-2 pb-1 text-[10px] uppercase tracking-kicker text-strata-muted`}>
                 <span>Each position: made against held</span>

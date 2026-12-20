@@ -21,6 +21,7 @@ import { CitedPoints } from "../CitedPoints";
 import { ErrorBanner } from "../ErrorBanner";
 import { AmountBars } from "./AmountBars";
 import { DistributionChart } from "./DistributionChart";
+import { SCROLL_FOCUS, scrollRegion } from "../../lib/scroll-region";
 
 export function LensPage() {
   const { id = "" } = useParams<{ id: string }>();
@@ -144,7 +145,7 @@ function LatestTable({ report }: { report: LensReport }) {
       <h2 className="mb-3 font-mono text-[10px] uppercase tracking-kicker text-strata-muted">
         CY{last}, company by company
       </h2>
-      <div className="overflow-x-auto">
+      <div className={`overflow-x-auto ${SCROLL_FOCUS}`} {...scrollRegion("Latest year by company")}>
         <table className="w-full min-w-[34rem] text-sm" data-testid="lens-table">
           <thead>
             <tr className="text-left font-mono text-[10px] uppercase tracking-kicker text-strata-muted">

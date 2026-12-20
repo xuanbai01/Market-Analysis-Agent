@@ -36,6 +36,7 @@ class Finding:
     defect: str
     failure: str
     passes: int = 1  # how many passes raised it
+    quote: str = ""  # the line of the diff it rests on, checked by gate()
 
 
 def _rank(f: Finding) -> tuple[int, str, int]:
@@ -71,11 +72,12 @@ def _finding(item: object) -> Finding | None:
     finding with no failing input or state is the kind that didn't hold."""
     if not isinstance(item, dict):
         return None
-    text = {k: str(item.get(k) or "").strip() for k in ("severity", "path", "defect", "failure")}
+    text = {k: str(item.get(k) or "").strip() for k in ("severity", "path", "defect", "failure", "quote")}
     severity = text["severity"].lower()
     if severity not in SEVERITIES or not (text["path"] and text["defect"] and text["failure"]):
         return None
-    return Finding(severity, text["path"], _line(item.get("line")), text["defect"], text["failure"])
+    return Finding(severity, text["path"], _line(item.get("line")), text["defect"], text["failure"],
+                   quote=text["quote"])
 
 
 def parse(text: str) -> tuple[list[Finding], str, int]:
@@ -90,6 +92,72 @@ def parse(text: str) -> tuple[list[Finding], str, int]:
         dropped += len(found) - MAX_FINDINGS_PER_PART
         found = found[:MAX_FINDINGS_PER_PART]
     return found, str(data.get("riskiest") or "").strip(), dropped
+
+
+# ── the gate (#159's plan, step 2) ───────────────────────────────────
+# Of the findings that didn't hold on #146-#158, about a third misread the
+# diff, contradicted themselves or slipped in arithmetic. The gate drops a
+# finding whose quoted line isn't in its part's diff (a misreading quotes
+# what isn't there), and one that walks itself back. The comment says how
+# many it dropped.
+
+# Fewer characters than this can't place a quote in the diff ("}", "rows").
+MIN_QUOTE_CHARS = 6
+# Calibrated on scripts/ai_review_labels.json: they mark 5 of the 7 findings
+# graded "no failure" and 5 other misses, and none of the 13 that held.
+_WALKS_BACK = re.compile(
+    r"\bwait\b\s*[,—–-]|\bactually\b\s*[,—–-]|\bactually it\b|nothing here is a bug|\bnot a bug\b|"
+    r"no concrete (?:fail|input|state)|no failure\b|okay to omit|\b(?:not|un)reachable\b|\blow risk\b|"
+    r"\bacceptable\b\s*[,—–-]|which is fine\b|a future caller|does not fail|doesn'?t fail|downgrad|\?\s*[—–-]",
+    re.I,
+)
+_TRAILS_OFF = re.compile(r"(?:…|\.\.\.)\s*$")
+_DIFF_HEADER = ("diff --git", "index ", "--- ", "+++ ", "@@")
+
+
+def contradicts_itself(defect: str, failure: str) -> bool:
+    """A finding that says it isn't one, or trails off before its failure."""
+    return any(_WALKS_BACK.search(t) or _TRAILS_OFF.search(t) for t in (defect, failure))
+
+
+def _squeeze(text: str) -> str:
+    return " ".join(text.split())
+
+
+def _code_lines(diff: str) -> list[str]:
+    """The diff's code, each line without its +, - or space marker, its spacing squeezed."""
+    return [_squeeze(line[1:] if line[:1] in "+- " else line)
+            for line in diff.splitlines() if not line.startswith(_DIFF_HEADER)]
+
+
+def quote_in(quote: str, code: list[str]) -> bool:
+    """Whether each line of the quote is in the code: markers and spacing
+    aside, and a line cut short with an ellipsis matching as far as it goes."""
+    lines = []
+    for raw in quote.splitlines():
+        line = _squeeze(_TRAILS_OFF.sub("", raw.strip().lstrip("+-")))
+        if line:
+            lines.append(line)
+    if sum(len(line.replace(" ", "")) for line in lines) < MIN_QUOTE_CHARS:
+        return False
+    return all(any(line in c for c in code) for line in lines)
+
+
+def gate(found: list[Finding], diff: str) -> tuple[list[Finding], dict[str, int]]:
+    """The findings the gate lets through, and how many it dropped, by why."""
+    code = _code_lines(diff)
+    kept: list[Finding] = []
+    dropped: dict[str, int] = {}
+    for f in found:
+        if contradicts_itself(f.defect, f.failure):
+            why = "contradicts itself"
+        elif not quote_in(f.quote, code):
+            why = "quote"
+        else:
+            kept.append(f)
+            continue
+        dropped[why] = dropped.get(why, 0) + 1
+    return kept, dropped
 
 
 def _same_place(a: Finding, b: Finding) -> bool:

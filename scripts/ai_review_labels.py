@@ -70,30 +70,37 @@ def label_rounds(pr: int, rounds: list[dict], replies: list[dict]) -> list[dict]
     its round: the latest reply after it, before the next round. ``rounds``
     and ``replies`` carry ``at`` (an ISO time) beside ``text`` or ``body``."""
     parsed = []
+    seen: set[tuple[str, tuple[str, ...]]] = set()
     for r in sorted(rounds, key=lambda r: r["at"]):
         rnd = parse_round(r["text"])
-        if rnd and rnd["findings"] and not any(p["sha"] == rnd["sha"] for p in parsed):
+        if not (rnd and rnd["findings"]):
+            continue
+        # The same round seen again in another version of the comment is one
+        # round; a re-run on the same commit with other findings is its own.
+        key = (rnd["sha"], tuple(f["defect"] for f in rnd["findings"]))
+        if key not in seen:
+            seen.add(key)
             parsed.append({**rnd, "at": r["at"]})
-    labels: dict[tuple[str, int], bool] = {}
+    labels: dict[tuple[int, int], bool] = {}
     for reply in sorted(replies, key=lambda r: r["at"]):
-        answered = [p for p in parsed if p["at"] < reply["at"]]
+        answered = [i for i, p in enumerate(parsed) if p["at"] < reply["at"]]
         if not answered:
             continue
-        sha = answered[-1]["sha"]
         held, not_held = parse_reply(reply["body"])
-        labels.update({(sha, n): True for n in held})
-        labels.update({(sha, n): False for n in not_held})
+        labels.update({(answered[-1], n): True for n in held})
+        labels.update({(answered[-1], n): False for n in not_held})
     return [
-        {"pr": pr, "sha": p["sha"], "kind": p["kind"], **f, "held": labels.get((p["sha"], f["number"]))}
-        for p in parsed
+        {"pr": pr, "sha": p["sha"], "kind": p["kind"], **f, "held": labels.get((i, f["number"]))}
+        for i, p in enumerate(parsed)
         for f in p["findings"]
     ]
 
 
 def keep_causes(found: list[dict], previous: list[dict]) -> list[dict]:
-    """The rebuilt findings with the causes graded by hand in the old file."""
-    causes = {(p["pr"], p["sha"], p["number"]): p.get("cause") for p in previous}
-    return [{**f, "cause": causes.get((f["pr"], f["sha"], f["number"]))} for f in found]
+    """The rebuilt findings with the causes graded by hand in the old file:
+    the same finding (its words too), not just the same number."""
+    causes = {(p["pr"], p["sha"], p["number"], p.get("defect")): p.get("cause") for p in previous}
+    return [{**f, "cause": causes.get((f["pr"], f["sha"], f["number"], f["defect"]))} for f in found]
 
 
 def _gh(*args: str) -> str:

@@ -25,10 +25,10 @@ The owner pages answer 404 until this is set.
 
 ## 3. Set the trade-copy key (after PR 4 is merged)
 
-- [ ] **Run the PowerShell steps** in [docs/deployment.md §11](../docs/deployment.md) to set `OWNER_VAULT_KEY`.
-- [ ] **Save that key in your password manager too.** If it's lost, the stored copy can't be read, but tastytrade still has your full history, so the copy can be rebuilt with a new key.
-- [ ] **Open `/trades` once** to fill the copy, then check its count against tastytrade's history.
-- [ ] **Check the Journal tab:** compare the realized P&L of a few closed trades with tastytrade's own figures.
+- [x] **Run the PowerShell steps** *(done 2026-12-19: `OWNER_VAULT_KEY` is deployed, and the app started with it and reads it)* in [docs/deployment.md §11](../docs/deployment.md) to set `OWNER_VAULT_KEY`.
+- [x] **Save that key in your password manager too.** *(done 2026-12-19)* If it's lost, the stored copy can't be read, but tastytrade still has your full history, so the copy can be rebuilt with a new key.
+- [x] **Open `/trades` once** *(done 2026-12-19: the copy's count matched tastytrade's history)* to fill the copy, then check its count against tastytrade's history.
+- [x] **Check the Journal tab:** *(done 2026-12-19: the owner's export, run through the journal's code, matched tastytrade's totals to the cent, and the page showed the same total)* compare the realized P&L of a few closed trades with tastytrade's own figures.
 
 ## 4. Checks against tastytrade (during any session)
 

@@ -6,7 +6,12 @@ The owner's own transactions are theirs under tastytrade's terms, so a copy
 may be kept; the market's data never is. A sync reads the account's
 transactions from a week before the newest one stored (so a late fee
 correction is seen), adds the new ones and replaces a row only when it was
-stored with estimated fees and tastytrade now sends the final ones. No
+stored with estimated fees and tastytrade now sends the final ones.
+tastytrade, it turns out, flags every transaction's fees as estimated, a
+year-old one too (checked 2026-12-19), and corrects them
+with a weekly "Regulatory fee adjustment", a balance adjustment of a few
+cents that is stored as its own row; so the replacement doesn't fire, and
+the copy still matches tastytrade's history to the cent. No
 connection is held while tastytrade is read. Each stored row keeps the
 account's 1-based number, never the account number, and only the fields
 listed in KEPT. Nothing here goes to a prompt.

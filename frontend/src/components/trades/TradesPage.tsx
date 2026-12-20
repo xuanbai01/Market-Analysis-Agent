@@ -195,7 +195,10 @@ export default function TradesPage() {
   const ownerKey = useOwnerKey();
   const queryClient = useQueryClient();
   useEffect(() => {
-    if (!ownerKey) queryClient.removeQueries({ queryKey: ["owner-trades"] });
+    if (!ownerKey) {
+      queryClient.removeQueries({ queryKey: ["owner-trades"] });
+      queryClient.removeQueries({ queryKey: ["owner-held-to-expiry"] });
+    }
   }, [ownerKey, queryClient]);
   return (
     <div className="mx-auto w-full max-w-screen-xl px-6 py-8 lg:px-8">

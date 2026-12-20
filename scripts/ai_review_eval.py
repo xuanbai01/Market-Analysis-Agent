@@ -112,7 +112,6 @@ def run_parts(c: dict, rules: str, ask, thinking: bool, passes: int) -> dict:
                          + (f" (raised by {f.passes} passes)" if f.passes > 1 else "") for f in outcome.findings],
             "structured": [{"severity": f.severity, "path": f.path, "line": f.line, "defect": f.defect,
                             "failure": f.failure, "passes": f.passes} for f in outcome.findings],
-            "gated": getattr(outcome, "gated", 0),
             "usage": _usage(outcome.usage), "seconds": round(outcome.seconds), "parts": len(outcome.plan.parts),
             "failed": outcome.failed, "docs": outcome.plan.docs, "over_budget": outcome.plan.over_budget}
 

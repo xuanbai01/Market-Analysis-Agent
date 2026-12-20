@@ -642,28 +642,3 @@ def test_totals_that_arent_whole_numbers_count_as_none():
 
 def test_one_review_is_one_review():
     assert "This PR so far: 1 review," in _render()
-
-
-# ── the gate (#159's plan, step 2) ───────────────────────────────────
-
-
-def test_a_review_drops_findings_that_contradict_themselves_and_counts_them():
-    def ask(messages, options):
-        return _answer([_finding(defect="kept"), _finding(defect="hedged", failure="nothing here is a bug")])
-
-    files = [ai_review.split_diff(_file("app/a.py"))[0]]
-    outcome = asker.review(files=files, all_paths=["app/a.py"], title="t", body=None, rules="", ask=ask,
-                           part_chars=1000, max_parts=4, passes=1)
-    assert [f.defect for f in outcome.findings] == ["kept"]
-    assert outcome.gated == 1
-
-
-def test_the_comment_says_what_the_gate_dropped():
-    def body(gated):
-        return ai_review.render_comment(findings=[], riskiest=[], head_sha="abc1234", model="m", parts=1,
-                                        usage=asker.Usage(), plan=None, mode="full", earlier=[], failed=[],
-                                        gated=gated)
-
-    assert "The gate dropped 3 findings that contradicted themselves." in body(3)
-    assert "The gate dropped 1 finding that contradicted itself." in body(1)
-    assert "The gate dropped" not in body(0)

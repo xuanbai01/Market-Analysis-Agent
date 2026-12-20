@@ -26,7 +26,7 @@ from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 
-from ai_review_findings import Finding, gate, merge_duplicates, parse
+from ai_review_findings import Finding, merge_duplicates, parse
 from ai_review_shards import FileDiff, Plan, plan_parts
 
 # A full review's passes; a fix round's diff is small, so one.
@@ -168,7 +168,6 @@ class Outcome:
     riskiest: list[str] = field(default_factory=list)
     failed: list[str] = field(default_factory=list)
     failed_passes: int = 0  # passes that failed over parts that still stand
-    gated: int = 0  # findings the gate dropped: they contradicted themselves
     usage: Usage = field(default_factory=Usage)
     seconds: float = 0.0
 
@@ -281,17 +280,12 @@ def review(*, files: list[FileDiff], all_paths: list[str], title: str, body: str
         else:
             outcome.failed += names
             continue
-        gated = 0
         for r in good:
-            kept, dropped = gate(r.findings)
-            found += kept
-            gated += dropped
+            found += r.findings
             outcome.usage.merge(r.usage)
-        outcome.gated += gated
         print(f"Part {no}/{count}: {len(names)} files, {sum(len(f.text) for f in part):,} chars, "
               f"{len(good)} of {len(mine)} passes, {sum(len(r.findings) for r in good)} findings "
-              f"({sum(r.dropped for r in good)} dropped as malformed, {gated} by the gate), "
-              f"thinking {'on' if good[0].thinking else 'off'}.")
+              f"({sum(r.dropped for r in good)} dropped), thinking {'on' if good[0].thinking else 'off'}.")
         riskiest = next((r.riskiest for r in good if r.riskiest), "")
         if riskiest:
             outcome.riskiest.append(f"Part {no}: {riskiest}")

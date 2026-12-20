@@ -149,7 +149,7 @@ def _left_out(plan: Plan | None, failed: list[str]) -> str:
 def render_comment(*, findings: list[Finding], riskiest: list[str], head_sha: str, model: str, parts: int,
                    usage: Usage, plan: Plan | None, mode: str, earlier: list[dict], failed: list[str],
                    since: str | None = None, passes: int = 1, failed_passes: int = 0,
-                   totals: dict | None = None, gated: int = 0) -> str:
+                   totals: dict | None = None) -> str:
     plural = "part" if parts == 1 else "parts"
     times = f", {passes} passes each" if passes > 1 else ""
     if mode == "incremental" and since:
@@ -179,9 +179,6 @@ def render_comment(*, findings: list[Finding], riskiest: list[str], head_sha: st
     if failed_passes:
         footer += (f" {failed_passes} of {parts * passes} passes failed; the other passes over"
                    " their parts stand.")
-    if gated:
-        # What the gate dropped, so nothing vanishes unseen.
-        footer += f" The gate dropped {gated} finding{'' if gated == 1 else 's'} that contradicted {'itself' if gated == 1 else 'themselves'}."
     so_far = add_totals(totals, usage)
     reviews = f"{so_far['reviews']} review" + ("" if so_far["reviews"] == 1 else "s")
     footer += (f" This PR so far: {reviews}, {so_far['read']:,} tokens read "
@@ -383,7 +380,7 @@ def main() -> int:
                           parts=len(outcome.plan.parts), usage=outcome.usage, plan=outcome.plan, mode=mode,
                           earlier=earlier, failed=outcome.failed, since=state_sha if mode == "incremental" else None,
                           passes=outcome.passes, failed_passes=outcome.failed_passes,
-                          totals=state.get("tokens"), gated=outcome.gated)
+                          totals=state.get("tokens"))
     print(f"Review comment {_post_or_update(body, **post)}.")
     summary = os.environ.get("GITHUB_STEP_SUMMARY")
     if summary:

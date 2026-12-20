@@ -188,37 +188,3 @@ def test_findings_can_be_numbered_on_from_another_list():
     # Lows are numbered on from the others, so a reply's numbers are unique.
     text = findings.render_findings([_f("low", line=9)], start=4)
     assert text.startswith("4. **low**")
-
-
-# ── the gate (#159's plan, step 2) ───────────────────────────────────
-
-
-def _gated(defect="The sum drops rows with a zero value.", failure="rows [0, 5] give 5, not 5 with a zero row."):
-    return findings.Finding("medium", "app/a.py", 2, defect, failure)
-
-
-def test_the_gate_keeps_a_finding_that_stands_by_itself():
-    kept, dropped = findings.gate([_gated()])
-    assert len(kept) == 1 and dropped == 0
-
-
-@pytest.mark.parametrize(
-    ("defect", "failure"),
-    [
-        ("The chart tracks hover by mouse only; nothing here is a bug.", "a keyboard user"),
-        ("A label renders late.", "Only reachable if DIMENSIONS changes; low risk."),
-        ("The order sorts wrongly.", "A position opened later — actually it returns \"same day\" there …"),
-        ("A closure is missed.", "A run at 05:00 UTC, which is fine; but a future caller that caches it would miss it."),
-    ],
-)
-def test_the_gate_drops_a_finding_that_contradicts_itself(defect, failure):
-    kept, dropped = findings.gate([_gated(defect, failure), _gated()])
-    assert len(kept) == 1 and dropped == 1
-
-
-def test_the_self_contradiction_markers_drop_no_real_finding_from_the_labelled_set():
-    # Calibrated on scripts/ai_review_labels.json: none of the 13 that held, most of those with no failure.
-    labels = json.loads((_SCRIPTS / "ai_review_labels.json").read_text(encoding="utf-8"))
-    hits = [lab for lab in labels if findings.contradicts_itself(lab["defect"], lab["failure"])]
-    assert not [lab for lab in hits if lab["held"]]
-    assert sum(lab["cause"] == "no failure" for lab in hits) >= 5

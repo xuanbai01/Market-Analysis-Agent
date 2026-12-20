@@ -92,36 +92,6 @@ def parse(text: str) -> tuple[list[Finding], str, int]:
     return found, str(data.get("riskiest") or "").strip(), dropped
 
 
-# ── the gate (#159's plan, step 2) ───────────────────────────────────
-# Some findings walk themselves back ("nothing here is a bug", "actually it
-# returns …"). The gate drops them, and the comment says how many. Asking
-# the model to quote the line it rests on, trace its failure and hold a
-# stricter severity was tried too, and dropped: over three replays it cut
-# the known misses by a fifth and re-found 1 of 13 real findings a run,
-# against 4 (docs/changelog.md).
-
-# Calibrated on scripts/ai_review_labels.json: they mark 5 of the 7 findings
-# graded "no failure" and 5 other misses, and none of the 13 that held.
-_WALKS_BACK = re.compile(
-    r"\bwait\b\s*[,—–-]|\bactually\b\s*[,—–-]|\bactually it\b|nothing here is a bug|\bnot a bug\b|"
-    r"no concrete (?:fail|input|state)|no failure\b|okay to omit|\b(?:not|un)reachable\b|\blow risk\b|"
-    r"\bacceptable\b\s*[,—–-]|which is fine\b|a future caller|does not fail|doesn'?t fail|downgrad|\?\s*[—–-]",
-    re.I,
-)
-_TRAILS_OFF = re.compile(r"(?:…|\.\.\.)\s*$")
-
-
-def contradicts_itself(defect: str, failure: str) -> bool:
-    """A finding that says it isn't one, or trails off before its failure."""
-    return any(_WALKS_BACK.search(t) or _TRAILS_OFF.search(t) for t in (defect, failure))
-
-
-def gate(found: list[Finding]) -> tuple[list[Finding], int]:
-    """The findings the gate lets through, and how many it dropped."""
-    kept = [f for f in found if not contradicts_itself(f.defect, f.failure)]
-    return kept, len(found) - len(kept)
-
-
 def _same_place(a: Finding, b: Finding) -> bool:
     if a.path != b.path:
         return False

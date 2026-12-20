@@ -642,4 +642,22 @@ Per-PR task checklists for Phases 1–5 are in [tasks/archive-phases-1-5.md](../
     - **Self-check:** graded against itself, it finds 13 of 13.
   - **The replay** (`scripts/ai_review_eval.py`, the Live Eval workflow's `repeat` input) records each finding's fields and can run a review up to three times.
   - **The baseline:** today's review replayed three times re-found 8, 2 and 2 of the 13 real findings, confirmed by hand, so the review is mostly chance. It repeated 26–31 known misses and raised 40–54 new findings a run. The plan's bar now compares averages over three runs rather than asking for 11 of 13.
+- **Step 2 of the review rework, tried and dropped (2026-12-20, `feature/ai-review-gate`):**
+  - **What was tried:** a gate on the review's findings. Each finding quoted the line it rested on, and one whose quote wasn't in its part's diff was dropped. The failure had to trace the input through that line, severities were defined in the prompt, and a finding that walked itself back ("nothing here is a bug", "actually it returns …") was dropped.
+  - **How it did:** replayed three times over #146–#158 against today's review (real findings confirmed by hand):
+
+    | | Today's review | Full gate | Filter only |
+    |---|---|---|---|
+    | Real findings re-found (of 13) | 8, 2, 2 (mean 4) | 1, 1, 0 (mean 0.7) | 4, 5, 3 (mean 4) |
+    | Known misses repeated, a run | mean 29 | mean 23 | mean 28 |
+    | Findings a run | 76–86 | 61–64 | 77–89 |
+
+  - **Why the full gate lost real findings:** the stricter prompt made the model hold back real findings along with the noise. The quote check dropped 2 findings in three runs; the model quotes real lines accurately and still misreads them.
+  - **The filter alone,** on today's prompt, kept the real findings. It drops none of the 13 in the labels, but only 3–7 findings a run, short of the plan's bar of half the known misses. So the owner dropped step 2, and the review is unchanged. The runs are in `scripts/ai_review_replays/` as the record.
+  - **Kept from #160's review:**
+    - `ai_review_labels.py` treats a re-run on one commit with other findings as its own round;
+    - a rebuild carries a hand-graded cause only onto the same finding (by its words too);
+    - `ai_review_eval.py` refuses an unknown `--configs`.
+
+    The labels rebuild identically, all 68 causes kept.
 

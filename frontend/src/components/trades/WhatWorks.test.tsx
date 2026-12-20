@@ -39,6 +39,8 @@ describe("WhatWorks", () => {
     const bars = screen.getAllByTestId("group-bar");
     expect(bars.map((b) => b.getAttribute("data-sign"))).toEqual(["gain", "gain", "loss"]);
     expect(bars.map((b) => parseFloat(b.style.width))).toEqual([50, 10, 40]); // of the cell: +500, +100, −400 against 500
+    // The figure beside it says the same, so screen readers skip the bar (#157's review).
+    expect(bars.every((b) => b.closest('[aria-hidden="true"]') !== null)).toBe(true);
   });
 
   it("marks a group of fewer than 5 positions as a small sample", () => {

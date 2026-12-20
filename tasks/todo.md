@@ -14,7 +14,9 @@ The owner asked what their trades can tell them beyond gains and losses: "what c
 
 1. [x] **Scorecard** (#156): the average win against the average loss, and the win rate those sizes break even at beside the one achieved (bars and a meter); the average per position, profit factor, largest win and loss, longest losing run, and the deepest fall of the running total, with when. A sample under 10 positions says so.
 2. [x] **What works and what doesn't** (`feature/journal-what-works`; #156's low, the break-even label clamped away from its mark near an end, fixed in it too): results grouped by structure, underlying, days to expiry when opened, time held, time of day opened and weekday. Each group shows its trades, win rate, total and average P&L, and a group under 5 trades is marked as a small sample.
-3. [ ] **Habits:** losers held longer than winners; the next trade's size and result after a loss; the share of premium lost on losers against what was made on winners; early exits against expiries; fees on small trades.
+3. [x] **Habits** (`feature/journal-habits`; #157's lows 9 and 11, the bar read aloud and a tie named "the least", fixed in it too): losers held longer than winners; the next trade's size and result after a loss; the share of premium lost on losers against what was made on winners; early exits against expiries; fees on small trades.
+
+- [ ] **What works' time of day on NYSE's half days** (#157's review, low): `openedSession` assumes a 16:00 close, so a fill after a half day's 13:00 close is bucketed "midday" or "afternoon", not "outside regular hours". Options can't open then (13:00, or 13:15 for index options), so only an extended-hours stock fill reaches it. The fix needs the half days in the page: `market_calendar.early_closes` is the backend's list.
 
 ## In progress: the plan after the snapshot fix (2026-12-19)
 

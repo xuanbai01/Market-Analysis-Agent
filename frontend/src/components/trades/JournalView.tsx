@@ -15,6 +15,7 @@ import { EMPTY_SCOPE, type JournalPosition, type JournalScope, type OwnerTrade, 
 import { legLabel } from "../../lib/positions-text";
 import { cents, quantity, tradeTime } from "../../lib/trades-format";
 import { ClosedPositionsChart } from "./ClosedPositionsChart";
+import { Habits } from "./Habits";
 import { JournalSummary } from "./JournalSummary";
 import { RealizedByMonth } from "./RealizedByMonth";
 import { Scorecard } from "./Scorecard";
@@ -120,6 +121,7 @@ export function JournalView({ journal, trades, underlying }: { journal: TradeJou
         </div>
       )}
       <WhatWorks positions={scoped} />
+      <Habits positions={scoped} />
       <label className="mb-3 flex items-center gap-2 font-mono text-[11px] text-strata-dim">
         Show
         <select

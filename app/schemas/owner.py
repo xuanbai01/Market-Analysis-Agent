@@ -168,9 +168,6 @@ class MonthTotal(BaseModel):
     realized: float
 
 
-class UnderlyingTotal(BaseModel):
-    underlying: str
-    realized: float
 
 
 class UnmatchedRow(BaseModel):
@@ -193,6 +190,17 @@ class JournalTotals(BaseModel):
     # The fees inside ``realized``: the closed parts' own, not an open
     # position's entry fees.
     fees: float = 0.0
+
+
+class UnderlyingTotal(BaseModel):
+    """One underlying's part of the journal, built as the whole journal's
+    is, so the page can show what closed on it alone. Listed for every
+    underlying with something closed, in full or in part."""
+
+    underlying: str
+    realized: float
+    months: list[MonthTotal] = Field(default_factory=list)
+    totals: JournalTotals = Field(default_factory=JournalTotals)
 
 
 class TradeJournal(BaseModel):

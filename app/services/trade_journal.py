@@ -319,36 +319,51 @@ class _Journal:
 
     def journal(self) -> TradeJournal:
         links = self._rolls()
-        positions = [self._out(position, links) for position in self.positions.values()]
-        months: dict[str, float] = defaultdict(float)
-        underlyings: dict[str, float] = defaultdict(float)
-        fees = 0.0
-        for position in self.positions.values():
-            if position.unknown:
-                continue  # shown as no P&L: none of it in the totals
-            for month, part, part_fees in position.parts:
-                months[month] += part
-                underlyings[position.underlying] += part
-                fees += part_fees
-        done = [p for p in positions if p.status == "closed"]
-        closed = [p for p in done if p.realized is not None]
-        days = [p.days_held for p in closed if p.days_held is not None]
+        pairs = [(position, self._out(position, links)) for position in self.positions.values()]
+        months, totals = _summary(pairs)
+        by_underlying: dict[str, list[tuple[_Position, JournalPosition]]] = defaultdict(list)
+        for position, out in pairs:
+            by_underlying[position.underlying].append((position, out))
+        underlyings = []
+        for underlying, held in sorted(by_underlying.items()):
+            if all(out.status == "open" for _, out in held):
+                continue  # nothing closed: a page filtered to it says so without a row
+            its_months, its_totals = _summary(held)
+            underlyings.append(UnderlyingTotal(underlying=underlying, realized=its_totals.realized, months=its_months, totals=its_totals))
         return TradeJournal(
-            positions=positions,
-            months=[MonthTotal(month=m, realized=round(v, CENTS)) for m, v in sorted(months.items())],
-            underlyings=[UnderlyingTotal(underlying=u, realized=round(v, CENTS)) for u, v in sorted(underlyings.items())],
-            totals=JournalTotals(
-                realized=round(sum(months.values()), CENTS),
-                closed=len(closed),
-                profitable=sum(1 for p in closed if p.realized is not None and p.realized > 0),
-                partly=sum(1 for p in positions if p.status == "partly_closed" and p.realized is not None),
-                # Closed in full or in part, with no computed P&L.
-                unpriced=sum(1 for p in positions if p.status != "open" and p.realized is None),
-                average_days=round(sum(days) / len(days), 1) if days else None,
-                fees=round(fees, CENTS),
-            ),
+            positions=[out for _, out in pairs],
+            months=months,
+            underlyings=underlyings,
+            totals=totals,
             unmatched=self.unmatched,
         )
+
+
+def _summary(pairs: list[tuple[_Position, JournalPosition]]) -> tuple[list[MonthTotal], JournalTotals]:
+    """Realized P&L by the month each part closed, and the totals beside it,
+    for any set of positions: the whole journal, or one underlying's."""
+    months: dict[str, float] = defaultdict(float)
+    fees = 0.0
+    for position, _ in pairs:
+        if position.unknown:
+            continue  # shown as no P&L: none of it in the totals
+        for month, part, part_fees in position.parts:
+            months[month] += part
+            fees += part_fees
+    outs = [out for _, out in pairs]
+    closed = [p for p in outs if p.status == "closed" and p.realized is not None]
+    days = [p.days_held for p in closed if p.days_held is not None]
+    totals = JournalTotals(
+        realized=round(sum(months.values()), CENTS),
+        closed=len(closed),
+        profitable=sum(1 for p in closed if p.realized is not None and p.realized > 0),
+        partly=sum(1 for p in outs if p.status == "partly_closed" and p.realized is not None),
+        # Closed in full or in part, with no computed P&L.
+        unpriced=sum(1 for p in outs if p.status != "open" and p.realized is None),
+        average_days=round(sum(days) / len(days), 1) if days else None,
+        fees=round(fees, CENTS),
+    )
+    return [MonthTotal(month=m, realized=round(v, CENTS)) for m, v in sorted(months.items())], totals
 
 
 def build_journal(trades: list[OwnerTrade]) -> TradeJournal:

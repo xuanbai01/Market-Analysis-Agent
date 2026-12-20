@@ -610,4 +610,12 @@ Per-PR task checklists for Phases 1–5 are in [tasks/archive-phases-1-5.md](../
   - **Worked out in the page** (`lib/journal-stats.ts`) from the positions closed in full. No server change was needed, since none of these figures needs a partly closed position's splits. `closedInFull` moved there from the chart, so both read one definition. Never stored, never in a prompt.
   - **#152's monthly chart printed the last month's name over the one before it** in the narrow panel ("Jan 20Feb 2026"). A name too close to the last one's is now dropped.
   - **Checked:** a planted upside-down break-even formula and a losing run that a position closed at nothing didn't end both failed tests. In a browser, the fake backend and a made-up 30-position history were checked on desktop and phone widths, with no errors from the page.
+- **What works (2026-12-19, `feature/journal-what-works`)**, the second insight panel:
+  - **The panel:** the positions closed in full, grouped one way at a time by structure, ticker (offered only across tickers), days to expiry when opened, time held, time of day opened (New York, either side of daylight saving) or weekday.
+    - **Each group:** its positions, win rate, total and average. The total is drawn as a bar from a middle line, gains right and losses left, the largest to the edge.
+    - **Order:** groups with a natural order keep it; the rest go best total first.
+    - **Small samples:** a group under 5 positions is marked "small sample". The sentence above names the groups that made the most and the least from those with 5 or more, or says none is big enough.
+  - **Worked out in the page** (`lib/journal-groups.ts`) from the positions, for whatever the underlying filter leaves. Never stored, never in a prompt; facts, no advice.
+  - **#156's low:** the scorecard's break-even label now starts at its mark in the meter's left half and ends at it in the right half, so it stays beside the mark at either end. Before, it was clamped to 12–88% and drifted away from a mark near an end.
+  - **Checked:** planted faults (the time of day read in UTC, groups left unordered) failed four tests. In a browser, the fake backend and a made-up 30-position history with varied expiries and open times were checked on desktop and phone widths.
 

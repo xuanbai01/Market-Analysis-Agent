@@ -8,7 +8,9 @@ Active sprint for the Market Analysis Agent.
 >
 > **Surface shape:** [ADR 0005](../docs/adr/0005-symbol-centric-dashboard.md) — pivot from "click Generate → static report" to **symbol-centric dashboard** (`/symbol/:ticker`) with adaptive layouts. Same backend; new frontend architecture.
 
-## Plan: a less noisy AI review (2026-12-19, waiting on the owner's go-ahead)
+## Done: a less noisy AI review, measured and closed (2026-12-19 to 2026-12-20)
+
+**Outcome:** the review stays as it was. Four changes and one cost cut were measured, and none improved it; what came out is the measuring itself (the labels, the grader, the replays) and reviews skipping their own data files. The details are below and in the changelog.
 
 **Why:** since #146 the DeepSeek review raised 81 findings and 13 held (16%), under docs/workflow.md §8's line of one in five. Over the last five PRs (#154–#158) it was 5 of 40. Each one that misses costs a check against the code and a reply. The 13 that held were mostly test gaps and wording, and none of the 13 PRs had a bug found later.
 
@@ -71,10 +73,24 @@ A change that misses any of these is dropped. A run costs a few cents on `deepse
   - **Full gate:** a quoted line checked against the diff, a traced failure, severities defined, findings that walk themselves back dropped. The stricter prompt made the model hold back real findings with the noise. The quote check itself dropped 2 findings in three runs: the model quotes real lines and misreads them anyway.
   - **Filter only:** the self-contradiction filter on today's prompt. It cost no real findings (none of the 13 in the labels either) but dropped only 3–7 findings a run, far from halving the misses.
   - **Records:** both are kept in `scripts/ai_review_replays/`.
-- [ ] (3) the context;
-- [ ] (4) the intent rule.
+- [x] (3) the context: **tried and dropped** (2026-12-20, the owner's call). Each part got its files' imports, the definitions its added lines used and the types they named (12K characters), and the shared prefix got the library versions.
+  - **What it did:** it removed the misses it could disprove. "`os` isn't imported" came back in 0 of 3 runs, against 3 of 3, and "`average_days` has no default" in 0 of 3, against 2. But the review filled the room with other findings.
+  - **With a cap of 4 findings a part and pass,** both kinds fell together.
 
-After (4), docs/workflow.md §8 and the review's docstring describe what stayed.
+  | | Today's review | Context | Context, cap 4 | One pass |
+  |---|---|---|---|---|
+  | Real findings re-found (of 13) | 4.0 | 3.3 | 2.0 | 1.3 |
+  | Known misses repeated, a run | 29 | 28 | 25 | 17 |
+  | Findings a run | 76–86 | 80–100 | 61–75 | 24–45 |
+  | Tokens read a run | about 760K | about 850K | 835K | 248K |
+- [ ] (4) the intent rule: **not tried.** It restricts the review as step 2 did, and every restriction measured cut real findings along with the noise.
+- [x] **One pass instead of three,** as a cost cut: a third of the tokens and of the findings to answer, but a third of the real findings, at worse odds (about 1 real to 13 misses, against 1 to 7). The owner kept three passes.
+- **What was learned:**
+  - the review holds about one real finding to seven misses, and the same diff gets different findings on every run;
+  - telling it to hold back cuts real findings with the noise, and so does a lower cap;
+  - context removes the misses it disproves, but the review raises others in their place;
+  - so each finding is still checked against the code at the line, and the replies' `Held:`/`Didn't hold:` lines keep the labels growing.
+- **Kept:** the labels, the grader and the replay records (`scripts/ai_review_replays/`, seven files) stay, to measure any later change the same way. The review now skips its own data files (`ai_review_shards.GENERATED_PATTERNS`).
 
 ## In progress: what the trade history shows beyond its total (2026-12-19)
 

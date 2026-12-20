@@ -8,7 +8,8 @@ Write failing tests first. Implement minimum code to pass. Refactor. This is not
 
 - **Backend:** 2371 tests in `tests/` (flat, one `test_<module>.py` per service or router), plus `tests/evals/` — the rubric's unit tests (factuality and attribution, run on every PR) and 7 live golden cases (AAPL, NVDA, RIVN, JPM, KO, XOM, DIS) that call the real LLM and run only with `-m live_llm`, and a live options read for NVDA, SPY and KO (`test_options_read.py`). `tests/conftest.py` provides the async client and the rollback-per-test DB session.
 - **Frontend:** 1062 vitest + Testing Library tests under `frontend/src`, next to the component or helper they cover (`HeroCard.test.tsx`, `lib/format.test.ts`), on happy-dom.
-- **CI** runs both suites, lint and typecheck, and boots the production image (see "When to run tests").
+- **Browser tests:** 3 Playwright tests in `frontend/e2e`, each at a desktop and a phone size (6 runs): the sign-in screen, the trades journal and the options page, drawn by Chromium from the production build with every API call answered by made-up fixtures (`e2e/fixtures.ts`). Each checks what the page shows, then `expectHealthy`: no call left unanswered, no uncaught error, nothing wider than a phone's screen, and no serious or critical axe finding (WCAG 2 A and AA). Their first run found 54 places of text under 4.5:1 contrast and charts and tables a keyboard couldn't scroll (docs/changelog.md).
+- **CI** runs both suites, lint and typecheck, the browser tests, and boots the production image (see "When to run tests").
 - These two counts are the only place the numbers are kept; other docs link here.
 
 ## What to test (by layer)
@@ -50,7 +51,7 @@ The separation makes code review dramatically easier and gives you git history t
 
 - **Pre-commit:** tests for the layer you touched.
 - **Pre-push:** full suite + `ruff check app tests`.
-- **CI on PR:** backend `ruff` + `pytest`; frontend lint, typecheck, vitest and build; a production-image job that builds the Dockerfile and boots it against Postgres (alembic upgrade + `/v1/health`); Gitleaks; and an AI review by DeepSeek in its own workflow (`ai-review.yml`, `scripts/ai_review.py`). It posts one PR comment: a full review in parts when the PR opens, then each push's changes.
+- **CI on PR:** backend `ruff` + `pytest`; frontend lint, typecheck, vitest and build; the browser tests (`Frontend — Browser Tests (Playwright)`, not yet a required check); a production-image job that builds the Dockerfile and boots it against Postgres (alembic upgrade + `/v1/health`); Gitleaks; and an AI review by DeepSeek in its own workflow (`ai-review.yml`, `scripts/ai_review.py`). It posts one PR comment: a full review in parts when the PR opens, then each push's changes.
 - **Before merging a change to report content** (prompts, claims, tools, the thesis): the live golden eval, locally (`uv run pytest -m live_llm tests/evals -s`) or with the **Live Eval** workflow (`gh workflow run live-eval.yml -f provider=deepseek`). It is started by hand because it costs money and calls live providers.
 
 ## Fixtures and test data

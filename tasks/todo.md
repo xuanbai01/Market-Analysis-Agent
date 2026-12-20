@@ -30,7 +30,7 @@ Active sprint for the Market Analysis Agent.
    - [x] **Unscheduled closures:** a dated list in `market_calendar` (`UNSCHEDULED_CLOSURES`), counted as holidays, so the run doesn't key the day before's quotes on a day with no market and the alarm doesn't fire for one. It starts in 2022, when all the calendar's rules hold: 2025-01-09 so far. Deployment §8 has the line: add a closure to the list when NYSE announces one.
    - [x] `/pre-pr-check`, then the AI review loop *(#146)*.
 4. **The owner checks what shipped** (owner; the steps are in `tasks/owner-todo.md` §3–4). Claude can't see tastytrade's values, so these checks are the owner's. A figure that's off comes back as a bug report: the ticker, the figure, and roughly how far off it is in percent.
-   - [ ] `OWNER_VAULT_KEY` (deployment §11), so `/trades` and its Journal work. Then fill the copy, compare its count with tastytrade's history, and check a few closed trades' realized P&L.
+   - [x] `OWNER_VAULT_KEY` (deployment §11), so `/trades` and its Journal work. Then fill the copy, compare its count with tastytrade's history, and check a few closed trades' realized P&L. *(Done 2026-12-19: the count matched, and the Journal's realized total matched tastytrade's to the cent. The Journal's summary became tiles and a chart, #152.)*
    - [ ] `/positions` against tastytrade's app: marks, quantities, Greeks.
    - [ ] The Live switch's bids and asks, the every-expiry open interest, and the IV history panel.
    - [ ] IV30 for QQQ, SPY and NVDA against a broker (within about 2 points), and two strategies in the builder against a broker's analysis tool.
@@ -51,7 +51,7 @@ Dependabot's first scan found 82 open alerts: 8 critical, 31 high, 39 medium and
    - `fastapi` 0.115 → 0.168, which brings Starlette 0.38 → 1.11 (five alerts); `lxml` 5.3 → 6.2; `python-dotenv` 1.0 → 1.2; every sub-library to its latest release.
    - **The image installs the lock's hashed export** (`requirements.txt`), the owner's choice, replacing the Dockerfile's own pin list. Production had differed from the lock on 34 of 65 packages. The two critical alerts (`certifi`, `anyio`) were already fixed live, while Starlette's weren't.
    - **The `no-store` middleware reads `scope["path"]`.** On production's Starlette a crafted Host header dropped the header from owner responses.
-2. [ ] **Frontend, production libraries:**
+2. [x] **Frontend, production libraries** (#149, #150):
    - [x] **React Router 6.30 → 7.18** (`fix/frontend-deps`): seven of the eight alerts. Four of them, the high one among them, are fixed only in 7. Version 8 needs React 19. `react-router-dom` goes, since 7 folds it into `react-router`. No route takes its target from the URL (the sign-in redirect reads router state), so the open-redirect alerts had nothing to work with here. The main chunk is 96.68 KB (was 90.74).
    - [x] **Zod 3 → Zod 4 Mini** (`fix/zod-mini`), a PR of its own (the owner's choice). The main chunk went down to 93.26 KB, and every exported schema parsed as Zod 3 did in a side-by-side run, except two datetime forms Pydantic never writes: Zod 4's standard build adds 13 KB to the main chunk (110 KB, over the 100 KB limit), and Mini's functions shake out what's unused. Four schema files, about 350 calls. The alert (a huge failing array exhausting memory) needs attacker-controlled input to a schema, and ours only check our own backend's answers.
 3. [x] **Development tools** (`chore/dev-tools`; `npm audit` finds nothing in the frontend): Vite 7, Vitest 4, happy-dom 21, ESLint 9 (flat config) and the rest of `frontend/package-lock.json`'s dev alerts, plus `pytest` 9, which needs a newer `pytest-asyncio`. Also `requires-python = ">=3.11.5"`: the lock keeps `soupsieve` 2.10 for Python before 3.11.5 (six alerts) though nothing runs one (3.11.15 locally, 3.11.18 in production, the latest 3.11 in CI). And #150's low: the datetime test covers `SourceSchema` only, not the report schemas that share `IsoDateTime()`.
@@ -230,10 +230,11 @@ If you're picking this up after a gap:
 
 ## Local-dev gotchas (Windows)
 
-A clean checkout on Windows often hits two issues that cost dev hours if not pre-warned:
+A clean checkout on Windows often hits three issues that cost dev hours if not pre-warned:
 
 1. **Native Postgres 18 service collides with Docker's :5432 mapping.** When the Windows `postgresql-x64-18` service is running, Docker's `5432:5432` mapping silently bumps the host port. Check with `docker ps` — if you see `0.0.0.0:5433->5432/tcp`, update `.env`'s `DATABASE_URL` to `localhost:5433`. Alternative: `Stop-Service postgresql-x64-18` to free :5432, then `docker compose down && up -d db`.
 2. **`.env`'s `DATABASE_URL` defaults to whatever the previous user set.** If the alembic / uvicorn stack hangs forever or fails with `ConnectionRefusedError`, check whether the URL points at Neon (`...neon.tech...?sslmode=require`) when you meant local. Neon connections appear in stack traces as `_create_ssl_connection`. Replace with `postgresql+asyncpg://postgres:postgres@localhost:5432/marketdb` for local.
+3. **Windows can reserve port 8000.** Hyper-V and WinNAT hold ranges of ports, picked again at each boot, and on 2026-12-19 one of them was 7987–8086: uvicorn failed with `[Errno 13] ... forbidden by its access permissions` with nothing listening there. Check with `netsh interface ipv4 show excludedportrange protocol=tcp`. For the fake owner backend, use the `fake-owner-api-8600` and `frontend-to-8600` launch configurations (`PORT`, `VITE_BACKEND_URL`).
 
 ## Phase 6 — XBRL Tier 2 (deferred; the 4.8 gate did not ask for it)
 

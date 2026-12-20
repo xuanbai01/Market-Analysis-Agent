@@ -2,6 +2,7 @@
  * Words for the trade journal (tastytrade PR D), written in code from the
  * server's figures: facts about past trades, nothing about what to do next.
  */
+import { type Group, SMALL_GROUP } from "./journal-groups";
 import type { Drawdown, Scorecard } from "./journal-stats";
 import { dateLabel } from "./options-text";
 import type { JournalPosition, TradeJournal } from "./owner-schemas";
@@ -143,6 +144,19 @@ export function edgeSentence(card: Scorecard): string {
     `Your winning positions made ${usd(averageWin)} on average and your losing ones lost ${usd(averageLoss)}, ` +
     `so those sizes break even winning ${percent(breakevenWinRate)} of the time. You won ${percent(card.winRate)}${of}, ${against}.`
   );
+}
+
+const groupFacts = (g: Group, unit: string) => `${signedUsd(g.total)} over ${g.count}${unit} (${percent(g.winRate)} won)`;
+
+/** What Works' headline: the groups that made the most and the least, from
+ * those with enough positions to read (SMALL_GROUP or more). */
+export function groupsSentence(groups: Group[]): string {
+  const readable = groups.filter((g) => !g.small).sort((a, b) => b.total - a.total);
+  if (readable.length === 0) return `No group has ${SMALL_GROUP} positions yet, so one position moves each of these.`;
+  if (readable.length === 1) return `Only ${readable[0].label} has ${SMALL_GROUP} positions or more: ${groupFacts(readable[0], "")}.`;
+  const most = readable[0];
+  const least = readable[readable.length - 1];
+  return `Made the most: ${most.label}, ${groupFacts(most, " positions")}. Made the least: ${least.label}, ${groupFacts(least, " positions")}.`;
 }
 
 /** "1.72": gross wins over gross losses. */

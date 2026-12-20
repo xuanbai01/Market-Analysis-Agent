@@ -44,11 +44,14 @@ function Bar({ part, label, amount, share, color }: { part: "win" | "loss"; labe
 function Meter({ winRate, breakeven }: { winRate: number; breakeven: number }) {
   const above = Math.round(winRate * 100) >= Math.round(breakeven * 100);
   const markPct = breakeven * 100;
-  const labelPct = Math.min(Math.max(markPct, 12), 88); // its label stays inside the panel
+  // The label sits on the side of its mark with room: starting at the mark in
+  // the left half, ending at it in the right half, so it stays beside the mark
+  // and inside the panel at either end.
+  const labelSide = markPct > 50 ? { right: `${100 - markPct}%` } : { left: `${markPct}%` };
   return (
     <div className="font-mono text-[11px]">
       <div className="relative mb-1 h-4 text-strata-dim">
-        <span className="absolute -translate-x-1/2 whitespace-nowrap" style={{ left: `${labelPct}%` }}>
+        <span data-testid="scorecard-breakeven-label" className="absolute whitespace-nowrap" style={labelSide}>
           break-even {Math.round(breakeven * 100)}%
         </span>
       </div>

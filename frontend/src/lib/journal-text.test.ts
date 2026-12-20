@@ -257,8 +257,20 @@ describe("habit words", () => {
         { band: "$500–$2,000", count: 2, feeShare: 7 / 1600 },
         { band: "$2,000–$10,000", count: 1, feeShare: 5 / 2500 },
       ]),
-    ).toBe("Fees were 0.6% of the premium on positions under $500, against 0.2% on $2,000–$10,000.");
-    expect(feesSentence([{ band: "under $500", count: 3, feeShare: 0.0123 }])).toBe("Fees were 1.2% of the premium, every position under $500.");
+    ).toBe("Fees were 0.6% of the premium on positions under $500, against 0.2% on positions of $2,000–$10,000.");
+    expect(feesSentence([{ band: "under $500", count: 3, feeShare: 0.0123 }])).toBe("Fees were 1.2% of the premium; every position was under $500 in size.");
     expect(feesSentence([])).toBeNull();
+  });
+
+  it("names a size band in words whether it's a bound or a range (#158's review)", () => {
+    expect(feesSentence([{ band: "$2,000–$10,000", count: 2, feeShare: 0.005 }])).toBe(
+      "Fees were 0.5% of the premium; every position was $2,000–$10,000 in size.",
+    );
+    expect(
+      feesSentence([
+        { band: "$500–$2,000", count: 2, feeShare: 0.006 },
+        { band: "over $10,000", count: 1, feeShare: 0.001 },
+      ]),
+    ).toBe("Fees were 0.6% of the premium on positions of $500–$2,000, against 0.1% on positions over $10,000.");
   });
 });

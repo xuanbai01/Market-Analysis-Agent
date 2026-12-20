@@ -629,6 +629,7 @@ Per-PR task checklists for Phases 1–5 are in [tasks/archive-phases-1-5.md](../
     - What works' bars are now hidden from screen readers (the figure beside each says the same).
     - A tie on the total among the groups big enough to read is said as a tie, not "made the least".
     - Its time of day on half days goes to `tasks/todo.md`.
+  - **From #158's AI review** (1 of 8 held): the fees sentence read badly for a size band that's a range ("every position $2,000–$10,000", "on positions $500–$2,000"). A range now takes "of", and the one-band sentence says "every position was … in size".
   - **Checked:**
     - Planted faults failed six tests: a position counting as "before" one it closed after, and credit positions measured as debit.
     - In a browser, the fake backend and a made-up 30-position history (debit and credit, expiries and assignments) were checked. On desktop the cards sit two to a row; on a phone they stack, as wide as the Journal.

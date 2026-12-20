@@ -58,7 +58,7 @@ describe("Habits", () => {
   it("says how the positions ended, and what fees took by size", () => {
     render(<Habits positions={HISTORY} />);
     expect(card("habit-exits")).toHaveTextContent("4 of 6 positions were closed before expiry (+$750), 1 expired (−$300) and 1 was assigned (−$450).");
-    expect(card("habit-fees")).toHaveTextContent("Fees were 0.6% of the premium on positions under $500, against 0.2% on $2,000–$10,000.");
+    expect(card("habit-fees")).toHaveTextContent("Fees were 0.6% of the premium on positions under $500, against 0.2% on positions of $2,000–$10,000.");
     expect(bars("habit-fees").map((b) => b.getAttribute("data-row"))).toEqual(["under $500", "$500–$2,000", "$2,000–$10,000"]);
   });
 

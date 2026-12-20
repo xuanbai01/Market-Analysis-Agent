@@ -240,10 +240,12 @@ export function exitsSentence(endings: Ending[]): string {
 export function feesSentence(bands: SizeBand[]): string | null {
   if (bands.length === 0) return null;
   const share = (b: SizeBand) => `${(b.feeShare * 100).toFixed(1)}%`;
-  if (bands.length === 1) return `Fees were ${share(bands[0])} of the premium, every position ${bands[0].band}.`;
+  // "positions under $500", "positions of $500–$2,000": a bound reads as it is, a range takes "of".
+  const sized = (b: SizeBand) => (/^(under|over) /.test(b.band) ? b.band : `of ${b.band}`);
+  if (bands.length === 1) return `Fees were ${share(bands[0])} of the premium; every position was ${bands[0].band} in size.`;
   const small = bands[0];
   const large = bands[bands.length - 1];
-  return `Fees were ${share(small)} of the premium on positions ${small.band}, against ${share(large)} on ${large.band}.`;
+  return `Fees were ${share(small)} of the premium on positions ${sized(small)}, against ${share(large)} on positions ${sized(large)}.`;
 }
 
 /** "1.72": gross wins over gross losses. */

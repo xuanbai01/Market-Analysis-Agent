@@ -61,7 +61,8 @@ function Pair({ p, name, lo, hi }: { p: HeldPosition; name: string; lo: number; 
   const line = kind === "early" ? GAIN : kind === "holding" ? LOSS : NEUTRAL;
   const [from, to] = [at(Math.min(p.realized, p.held)), at(Math.max(p.realized, p.held))];
   const marker = "absolute top-1/2 h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full";
-  const sub = [p.closed_on ? `closed ${dateLabel(p.closed_on)}` : null, `expired ${dateLabel(p.expiry)} at $${p.settle.toFixed(2)}`]
+  // Whose price: the underlying's close on the expiry day, not the option's.
+  const sub = [p.closed_on ? `closed ${dateLabel(p.closed_on)}` : null, `expiry ${dateLabel(p.expiry)}, ${p.underlying} at $${p.settle.toFixed(2)}`]
     .filter(Boolean)
     .join(" · ");
   return (

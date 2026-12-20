@@ -51,6 +51,8 @@ describe("HeldToExpiryView", () => {
     const rows = screen.getAllByTestId("held-row");
     expect(rows.map((r) => r.getAttribute("data-id"))).toEqual(["order-2", "order-1", "order-3"]);
     expect(rows[0]).toHaveTextContent("AMD short call");
+    // The price is the underlying's on the expiry day, and says so.
+    expect(rows[0]).toHaveTextContent("closed Nov 2 · expiry Nov 20, AMD at $150.00");
     expect(rows[0]).toHaveTextContent("+$120.00");
     expect(rows[0]).toHaveTextContent("+$300.00");
     expect(rows[0]).toHaveTextContent("−$180.00");

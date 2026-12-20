@@ -61,6 +61,19 @@ describe("Scorecard", () => {
     expect(stat("stat-drawdown")).toHaveTextContent("from a high on Mar 9 to Mar 12");
   });
 
+  it("keeps the break-even label beside its mark, even near an end (#156's review)", () => {
+    // Wins average $10 and losses $190: these sizes break even winning 95% of the time.
+    render(<Scorecard positions={[position("a", 10, "2026-03-02"), position("b", -190, "2026-03-03")]} />);
+    const label = screen.getByTestId("scorecard-breakeven-label");
+    expect(parseFloat(label.style.right)).toBeCloseTo(5, 6); // its right edge on the mark
+    expect(label.style.left).toBe("");
+  });
+
+  it("starts the label at its mark when the mark is in the left half", () => {
+    render(<Scorecard positions={HISTORY} />);
+    expect(parseFloat(screen.getByTestId("scorecard-breakeven-label").style.left)).toBeCloseTo((116 / 416) * 100, 6);
+  });
+
   it("says so when the sample is small", () => {
     render(<Scorecard positions={HISTORY.slice(0, 4)} />);
     expect(screen.getByTestId("scorecard")).toHaveTextContent("4 positions closed in full: few enough that one position moves these figures");

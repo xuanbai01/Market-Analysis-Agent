@@ -189,3 +189,19 @@ Each entry has three parts:
 **Rule:**
 - A fixture, a doc, a commit message or a PR is public: its numbers are made up, never the owner's, however handy the real ones are.
 - Before pushing a branch that touched the owner's pages, grep its diff for the figures the session has seen.
+
+### An LLM reviewer's noise doesn't yield to rules, context or caps
+
+**Date:** 2026-12-20
+**Context:** the plan for a less noisy AI review (#159): 13 of 81 findings held on #146–#158, and four measured changes followed.
+**Mistake:** the plan assumed a replay would reproduce a review's findings (keep 11 of 13), and that telling the model to hold back, or showing it more, would cut the noise.
+- **Variance:** three identical replays re-found 8, 2 and 2 of the 13 real findings.
+- **Restriction:** the stricter prompt kept 0.7 of them.
+- **Context:** context removed the misses it could disprove, and the review raised others in their place.
+- **Caps and passes:** a lower cap and fewer passes cut real findings in step with the noise.
+
+**Rule:**
+- Judge a review change on averages over several replays, with real-finding matches confirmed by hand. One run is one draw.
+- Expect any restriction to cost real findings.
+- Keep checking every finding at the line, and keep the `Held:`/`Didn't hold:` lines, since they are the labels the next measurement needs.
+

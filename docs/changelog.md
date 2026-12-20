@@ -660,4 +660,11 @@ Per-PR task checklists for Phases 1–5 are in [tasks/archive-phases-1-5.md](../
     - `ai_review_eval.py` refuses an unknown `--configs`.
 
     The labels rebuild identically, all 68 causes kept.
+- **Step 3 of the review rework, and one pass, measured; the rework closed (2026-12-20, `feature/ai-review-context`):**
+  - **What was tried:** each review part got the code it leaned on: its files' imports, the definitions its added lines used (Python by `ast`, TypeScript by declaration) and the types they named, within 12K characters. The shared prefix got the library versions.
+  - **What it did:** it removed the misses it could disprove. "`os` isn't imported" came back in 0 of 3 replays, against 3 of 3, and "`average_days` has no default" in 0 of 3, against 2. But the review filled the room with other findings, and the server's types stayed out of a frontend part's reach. So the repeated misses held at 28 a run, against 29, with real findings at 3.3 of 13, against 4.
+  - **With at most 4 findings a part and pass,** both fell together: 2.0 real findings and 25 misses.
+  - **One pass instead of three** read a third of the tokens and left a third of the findings to answer, but re-found 1.3 of 13 real findings, at worse odds (about 1 to 13, against 1 to 7).
+  - **The owner dropped step 3 and kept three passes.** Step 4, a rule for intended behaviour, wasn't tried: it restricts the review as step 2 did, and every restriction measured cut real findings with the noise.
+  - **What stays:** the review is as it was, except that it now skips its own data files (`scripts/ai_review_labels.json`, `scripts/ai_review_replays/*`), which cost about 600K tokens on #161. The labels, the grader and the seven replay records stay, to measure a later change the same way. docs/workflow.md §8 says what to expect.
 

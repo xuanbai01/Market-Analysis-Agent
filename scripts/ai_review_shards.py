@@ -20,6 +20,8 @@ from dataclasses import dataclass, field
 GENERATED_PATTERNS = (
     "uv.lock", "*/uv.lock", "package-lock.json", "*/package-lock.json", "*.snap",
     "*.png", "*.jpg", "*.jpeg", "*.gif", "*.webp", "*.ico", "*.pdf", "*.woff", "*.woff2",
+    # The review's own labels and replay records: data, about 600K tokens on #161.
+    "scripts/ai_review_labels.json", "scripts/ai_review_replays/*",
 )
 # Markdown that holds rules a change can break; other Markdown is prose.
 RULE_DOCS = ("CLAUDE.md", "docs/security.md", "docs/adr/*.md")

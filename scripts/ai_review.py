@@ -56,6 +56,7 @@ from ai_review_ask import (
     Usage,
     review,
 )
+from ai_review_context import library_versions, part_context
 from ai_review_findings import (
     Finding,
     describe_earlier,
@@ -262,6 +263,19 @@ def _file_at(sha: str, path: str) -> str:
     return result.stdout if result.returncode == 0 else ""
 
 
+def head_reader(sha: str):
+    """Files as of commit ``sha``, each read from git once: the code a part
+    leans on (ai_review_context) reads the same few modules many times."""
+    cache: dict[str, str] = {}
+
+    def read(path: str) -> str:
+        if path not in cache:
+            cache[path] = _file_at(sha, path)
+        return cache[path]
+
+    return read
+
+
 def _ask_deepseek(messages: list[dict[str, str]], options: dict, *, key: str, model: str,
                   base_url: str) -> dict:
     try:
@@ -363,13 +377,15 @@ def main() -> int:
 
     # The base commit's rules: a PR doesn't get to weaken what it is judged by.
     rules = project_rules(_file_at(base, "CLAUDE.md"))
+    read = head_reader(head)
     outcome = review(files=files, all_paths=pr_paths, title=pr["title"], body=pr.get("body"), rules=rules,
                      ask=lambda messages, options: _ask_deepseek(messages, options, key=key, model=model,
                                                                  base_url=base_url),
                      part_chars=PART_CHARS, max_parts=MAX_PARTS,
                      passes=FULL_PASSES if mode == "full" else FIX_PASSES,
                      thinking=(os.environ.get("AI_REVIEW_THINKING") or "").lower() == "low",
-                     earlier=earlier_text, changed=changed)
+                     earlier=earlier_text, changed=changed,
+                     context=lambda part: part_context(part, read), versions=library_versions(read))
     print(f"{mode.capitalize()} review: {len(outcome.findings)} findings in {len(outcome.plan.parts)} parts, "
           f"{outcome.seconds:.0f} s; {outcome.usage.line()}.")
     if len(outcome.failed) == sum(len(p) for p in outcome.plan.parts):

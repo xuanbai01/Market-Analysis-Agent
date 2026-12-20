@@ -154,13 +154,15 @@ async def test_held_to_expiry_reads_the_copy_without_syncing(
 
     monkeypatch.setattr(owner_router, "list_trades", list_trades)
     monkeypatch.setattr(hte, "fetch_prices", lambda _symbol, _start: hte.Prices(closes={date(2026, 12, 18): 178.0}))
-    resp = await ac.get("/v1/owner/trades/held-to-expiry")
+    try:
+        resp = await ac.get("/v1/owner/trades/held-to-expiry")
+    finally:
+        hte.reset()  # the history it kept stays out of other tests, pass or fail
     assert resp.status_code == 200 and resp.headers["Cache-Control"] == "no-store"
     (position,) = resp.json()["positions"]
     # Sold for 480, bought back for 200; held, the call ends 3 in the money.
     assert (position["realized"], position["held"], position["settle"]) == (280.0, 180.0, 178.0)
     assert calls.synced == 0
-    hte.reset()
 
 
 async def test_held_to_expiry_without_the_vault_key_is_a_503(client: tuple[AsyncClient, _Calls]) -> None:

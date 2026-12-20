@@ -102,6 +102,8 @@ async def test_an_expiry_still_ahead_is_not_yet_and_asks_yahoo_nothing(monkeypat
     [
         # 3 pm New York on the expiry day: the session is still open.
         (datetime(2026, 12, 18, 20, tzinfo=UTC), {DEC18: 170.0}, "not_yet"),
+        # 4:10 pm: the bar may still hold the last trade, not the closing auction's price.
+        (datetime(2026, 12, 18, 21, 10, tzinfo=UTC), {DEC18: 170.0}, "not_yet"),
         # 4:30 pm, Yahoo's bar for the day not out yet.
         (datetime(2026, 12, 18, 21, 30, tzinfo=UTC), {}, "not_yet"),
         (datetime(2026, 12, 18, 21, 30, tzinfo=UTC), {DEC18: 170.0}, "positions"),
@@ -148,6 +150,14 @@ async def test_a_split_after_the_open_puts_the_close_in_the_position_s_terms(
     (p,) = result.positions
     assert p.settle == pytest.approx(settle)
     assert p.held == pytest.approx(-2500.0 + 100 * max(settle - 1000, 0))
+
+
+async def test_a_split_after_the_expiry_puts_the_close_back_too(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Yahoo's close for 17 May 2024 comes back a tenth after June's 10-for-1.
+    expiry = date(2024, 5, 17)
+    _yahoo(monkeypatch, {"NVDA": hte.Prices(closes={expiry: 92.0}, splits=((date(2024, 6, 10), 10.0),))})
+    (p,) = (await _held(_long_call("2024-05-01", "2024-05-10", "2024-05-17", 900, 2500.0, 3000.0))).positions
+    assert p.settle == pytest.approx(920.0) and p.held == pytest.approx(-2500.0 + 2000.0)
 
 
 async def test_a_split_before_the_open_changes_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -235,12 +245,22 @@ class YFRateLimitError(Exception):
     """Named as yfinance's is: the module goes by the class's name."""
 
 
-async def test_a_rate_limit_stops_the_read(monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_a_rate_limit_pauses_every_read_for_a_while(monkeypatch: pytest.MonkeyPatch) -> None:
+    clock = _Clock()
+    monkeypatch.setattr(hte, "_clock", clock)
     trades = [*_vertical(underlying="AAA", order=100), *_vertical(underlying="BBB", order=110), *_vertical(underlying="CCC", order=120)]
     yahoo = _yahoo(monkeypatch, {"AAA": YFRateLimitError("Too Many Requests. Rate limited. Try after a while.")})
     result = await _held(trades)
     assert [s for s, _ in yahoo.calls] == ["AAA"]
     assert [o.reason for o in result.left_out] == [hte.THROTTLED] * 3
+    # The next visit asks Yahoo nothing, about the other tickers either.
+    clock.now += 60
+    assert [o.reason for o in (await _held(trades)).left_out] == [hte.THROTTLED] * 3
+    assert len(yahoo.calls) == 1
+    # After the pause Yahoo is asked again: still throttling, so once.
+    clock.now += 15 * 60
+    await _held(trades)
+    assert [s for s, _ in yahoo.calls] == ["AAA", "AAA"]
 
 
 async def test_a_close_that_overflows_is_left_out_not_sent_as_null(monkeypatch: pytest.MonkeyPatch) -> None:

@@ -27,7 +27,8 @@ first traded (not the day: Yahoo needn't learn when each trade began). Kept
 in memory 6 hours; reused only when it holds every close the read needs,
 each read after that session closed, so an intraday bar never passes for a
 close and a close Yahoo posts later is read again. A failure is kept 15
-minutes, and a rate limit stops the read. On this module's thread, one call
+minutes, and a rate limit stops every read for 15. A close counts from 30
+minutes after the bell, once Yahoo has replaced the last trade with it. On this module's thread, one call
 at a time, under a deadline, at most ``MAX_FETCHES`` a read (kept ones
 don't count, so a long history fills in over a few visits). Never through
 the prices route, whose ingest would store a list of every ticker traded.
@@ -45,7 +46,7 @@ import time
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 
 from app.core.observability import log_external_call
 from app.schemas.owner import (
@@ -76,6 +77,9 @@ KEPT_AT_MOST = 64
 CENTS = 2
 SETTLE_PLACES = 4
 RATE_LIMITED = "YFRateLimitError"
+# Right after the bell Yahoo's daily bar holds the last trade; the closing
+# auction's price replaces it a few minutes later.
+CLOSE_POSTED = timedelta(minutes=30)
 
 NOT_CLOSED = "its expiry hasn't closed yet"
 CLOSE_NOT_OUT = "the expiry day's close isn't out yet"
@@ -143,12 +147,13 @@ def _clock() -> float:
 _EXECUTOR = ThreadPoolExecutor(max_workers=1, thread_name_prefix="held-to-expiry")
 _kept: dict[str, _Kept] = {}  # by Yahoo's ticker
 _lock = asyncio.Lock()
+_paused_until = 0.0  # after a rate limit, no Yahoo call until then (monotonic)
 
 
 def reset() -> None:
     """Forget what's kept (tests)."""
-    global _kept, _lock
-    _kept, _lock = {}, asyncio.Lock()
+    global _kept, _lock, _paused_until
+    _kept, _lock, _paused_until = {}, asyncio.Lock(), 0.0
 
 
 def _yahoo_symbol(underlying: str) -> str:
@@ -203,10 +208,15 @@ def _leg_value(leg: JournalLeg, settle: float) -> float:
     return leg.quantity * SHARES_PER_CONTRACT * intrinsic
 
 
+def _posted(day: date) -> datetime:
+    """When Yahoo's bar for ``day`` holds the official close."""
+    return mc.session_close(day) + CLOSE_POSTED
+
+
 def _close(kept: _Kept, day: date) -> float | None:
-    """The close for ``day``, if the history was read after that session
-    closed: before, the last bar is an intraday price."""
-    if kept.prices is None or kept.fetched_at < mc.session_close(day):
+    """The close for ``day``, if the history was read once Yahoo had posted
+    it: before, the last bar is an intraday price or the last trade."""
+    if kept.prices is None or kept.fetched_at < _posted(day):
         return None
     return kept.prices.closes.get(day)
 
@@ -265,6 +275,7 @@ async def _histories(
 ) -> tuple[dict[str, _Kept], dict[str, str], dict[str, int]]:
     """Each wanted ticker's history from its start, kept or fetched: (found,
     the reason for each that wasn't, counts for the log)."""
+    global _paused_until
     found: dict[str, _Kept] = {}
     failed: dict[str, str] = {}
     counts = {"kept": 0, "fetched": 0, "failed": 0, "deferred": 0}
@@ -282,6 +293,8 @@ async def _histories(
                     found[symbol] = kept
                 continue
             left = deadline - _clock()
+            if stop is None and _clock() < _paused_until:
+                stop = THROTTLED
             reason = stop or (TOO_MANY if counts["fetched"] + counts["failed"] >= MAX_FETCHES else None)
             if reason is None and left <= 0:
                 reason = stop = TOO_SLOW
@@ -298,8 +311,9 @@ async def _histories(
                 continue
             except _Unreadable as exc:
                 reason = THROTTLED if exc.args[:1] == (RATE_LIMITED,) else UNREADABLE
-                if reason == THROTTLED:
+                if reason == THROTTLED:  # every read pauses, not just this one
                     stop = THROTTLED
+                    _paused_until = _clock() + FAILED_KEEP_SECONDS
             if prices is None or not prices.closes:
                 failed[symbol] = reason or NO_PRICES
                 counts["failed"] += 1
@@ -327,6 +341,8 @@ async def held_to_expiry(journal: TradeJournal, now: datetime | None = None) -> 
             result.left_out.append(HeldOut(id=position.id, underlying=position.underlying, expiry=expiry, reason=reason or ""))
         elif now < mc.session_close(expiry):
             result.not_yet.append(HeldOut(id=position.id, underlying=position.underlying, expiry=expiry, reason=NOT_CLOSED))
+        elif now < _posted(expiry):
+            result.not_yet.append(HeldOut(id=position.id, underlying=position.underlying, expiry=expiry, reason=CLOSE_NOT_OUT))
         else:
             waiting.append((position, expiry))
 

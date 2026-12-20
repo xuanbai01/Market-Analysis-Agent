@@ -90,7 +90,7 @@ describe("HeldToExpiryView", () => {
     view({ positions: [...POSITIONS, expired, shares] });
     // Shares aren't an option position: not counted either way.
     expect(screen.getByTestId("held-others")).toHaveTextContent(
-      "Not compared, as held already: 1 option position that expired, was assigned or exercised, or ended in parts.",
+      "1 option position that expired, was assigned or exercised, or ended in parts: held already",
     );
     view({ positions: [...POSITIONS, expired, { ...expired, id: "order-10" }], underlying: "NVDA" });
     expect(screen.getAllByTestId("held-others")[1]).toHaveTextContent("2 option positions that expired, were assigned");

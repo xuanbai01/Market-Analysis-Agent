@@ -186,16 +186,16 @@ export function HeldToExpiryView({ data, pending, error, positions, underlying }
           )}
         </>
       )}
-      {heldAlready > 0 && (
-        <p data-testid="held-others" className="mt-3 text-xs text-strata-dim">
-          Not compared, as held already: {heldAlready} option position{heldAlready === 1 ? "" : "s"} that expired,{" "}
-          {heldAlready === 1 ? "was" : "were"} assigned or exercised, or ended in parts.
-        </p>
-      )}
-      {notCompared.length > 0 && (
+      {(heldAlready > 0 || notCompared.length > 0) && (
         <div data-testid="held-not-compared" className="mt-3 text-xs text-strata-dim">
           <p>Not compared:</p>
           <ul className="mt-1 list-inside list-disc">
+            {heldAlready > 0 && (
+              <li data-testid="held-others">
+                {heldAlready} option position{heldAlready === 1 ? "" : "s"} that expired, {heldAlready === 1 ? "was" : "were"} assigned or
+                exercised, or ended in parts: held already
+              </li>
+            )}
             {notCompared.map((o) => (
               <li key={o.id}>{outLabel(o, byId)}</li>
             ))}

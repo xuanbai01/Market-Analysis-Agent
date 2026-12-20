@@ -50,7 +50,17 @@ export function RealizedByMonth({ months, width = DEFAULT_WIDTH, height = DEFAUL
   const yOf = (v: number) => PAD_TOP + (1 - (v - yLo) / (yHi - yLo || 1)) * (plotBottom - PAD_TOP);
   const zero = yOf(0);
 
-  const labelEvery = Math.max(1, Math.ceil((8 * CHAR_W + 8) / slot));
+  const labelW = 8 * CHAR_W + 8; // "Nov 2026" and a gap
+  const labelEvery = Math.max(1, Math.ceil(labelW / slot));
+  // Under its bar, but kept inside the chart: an end month's name isn't cut off.
+  const labelX = (i: number) => {
+    const half = (monthLabel(months[i].month).length * CHAR_W) / 2;
+    return Math.min(Math.max(xAt(i), half + 2), W - half - 2);
+  };
+  const last = months.length - 1;
+  // Every labelEvery-th month is named, and the last always is: a name too
+  // close to the last one's is dropped rather than printed over it.
+  const named = (i: number) => i === last || (i % labelEvery === 0 && labelX(last) - labelX(i) >= labelW);
   const hovered = hover === null ? null : months[hover];
   const hoverLeftPct = hover === null ? 0 : (xAt(hover) / W) * 100;
 
@@ -83,18 +93,13 @@ export function RealizedByMonth({ months, width = DEFAULT_WIDTH, height = DEFAUL
           />
         ))}
         <line data-testid="realized-zero-line" x1={padLeft} x2={W - PAD_RIGHT} y1={zero} y2={zero} stroke={ZERO_LINE} strokeWidth={1} />
-        {months.map((m, i) => {
-          if (i % labelEvery !== 0 && i !== months.length - 1) return null;
-          const label = monthLabel(m.month);
-          const half = (label.length * CHAR_W) / 2;
-          // Under its bar, but kept inside the chart: an end month's name isn't cut off.
-          const x = Math.min(Math.max(xAt(i), half + 2), W - half - 2);
-          return (
-            <text key={m.month} data-testid="realized-month" x={x} y={height - 6} textAnchor="middle" fill={AXIS_TEXT} style={LABEL_STYLE}>
-              {label}
+        {months.map((m, i) =>
+          named(i) ? (
+            <text key={m.month} data-testid="realized-month" x={labelX(i)} y={height - 6} textAnchor="middle" fill={AXIS_TEXT} style={LABEL_STYLE}>
+              {monthLabel(m.month)}
             </text>
-          );
-        })}
+          ) : null,
+        )}
         {months.map((m, i) => (
           <rect
             key={m.month}

@@ -26,15 +26,23 @@ describe("RealizedByMonth", () => {
   });
 
   it("keeps the end months' names inside a narrow chart", () => {
-    render(<RealizedByMonth months={MONTHS} width={150} />);
+    render(<RealizedByMonth months={MONTHS} width={160} />);
     const labels = screen.getAllByTestId("realized-month");
     expect(labels.map((t) => t.textContent)).toEqual(["Sep 2026", "Nov 2026"]);
     for (const t of labels) {
       const half = ((t.textContent ?? "").length * 6.7) / 2;
       const x = Number(t.getAttribute("x"));
       expect(x - half).toBeGreaterThanOrEqual(0);
-      expect(x + half).toBeLessThanOrEqual(150);
+      expect(x + half).toBeLessThanOrEqual(160);
     }
+  });
+
+  it("never prints the last month's name over the one before it", () => {
+    const four = [...MONTHS, { month: "2026-12", realized: 40 }];
+    render(<RealizedByMonth months={four} width={250} />);
+    const xs = screen.getAllByTestId("realized-month").map((t) => Number(t.getAttribute("x")));
+    expect(screen.getAllByTestId("realized-month").at(-1)?.textContent).toBe("Dec 2026"); // the last month keeps its name
+    for (let i = 1; i < xs.length; i++) expect(xs[i] - xs[i - 1]).toBeGreaterThanOrEqual(8 * 6.7 + 8);
   });
 
   it("draws nothing with no closed month", () => {

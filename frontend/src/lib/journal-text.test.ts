@@ -1,6 +1,20 @@
 import { describe, expect, it } from "vitest";
 
-import { averageHeld, endingLabel, heldLabel, lossSplit, monthLabel, nothingClosed, positionName, summaryTiles } from "./journal-text";
+import type { Scorecard } from "./journal-stats";
+import {
+  averageHeld,
+  drawdownLabel,
+  edgeSentence,
+  endingLabel,
+  heldLabel,
+  lossSplit,
+  monthLabel,
+  nothingClosed,
+  positionName,
+  profitFactorLabel,
+  streakLabel,
+  summaryTiles,
+} from "./journal-text";
 import type { JournalPosition, TradeJournal } from "./owner-schemas";
 
 const base: JournalPosition = {
@@ -121,5 +135,48 @@ describe("summary tiles", () => {
       lost: 2,
       even: 1,
     });
+  });
+});
+
+const card = (over: Partial<Scorecard>): Scorecard => ({
+  count: 10, wins: 4, losses: 6, even: 0, averageWin: 300, averageLoss: 116, breakevenWinRate: 116 / 416, winRate: 0.4,
+  perTrade: 50.4, profitFactor: 1.72, largestWin: null, largestLoss: null, longestLosingStreak: 3,
+  drawdown: { amount: 330, from: "2026-03-09", to: "2026-03-12" }, ...over,
+});
+
+describe("scorecard words", () => {
+  it("sets the average sizes against the win rate they need, and the one achieved", () => {
+    expect(edgeSentence(card({}))).toBe(
+      "Your winning positions made $300 on average and your losing ones lost $116, so those sizes break even winning 28% of the time. You won 40%, 12 points above it.",
+    );
+    expect(edgeSentence(card({ winRate: 0.2 }))).toMatch(/You won 20%, 8 points below it\.$/);
+    expect(edgeSentence(card({ winRate: 0.28 }))).toMatch(/You won 28%, right at it\.$/);
+  });
+
+  it("says the win rate is of the positions that won or lost when some came out even", () => {
+    expect(edgeSentence(card({ even: 2 }))).toMatch(/You won 40% of the 10 that won or lost, 12 points above it\.$/);
+  });
+
+  it("says when nothing lost, or nothing won", () => {
+    expect(edgeSentence(card({ count: 3, wins: 3, losses: 0, averageLoss: null, breakevenWinRate: null, winRate: 1 }))).toBe(
+      "None of the 3 positions closed at a loss.",
+    );
+    expect(edgeSentence(card({ count: 1, wins: 0, losses: 1, averageWin: null, breakevenWinRate: null, winRate: 0 }))).toBe(
+      "None of the 1 position closed at a profit.",
+    );
+    expect(edgeSentence(card({ count: 2, wins: 0, losses: 0, even: 2, averageWin: null, averageLoss: null, breakevenWinRate: null, winRate: 0 }))).toBe(
+      "All 2 positions closed at exactly nothing.",
+    );
+  });
+
+  it("labels the profit factor, the losing run and the deepest fall", () => {
+    expect(profitFactorLabel(1.7234)).toBe("1.72");
+    expect(profitFactorLabel(null)).toBe("no losses");
+    expect(streakLabel(3)).toBe("3 in a row");
+    expect(streakLabel(1)).toBe("1");
+    expect(streakLabel(0)).toBe("none");
+    expect(drawdownLabel({ amount: 330, from: "2026-03-09", to: "2026-03-12" })).toEqual({ value: "$330", sub: "from a high on Mar 9 to Mar 12" });
+    expect(drawdownLabel({ amount: 150, from: null, to: "2026-03-04" })).toEqual({ value: "$150", sub: "from the start to Mar 4" });
+    expect(drawdownLabel({ amount: 0, from: null, to: null })).toEqual({ value: "none", sub: "the running total never fell from a high" });
   });
 });

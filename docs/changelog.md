@@ -600,4 +600,14 @@ Per-PR task checklists for Phases 1–5 are in [tasks/archive-phases-1-5.md](../
   - **Where the figures come from:** a picked ticker's months and totals are the server's (`underlyings[].totals` and `.months`, the backend half). A ticker with nothing closed isn't listed there and says "Nothing closed yet." with no empty charts. An unmatched row goes with its trade's underlying; one whose trade isn't in the list shows in every view.
   - **#153's aside:** fees on positions exactly even before fees read "on top of breaking even before fees", not "a $0 loss".
   - **Checked:** a page test with two tickers covers All, each ticker and one with only an open position. In a browser, the fake backend, with the backend half's files borrowed for the run, showed each ticker's own figures and charts.
+- **The journal's scorecard (2026-12-19, `feature/journal-scorecard`)**, the first of the three insight panels (`tasks/todo.md`):
+  - **The owner's question:** what their trades show beyond gains and losses.
+  - **The panel:** under the tiles, following the underlying filter. It shows:
+    - the average win against the average loss, as two bars to one scale;
+    - the win rate those sizes break even at (average loss ÷ (average win + average loss)) against the one achieved, as a meter with the break-even mark, plus a sentence written in code;
+    - the average per position, the profit factor, the largest win and loss (each named), the longest losing run (a position closed at exactly nothing ends it), and the deepest fall of the running total from a high, with when.
+    - Under 10 positions, it says one position moves these figures.
+  - **Worked out in the page** (`lib/journal-stats.ts`) from the positions closed in full. No server change was needed, since none of these figures needs a partly closed position's splits. `closedInFull` moved there from the chart, so both read one definition. Never stored, never in a prompt.
+  - **#152's monthly chart printed the last month's name over the one before it** in the narrow panel ("Jan 20Feb 2026"). A name too close to the last one's is now dropped.
+  - **Checked:** a planted upside-down break-even formula and a losing run that a position closed at nothing didn't end both failed tests. In a browser, the fake backend and a made-up 30-position history were checked on desktop and phone widths, with no errors from the page.
 

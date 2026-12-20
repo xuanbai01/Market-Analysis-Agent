@@ -2,6 +2,7 @@
  * Words for the trade journal (tastytrade PR D), written in code from the
  * server's figures: facts about past trades, nothing about what to do next.
  */
+import type { Drawdown, Scorecard } from "./journal-stats";
 import { dateLabel } from "./options-text";
 import type { JournalPosition, TradeJournal } from "./owner-schemas";
 import { signedUsd, usd } from "./positions-text";
@@ -124,4 +125,40 @@ export function summaryTiles(totals: TradeJournal["totals"], split: LossSplit): 
 export function nothingClosed(totals: TradeJournal["totals"]): string {
   if (totals.unpriced > 0) return `${totals.unpriced} position${plural(totals.unpriced)} closed without a computed P&L.`;
   return "Nothing closed yet.";
+}
+
+const percent = (share: number) => `${Math.round(share * 100)}%`;
+
+/** The scorecard's headline: the average win and loss, the win rate those
+ * sizes break even at, and the win rate achieved beside it. */
+export function edgeSentence(card: Scorecard): string {
+  const { count, wins, losses, averageWin, averageLoss, breakevenWinRate } = card;
+  if (wins === 0 && losses === 0) return `All ${count} position${plural(count)} closed at exactly nothing.`;
+  if (losses === 0 || averageLoss === null) return `None of the ${count} position${plural(count)} closed at a loss.`;
+  if (wins === 0 || averageWin === null || breakevenWinRate === null) return `None of the ${count} position${plural(count)} closed at a profit.`;
+  const gap = Math.round(card.winRate * 100) - Math.round(breakevenWinRate * 100);
+  const against = gap === 0 ? "right at it" : `${Math.abs(gap)} point${Math.abs(gap) === 1 ? "" : "s"} ${gap > 0 ? "above" : "below"} it`;
+  const of = card.even > 0 ? ` of the ${wins + losses} that won or lost` : "";
+  return (
+    `Your winning positions made ${usd(averageWin)} on average and your losing ones lost ${usd(averageLoss)}, ` +
+    `so those sizes break even winning ${percent(breakevenWinRate)} of the time. You won ${percent(card.winRate)}${of}, ${against}.`
+  );
+}
+
+/** "1.72": gross wins over gross losses. */
+export function profitFactorLabel(factor: number | null): string {
+  return factor === null ? "no losses" : factor.toFixed(2);
+}
+
+/** "3 in a row", "1", "none": the longest run of losing positions. */
+export function streakLabel(run: number): string {
+  if (run === 0) return "none";
+  return run === 1 ? "1" : `${run} in a row`;
+}
+
+/** The deepest fall of the running total, and from when to when. */
+export function drawdownLabel(fall: Drawdown): { value: string; sub: string } {
+  if (fall.amount < 0.005 || fall.to === null) return { value: "none", sub: "the running total never fell from a high" };
+  const from = fall.from === null ? "from the start" : `from a high on ${dateLabel(fall.from)}`;
+  return { value: usd(fall.amount), sub: `${from} to ${dateLabel(fall.to)}` };
 }

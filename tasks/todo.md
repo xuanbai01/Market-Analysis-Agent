@@ -8,6 +8,14 @@ Active sprint for the Market Analysis Agent.
 >
 > **Surface shape:** [ADR 0005](../docs/adr/0005-symbol-centric-dashboard.md) — pivot from "click Generate → static report" to **symbol-centric dashboard** (`/symbol/:ticker`) with adaptive layouts. Same backend; new frontend architecture.
 
+## In progress: what the trade history shows beyond its total (2026-12-19)
+
+The owner asked what their trades can tell them beyond gains and losses: "what can make us improve". Three panels on the Journal, each following the underlying filter. All of it is worked out from the positions the journal already lists: it's never stored, never sent to a model (the owner's trades stay out of prompts), and it states facts, not advice or grades. Positions closed in full count, so a partly closed position's split fees and months, which need the server, don't come in. One panel at a time, in the owner's order:
+
+1. [ ] **Scorecard** (`feature/journal-scorecard`): the average win against the average loss, and the win rate those sizes break even at beside the one achieved (bars and a meter); the average per position, profit factor, largest win and loss, longest losing run, and the deepest fall of the running total, with when. A sample under 10 positions says so.
+2. [ ] **What works and what doesn't:** results grouped by structure, underlying, days to expiry when opened, time held, time of day opened and weekday. Each group shows its trades, win rate, total and average P&L, and a group under 5 trades is marked as a small sample.
+3. [ ] **Habits:** losers held longer than winners; the next trade's size and result after a loss; the share of premium lost on losers against what was made on winners; early exits against expiries; fees on small trades.
+
 ## In progress: the plan after the snapshot fix (2026-12-19)
 
 **Where it stands:** everything planned is built. What isn't done: none of the owner-only pages has been checked against tastytrade, `/trades` and its Journal answer 503 because `OWNER_VAULT_KEY` isn't set, the snapshot has two known gaps, and the public repo has no Dependabot alerts or branch protection. Nothing points to a next feature yet. No research report has been generated since 2026-11-15: the options and owner pages are what get used.

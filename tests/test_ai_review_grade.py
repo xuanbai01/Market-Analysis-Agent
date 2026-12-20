@@ -40,6 +40,21 @@ def test_a_finding_matches_on_the_same_file_a_nearby_line_and_shared_words():
     assert grade.score(replayed("src/stats.ts", 31, "A label renders in the wrong colour."), LABELS[0]) < grade.MIN_OVERLAP
 
 
+def test_the_same_finding_reworded_at_another_line_still_matches():
+    # A replay cites other lines for the same code, and rewords it around the same names (#148's subset check).
+    label = labelled(3, "tests/test_dockerfile_deps.py", 63,
+                     "`test_the_export_pins_the_locks_versions` only checks `requirements <= lock`, so a missing package passes.", True)
+    again = replayed("tests/test_dockerfile_deps.py", 95,
+                     "`test_the_export_pins_the_locks_versions` checks only that each requirement is in the lock, not the reverse.")
+    assert grade.score(again, label) >= grade.MIN_OVERLAP
+
+
+def test_another_bug_in_the_same_function_doesnt_match():
+    label = labelled(1, "src/text.ts", 243, "`feesSentence` says every position is in one band's size when only one band has positions.", True)
+    other = replayed("src/text.ts", 238, "`feesSentence` rounds the share to one decimal, so 0.04% reads as 0.0%.")
+    assert grade.score(other, label) < grade.MIN_OVERLAP
+
+
 def test_each_labelled_finding_is_matched_once_best_first():
     found = [
         replayed("src/Scorecard.tsx", 56, "The break-even label drifts from its mark near the end, clamped."),
@@ -67,6 +82,18 @@ def test_a_run_is_counted_against_the_labels_of_its_pr_and_first_commit():
     assert summary["D"] == {"findings": 3, "held": 1, "not_held": 1, "new": 1, "real_found": 1, "real_total": 1}
     assert "A" not in summary
     assert [(n, f["path"]) for n, f in grade.new_findings(results, LABELS)["D"]] == [("156", "src/new.ts")]
+
+
+def test_the_real_findings_a_run_matched_are_listed_for_a_check_by_hand():
+    # Wording alone can pair two findings about one file: the matches that count get confirmed.
+    results = {"156": {"case": {"head": "6099de7" + "0" * 33}, "runs": {"D": {"structured": [
+        replayed("src/Scorecard.tsx", 55, "The break-even label is clamped away from its mark near an end."),
+        replayed("src/stats.ts", 30, "The drawdown overwrites the peak date on a tie in the running total."),
+    ]}}}}
+    listed = grade.real_matches(results, LABELS)["D"]
+    assert [(pr, lab["number"]) for pr, lab, _, _ in listed] == [("156", 2)]
+    pr, lab, found, s = listed[0]
+    assert found["line"] == 55 and s >= grade.MIN_OVERLAP
 
 
 def test_the_report_puts_runs_side_by_side():

@@ -633,4 +633,13 @@ Per-PR task checklists for Phases 1–5 are in [tasks/archive-phases-1-5.md](../
   - **Checked:**
     - Planted faults failed six tests: a position counting as "before" one it closed after, and credit positions measured as debit.
     - In a browser, the fake backend and a made-up 30-position history (debit and credit, expiries and assignments) were checked. On desktop the cards sit two to a row; on a phone they stack, as wide as the Journal.
+- **The AI review's labelled findings, and a replay that grades itself (2026-12-20, `chore/ai-review-labels`)**, step 1 of the plan for a less noisy review (`tasks/todo.md`, #159):
+  - **The labels:** `scripts/ai_review_labels.py` reads each round of a PR's review (each version of its comment) and pairs it with the reply posted to that round. It writes `scripts/ai_review_labels.json`: 81 findings on #146–#158, 13 held and 68 not, the same as the stats script's counts.
+    - **Causes:** each miss's cause is graded by hand: outside the diff 21, misread 13, intended 13, library 8, no failure 7, wrong about a test 4, arithmetic 2.
+    - **Rebuilding** keeps the causes.
+  - **The grader:** `scripts/ai_review_grade.py` matches a replayed finding to a labelled one at the replay's commit. A match needs the same file, a line within 40, and words in common outside code names, with a small bonus for a shared name. It reports the real findings that came back, the known misses repeated and the new ones, and lists the real matches to confirm by hand.
+    - **A tuning lesson:** at first a 10-line window and plain word overlap missed the same finding cited at another line.
+    - **Self-check:** graded against itself, it finds 13 of 13.
+  - **The replay** (`scripts/ai_review_eval.py`, the Live Eval workflow's `repeat` input) records each finding's fields and can run a review up to three times.
+  - **The baseline:** today's review replayed three times re-found 8, 2 and 2 of the 13 real findings, confirmed by hand, so the review is mostly chance. It repeated 26–31 known misses and raised 40–54 new findings a run. The plan's bar now compares averages over three runs rather than asking for 11 of 13.
 

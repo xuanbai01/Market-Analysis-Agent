@@ -44,16 +44,22 @@ Two things that don't help: agreement between passes (three-pass findings missed
    Standard library only, as the script is now.
 4. **Intended behaviour** (19%): a behaviour a comment beside the code or the PR description says is intended is a decision. It's raised only when it breaks a project rule. Kept only if the replay shows it suppresses no real finding.
 
-**What counts as better, replayed on #146–#158 (and #128–#131 for the large PRs):**
-- the 13 real findings kept, at least 11, every medium one among them;
-- the share that holds at 35% or more;
-- tokens per PR at most 1.5 times today's;
-- no more fix rounds than now.
+**The baseline** (step 1, 2026-12-20): today's review, as CI runs it, replayed three times over #146–#158 (`scripts/ai_review_replays/`):
+- **Real findings re-found**, confirmed by hand: 8, 2 and 2 of 13, about 4 on average. The grader's raw matches said 10, 5 and 3, but wording alone also paired a few different findings about one file.
+- **Known misses repeated** (the grader's matches): 29, 31 and 26.
+- **New findings,** not graded yet: 47, 40 and 54.
+- **So the review is mostly chance.** The same diff gets different findings on each run, and one review on a PR is one draw. The first bar below, "keep 11 of 13", assumed a replay would reproduce the original findings, and it doesn't.
 
-A change that misses any of these is dropped. A replay costs well under a dollar on `deepseek-flash`.
+**What counts as better** (revised on the baseline): each change runs three times over #146–#158, like the baseline. It stays if, on average:
+- it re-finds at least as many real findings as today's review (about 4 of 13, confirmed by hand);
+- it repeats at most half as many known misses (about 14 a run, against 26–31);
+- of 20 of its new findings drawn at random and graded by hand, at least 35% hold (today's real reviews: 17%);
+- it uses at most 1.5 times today's tokens.
+
+A change that misses any of these is dropped. A run costs a few cents on `deepseek-flash`, most of it served from DeepSeek's cache.
 
 **As PRs**, each with its replay table in the changelog:
-- [ ] (1) the labelled set and the self-grading replay, with today's baseline run twice;
+- [x] (1) the labelled set and the self-grading replay, with today's baseline run three times (`chore/ai-review-labels`);
 - [ ] (2) the gate;
 - [ ] (3) the context;
 - [ ] (4) the intent rule.

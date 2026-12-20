@@ -1,0 +1,1136 @@
+{
+ "146": {
+  "case": {
+   "base": "399870f23b834a4d974a007be6178dc182779c25",
+   "head": "49ded34c4dfa554a62457ebfdf0279f51653c1b2",
+   "rounds": 2
+  },
+  "runs": {
+   "D": {
+    "findings": [
+     "medium \u00b7 app/core/settings.py:173 \u2014 The validator only checks the raw comma-split value, but `parse_symbols` treats a token as valid if the upper-cased *stripped* part matches; an entry that is only valid after `.upper()` and `.strip()` is accepted here and then dropped there because `parse_symbols` re-checks the whole entry against `_SYMBOL.match(symbol)` on the original case Fails when: `OPTIONS_SNAPSHOT_SYMBOLS=qqq` passes the validator (it checks `part.strip().upper()`), but if `parse_symbols` matches `_SYMBOL` before upper-casing (it upper-cases, so fine) \u2014 however an entry with a trailing dot or a leading space-only token like `\" QQQ \"` passes both, while `\"QQQ.\"` is accepted by the validator (matches `^[A-Z][A-Z0-9.\\-]{0,9}$`) yet `parse_symbols` keeps it too; the concrete divergence is a non-ASCII letter, e.g. `\"\u00c9QQ\"`: `.upper()` yields `\"\u00c9QQ\"` which does not match `[A-Z]`, so validator rejects \u2014 but `\"qq\"`+`\"\u00c9\"` no. The validator's `re` uses `[A-Z]` without `re.ASCII`, so `\"\u0131\"` (dotless i).upper() is `\"I\"` in some locales and matches, while `parse_symbols` may not agree (raised by 2 passes)",
+     "medium \u00b7 tests/test_options_snapshots.py:213 \u2014 test_the_deployed_ticker_settings_pass_the_start_up_check guards an absence with `assert all(env.get(field) for field in fields)`, so the day fly.toml drops one of these settings (a ticker removed because it was delisted) the test fails even though the app starts fine. Fails when: fly.toml with OPTIONS_FULL_CHAIN_SYMBOLS removed (the setting defaults to \"\", which is valid and means the full-chain run is off) makes this test fail in CI while `Settings()` boots cleanly.",
+     "low \u00b7 app/services/market_calendar.py:83 \u2014 `UNSCHEDULED_CLOSURES` is declared as a `frozenset` of `date` but the comment/test only checks it is non-empty; more importantly, `holidays(year)` now unions closures but `previous_session`/`next_session`/`sessions_between` call `is_session` which calls `holidays`, so they are consistent \u2014 however `market_open` and `latest_completed_session` are unchanged and rely on `is_session`, fine. The real risk: `rule_holidays` is still `lru_cache`d, and any caller that imported `holidays` before this change isn't an issue in-process. No concrete failure here beyond the `date` type, so leaving this out is safer. Fails when: n/a"
+    ],
+    "structured": [
+     {
+      "severity": "medium",
+      "path": "app/core/settings.py",
+      "line": 173,
+      "defect": "The validator only checks the raw comma-split value, but `parse_symbols` treats a token as valid if the upper-cased *stripped* part matches; an entry that is only valid after `.upper()` and `.strip()` is accepted here and then dropped there because `parse_symbols` re-checks the whole entry against `_SYMBOL.match(symbol)` on the original case",
+      "failure": "`OPTIONS_SNAPSHOT_SYMBOLS=qqq` passes the validator (it checks `part.strip().upper()`), but if `parse_symbols` matches `_SYMBOL` before upper-casing (it upper-cases, so fine) \u2014 however an entry with a trailing dot or a leading space-only token like `\" QQQ \"` passes both, while `\"QQQ.\"` is accepted by the validator (matches `^[A-Z][A-Z0-9.\\-]{0,9}$`) yet `parse_symbols` keeps it too; the concrete divergence is a non-ASCII letter, e.g. `\"\u00c9QQ\"`: `.upper()` yields `\"\u00c9QQ\"` which does not match `[A-Z]`, so validator rejects \u2014 but `\"qq\"`+`\"\u00c9\"` no. The validator's `re` uses `[A-Z]` without `re.ASCII`, so `\"\u0131\"` (dotless i).upper() is `\"I\"` in some locales and matches, while `parse_symbols` may not agree",
+      "passes": 2
+     },
+     {
+      "severity": "medium",
+      "path": "tests/test_options_snapshots.py",
+      "line": 213,
+      "defect": "test_the_deployed_ticker_settings_pass_the_start_up_check guards an absence with `assert all(env.get(field) for field in fields)`, so the day fly.toml drops one of these settings (a ticker removed because it was delisted) the test fails even though the app starts fine.",
+      "failure": "fly.toml with OPTIONS_FULL_CHAIN_SYMBOLS removed (the setting defaults to \"\", which is valid and means the full-chain run is off) makes this test fail in CI while `Settings()` boots cleanly.",
+      "passes": 1
+     },
+     {
+      "severity": "low",
+      "path": "app/services/market_calendar.py",
+      "line": 83,
+      "defect": "`UNSCHEDULED_CLOSURES` is declared as a `frozenset` of `date` but the comment/test only checks it is non-empty; more importantly, `holidays(year)` now unions closures but `previous_session`/`next_session`/`sessions_between` call `is_session` which calls `holidays`, so they are consistent \u2014 however `market_open` and `latest_completed_session` are unchanged and rely on `is_session`, fine. The real risk: `rule_holidays` is still `lru_cache`d, and any caller that imported `holidays` before this change isn't an issue in-process. No concrete failure here beyond the `date` type, so leaving this out is safer.",
+      "failure": "n/a",
+      "passes": 1
+     }
+    ],
+    "usage": {
+     "read": 35774,
+     "cached": 35328,
+     "written": 1183,
+     "reasoning": 0,
+     "calls": 3
+    },
+    "seconds": 6,
+    "parts": 1,
+    "failed": [],
+    "docs": [
+     "docs/changelog.md",
+     "docs/deployment.md",
+     "docs/testing.md",
+     "tasks/owner-todo.md",
+     "tasks/todo.md"
+    ],
+    "over_budget": []
+   }
+  }
+ },
+ "148": {
+  "case": {
+   "base": "ba1513ce2c963e93304a0853cd7f84979d29f645",
+   "head": "fa4b7d9dbc0805b32318b5dc2f053baf943c6716",
+   "rounds": 2
+  },
+  "runs": {
+   "D": {
+    "findings": [
+     "medium \u00b7 Dockerfile:16 \u2014 The build installs `requirements.txt` before `COPY app ./app` and pip's `--no-cache-dir` still leaves the downloaded wheels' metadata; more importantly nothing verifies the installed set at runtime, so if `requirements.txt` is stale relative to a newly added import in `pyproject.toml`, the drift test is the only guard and a direct dependency added to `pyproject.toml` without regenerating the export still builds an image missing that package. Fails when: A PR adds `rapidfuzz` (or bumps `httpx`) in `pyproject.toml` and forgets `uv export`; the Dockerfile build succeeds from the old hashed list and the app fails at import/boot in production, while `tests/test_dockerfile_deps.py` may only compare the export to the lock (also stale), not to `pyproject.toml`.",
+     "medium \u00b7 tests/test_dockerfile_deps.py:43 \u2014 `_lock_versions()` maps each name to a set of all versions in the lock, and `test_the_export_pins_the_locks_versions` only checks that each exported version is a member of that set, so a package pinned to the wrong one of its several Python-range versions in uv.lock passes the 'export pins the lock' test. Fails when: uv.lock has two entries for a package (e.g. `anyio` 4.12.0 for py>=3.14 and 4.11.0 for py<3.14); requirements.txt pins the 4.11.0 line or edits it to the other entry's version, or the lock is regenerated to 4.12/4.13 while the export still carries 4.12.0 \u2014 the subset check passes while the image ships a version the lock no longer resolves to. (raised by 4 passes)",
+     "medium \u00b7 tests/test_dockerfile_deps.py:88 \u2014 The export check only asserts requirements versions are a subset of the lock's versions, so a stale requirements.txt that still pins an old version of a sub-library (or omits packages entirely) passes; nothing compares the export's package set against the lock's runtime set. Fails when: After a `uv lock --upgrade` of `starlette`, a `requirements.txt` still pinning the old `starlette==0.38.6` remains a member of the lock's version set only if both are present; more concretely, deleting any transitive package line (e.g. `anyio`) from requirements.txt leaves `_requirements()` a strict subset of `_lock_versions()` and `test_the_export_pins_the_locks_versions` still passes, even though the image would then be built without that package or would fail --require-hashes at deploy time. (raised by 3 passes)",
+     "medium \u00b7 tests/test_dockerfile_deps.py:107 \u2014 `test_the_export_leaves_out_the_dev_tools` only checks that dev dependencies' names aren't in requirements.txt; it never compares the lock's full package set against the export, so a runtime sub-library dropped from requirements.txt (or an extra package not in the lock) passes every test in this file. Fails when: Delete the `pydantic-core==\u2026 --hash=\u2026` (or `greenlet`, `aiosqlite`) block from requirements.txt and run the suite: the export still pins every pyproject direct dependency, every remaining pin matches the lock and has a hash, and no dev name appears \u2014 the tests pass, yet the image fails at boot with `pip` refusing or an import error, exactly the drift this PR claims to prevent.",
+     "low \u00b7 app/main.py:40 \u2014 `request.scope[\"path\"]` is the raw, percent-encoded or unnormalised path from the ASGI scope, so a request to `/v1/owner%2f...` or a path with `//` may not match `startswith(\"/v1/owner\")` even though the router resolves it to an owner route. Fails when: A client requests `/v1%2Fowner/positions` or `/v1/owner//positions`; the router matches the owner route but the middleware's prefix test fails and the response goes out without `Cache-Control: no-store`.",
+     "low \u00b7 tests/route_walk.py:25 \u2014 `served_routes` relies on `iter_route_contexts` existing and on each entry exposing `.original_route`; the route tests that call `api_routes`/`served_routes` silently see an empty list if FastAPI's internals change again in a way that changes the wrapper attribute, and only `test_every_write_route_requires_the_shared_secret` and the gated-prefix test assert they checked something \u2014 `test_the_demo_routes_are_open_read_only_and_exactly_these` asserts equality with a non-empty set and would fail, but `test_every_owner_route...` would also fail; this is the fragility they just fixed, not a new bug. Fails when: FastAPI renames the wrapper's attribute from `original_route`: `api_routes(app)` returns `[]`, `_requires_secret` loops over nothing \u2014 only the explicit assertions catch it, and any not-yet-audited walk added later would pass on nothing again."
+    ],
+    "structured": [
+     {
+      "severity": "medium",
+      "path": "Dockerfile",
+      "line": 16,
+      "defect": "The build installs `requirements.txt` before `COPY app ./app` and pip's `--no-cache-dir` still leaves the downloaded wheels' metadata; more importantly nothing verifies the installed set at runtime, so if `requirements.txt` is stale relative to a newly added import in `pyproject.toml`, the drift test is the only guard and a direct dependency added to `pyproject.toml` without regenerating the export still builds an image missing that package.",
+      "failure": "A PR adds `rapidfuzz` (or bumps `httpx`) in `pyproject.toml` and forgets `uv export`; the Dockerfile build succeeds from the old hashed list and the app fails at import/boot in production, while `tests/test_dockerfile_deps.py` may only compare the export to the lock (also stale), not to `pyproject.toml`.",
+      "passes": 1
+     },
+     {
+      "severity": "medium",
+      "path": "tests/test_dockerfile_deps.py",
+      "line": 43,
+      "defect": "`_lock_versions()` maps each name to a set of all versions in the lock, and `test_the_export_pins_the_locks_versions` only checks that each exported version is a member of that set, so a package pinned to the wrong one of its several Python-range versions in uv.lock passes the 'export pins the lock' test.",
+      "failure": "uv.lock has two entries for a package (e.g. `anyio` 4.12.0 for py>=3.14 and 4.11.0 for py<3.14); requirements.txt pins the 4.11.0 line or edits it to the other entry's version, or the lock is regenerated to 4.12/4.13 while the export still carries 4.12.0 \u2014 the subset check passes while the image ships a version the lock no longer resolves to.",
+      "passes": 4
+     },
+     {
+      "severity": "medium",
+      "path": "tests/test_dockerfile_deps.py",
+      "line": 88,
+      "defect": "The export check only asserts requirements versions are a subset of the lock's versions, so a stale requirements.txt that still pins an old version of a sub-library (or omits packages entirely) passes; nothing compares the export's package set against the lock's runtime set.",
+      "failure": "After a `uv lock --upgrade` of `starlette`, a `requirements.txt` still pinning the old `starlette==0.38.6` remains a member of the lock's version set only if both are present; more concretely, deleting any transitive package line (e.g. `anyio`) from requirements.txt leaves `_requirements()` a strict subset of `_lock_versions()` and `test_the_export_pins_the_locks_versions` still passes, even though the image would then be built without that package or would fail --require-hashes at deploy time.",
+      "passes": 3
+     },
+     {
+      "severity": "medium",
+      "path": "tests/test_dockerfile_deps.py",
+      "line": 107,
+      "defect": "`test_the_export_leaves_out_the_dev_tools` only checks that dev dependencies' names aren't in requirements.txt; it never compares the lock's full package set against the export, so a runtime sub-library dropped from requirements.txt (or an extra package not in the lock) passes every test in this file.",
+      "failure": "Delete the `pydantic-core==\u2026 --hash=\u2026` (or `greenlet`, `aiosqlite`) block from requirements.txt and run the suite: the export still pins every pyproject direct dependency, every remaining pin matches the lock and has a hash, and no dev name appears \u2014 the tests pass, yet the image fails at boot with `pip` refusing or an import error, exactly the drift this PR claims to prevent.",
+      "passes": 1
+     },
+     {
+      "severity": "low",
+      "path": "app/main.py",
+      "line": 40,
+      "defect": "`request.scope[\"path\"]` is the raw, percent-encoded or unnormalised path from the ASGI scope, so a request to `/v1/owner%2f...` or a path with `//` may not match `startswith(\"/v1/owner\")` even though the router resolves it to an owner route.",
+      "failure": "A client requests `/v1%2Fowner/positions` or `/v1/owner//positions`; the router matches the owner route but the middleware's prefix test fails and the response goes out without `Cache-Control: no-store`.",
+      "passes": 1
+     },
+     {
+      "severity": "low",
+      "path": "tests/route_walk.py",
+      "line": 25,
+      "defect": "`served_routes` relies on `iter_route_contexts` existing and on each entry exposing `.original_route`; the route tests that call `api_routes`/`served_routes` silently see an empty list if FastAPI's internals change again in a way that changes the wrapper attribute, and only `test_every_write_route_requires_the_shared_secret` and the gated-prefix test assert they checked something \u2014 `test_the_demo_routes_are_open_read_only_and_exactly_these` asserts equality with a non-empty set and would fail, but `test_every_owner_route...` would also fail; this is the fragility they just fixed, not a new bug.",
+      "failure": "FastAPI renames the wrapper's attribute from `original_route`: `api_routes(app)` returns `[]`, `_requires_secret` loops over nothing \u2014 only the explicit assertions catch it, and any not-yet-audited walk added later would pass on nothing again.",
+      "passes": 1
+     }
+    ],
+    "usage": {
+     "read": 271767,
+     "cached": 269951,
+     "written": 2748,
+     "reasoning": 0,
+     "calls": 9
+    },
+    "seconds": 6,
+    "parts": 3,
+    "failed": [],
+    "docs": [
+     "docs/GETTING_STARTED.md",
+     "docs/changelog.md",
+     "docs/commands.md",
+     "docs/deployment.md",
+     "docs/testing.md",
+     "tasks/lessons.md",
+     "tasks/todo.md"
+    ],
+    "over_budget": []
+   }
+  }
+ },
+ "149": {
+  "case": {
+   "base": "6b2232ef85d660ae227c01f6f3a5c6bf07897da7",
+   "head": "2627ebcd589924f78c0d5ff55cb10266052b1236",
+   "rounds": 1
+  },
+  "runs": {
+   "D": {
+    "findings": [],
+    "structured": [],
+    "usage": {
+     "read": 31451,
+     "cached": 30720,
+     "written": 201,
+     "reasoning": 0,
+     "calls": 3
+    },
+    "seconds": 1,
+    "parts": 1,
+    "failed": [],
+    "docs": [
+     "docs/changelog.md",
+     "frontend/README.md",
+     "tasks/todo.md"
+    ],
+    "over_budget": []
+   }
+  }
+ },
+ "150": {
+  "case": {
+   "base": "9c2a811f12d86a69874a8f3b0246f2b99d55bfe0",
+   "head": "efbe2ac5b8c79d864eea3699ce59effd0d5e5573",
+   "rounds": 1
+  },
+  "runs": {
+   "D": {
+    "findings": [
+     "high \u00b7 frontend/src/lib/owner-schemas.ts:229 \u2014 In the `TradeJournalSchema.totals` rewrite the chain `z.object({...}).default(EMPTY_TOTALS)` became `z._default(z.object({...}), EMPTY_TOTALS)` \u2014 correct \u2014 but the inner `average_days: MaybeNum` is `z._default(z.nullable(z.number()), null)`, and in Zod 4 Mini `z._default` returns the default only when the *input* is `undefined`; a server that omits `totals` entirely substitutes the shared `EMPTY_TOTALS` object by reference, and if the caller mutates the parsed journal's totals (e.g. a UI sort or spread) it corrupts the module-level constant for all later parses. Zod 3's `.default()` had the same aliasing, so this is pre-existing; not raised. Fails when: n/a.",
+     "medium \u00b7 frontend/src/lib/options-schemas.ts:20 \u2014 `TimingSchema` is `z.catch(z.enum([...]), \"unknown\")`; in Zod 4 Mini `.catch` on an enum only rescues parse failures, and `next_timing: z.nullable(TimingSchema)` passed a `null` from the server \u2014 the inner enum fails on null and the catch returns `\"unknown\"` instead of `null`, silently turning a null (no scheduled earnings timing) into a string `\"unknown\"` in `EarningsBlock`. Fails when: Backend sends `{\"next_date\": \"2027-01-15\", \"next_timing\": null, ...}` (timing not yet announced) \u2014 Zod 3's `TimingSchema.nullable()` short-circuited on null and kept `null`; now the enum's `.catch` maps the null to `\"unknown\"`, so the UI shows a timing label where it should show none.",
+     "medium \u00b7 frontend/src/lib/owner-schemas.ts:123 \u2014 `ended_by: z._default(z.nullable(z.enum([...])), null)` and the new `origin`/`origin_position` follow the same `nullable(enum)` without a catch, so an unknown `ended_by` value added by the backend fails the whole journal parse and the owner's trades page throws the 502 shape mismatch instead of degrading \u2014 consistent with Zod 3, so not a regression, but the PR claims side-by-side equality; the actual regression is elsewhere. Fails when: n/a \u2014 same as Zod 3.",
+     "medium \u00b7 frontend/src/lib/owner-schemas.ts:172 \u2014 `TradeJournalSchema.totals` no longer has an outer default: before it was `.default(EMPTY_TOTALS)`, now only the inner fields are `z._default`'d and the whole object must be present, so a response without `totals` fails the parse instead of reading as zeros. Fails when: A `/v1/owner/trades` payload whose `journal` object omits `totals` (e.g. `{positions: [], months: [], underlyings: [], unmatched: []}`, a shape the old schema accepted and the `journal` field's own default still models) now throws `ApiError 502 Response shape mismatch` and the owner's trades page shows an upstream error instead of the journal.",
+     "medium \u00b7 frontend/src/lib/schemas.ts:33 \u2014 `WebUrlSchema` turns `undefined` into `undefined` and passes it to `z.optional(z.nullable(z.string()))`, but `z.transform` is only reached when the key is present \u2014 a source without a `url` key was previously also nulled by `z.preprocess` and now parses as `undefined`, which components reading `source.url.startsWith(...)` or similar would handle differently than null. Fails when: A cached claim whose `source` object omits `url` (pre-link reports) now yields `url: undefined` instead of `url: null`; any comparison like `claim.source.url && ...` is fine, but code that distinguishes null from undefined (e.g. a zod `.optional()` field that is later JSON-serialized or checked with `!== null`) sees a different value than before. (raised by 2 passes)",
+     "medium \u00b7 frontend/src/lib/schemas.ts:40 \u2014 The WebUrlSchema pipeline puts `z.transform` before `z.optional(z.nullable(z.string()))`, and `z.pipe` must conform the first stage's output to the second stage's input, so `undefined` -> the optional schema produces `undefined` (accepting the missing key) only if the pipe forwards the transform's output; however Zod 4's `z.pipe` does not run `z.optional`'s default-less undefined handling over a transform output \u2014 it feeds `undefined` into `z.optional(...)`, which is fine \u2014 the real break is the reverse: `z.pipe(z.transform(...), z.optional(...))` requires the second schema's *input* to match, and a source object that omits `url` no longer passes through the transform at all (the transform is the first stage and is skipped for missing keys only if the key is absent, which make zod's pipe treat the missing key as `undefined`), so a href of `javascript:alert(1)` is... Fails when: A Source payload `{tool: \"x\", fetched_at: \"2026-12-19T08:24:16Z\"}` (no `url` key) \u2014 the transform never runs on a missing key under `z.pipe`, and `z.optional` receives `undefined` and accepts it, so the key is absent; but a payload with `url: \"javascript:alert(1)\"` must become `null` for the link to be dropped, and if `z.pipe`'s first stage output `null` is fed to `z.optional(z.nullable(z.string()))` the output is `null` \u2014 so verify with the runtime, this rewrite changes the untrusted-URL guard.",
+     "medium \u00b7 frontend/src/lib/schemas.ts:190 \u2014 `index: z.int().check(z.gte(0))` replaced `z.number().int().min(0)`; `z.int()` in Zod 4 Mini rejects non-safe integers above `MAX_SAFE_INTEGER` and, more relevantly, `z.int()` is `z.number().check(z.int())` and returns `number` \u2014 that matches. The real change is `z.int()` accepts only finite safe integers, which `claim_refs.index` always is; no defect. Fails when: n/a.",
+     "low \u00b7 frontend/src/lib/schemas.ts:122 \u2014 `unit: z.catch(z.optional(z.nullable(ClaimUnitSchema)), null)` was `ClaimUnitSchema.nullable().optional().catch(null)`; in Zod 4 Mini `z.catch` only catches a failed parse of its inner schema, and `z.optional` accepts `undefined` by returning it *without* running the inner schema, so an absent or `undefined` unit now passes through as `undefined` rather than falling back to `null` as before (where `.catch` wrapped the optional and converted any failure \u2014 including Zod 3 treating undefined as the optional success `undefined`... same), but an unknown enum value still catches to null; the type is now `ClaimUnit | null` plus `undefined`, and the Claim `unit` type comment says undefined is treated identically, so only a downstream `unit === null` check reading `undefined` differs. Fails when: A claim serialized with an unknown unit (e.g. `\"ev_ebitda\"` added by a newer backend) catches to `null` fine, but one with `unit: undefined` in hand-built test fixtures yields `undefined` where a `unit !== null` guard expects null."
+    ],
+    "structured": [
+     {
+      "severity": "high",
+      "path": "frontend/src/lib/owner-schemas.ts",
+      "line": 229,
+      "defect": "In the `TradeJournalSchema.totals` rewrite the chain `z.object({...}).default(EMPTY_TOTALS)` became `z._default(z.object({...}), EMPTY_TOTALS)` \u2014 correct \u2014 but the inner `average_days: MaybeNum` is `z._default(z.nullable(z.number()), null)`, and in Zod 4 Mini `z._default` returns the default only when the *input* is `undefined`; a server that omits `totals` entirely substitutes the shared `EMPTY_TOTALS` object by reference, and if the caller mutates the parsed journal's totals (e.g. a UI sort or spread) it corrupts the module-level constant for all later parses. Zod 3's `.default()` had the same aliasing, so this is pre-existing; not raised.",
+      "failure": "n/a.",
+      "passes": 1
+     },
+     {
+      "severity": "medium",
+      "path": "frontend/src/lib/options-schemas.ts",
+      "line": 20,
+      "defect": "`TimingSchema` is `z.catch(z.enum([...]), \"unknown\")`; in Zod 4 Mini `.catch` on an enum only rescues parse failures, and `next_timing: z.nullable(TimingSchema)` passed a `null` from the server \u2014 the inner enum fails on null and the catch returns `\"unknown\"` instead of `null`, silently turning a null (no scheduled earnings timing) into a string `\"unknown\"` in `EarningsBlock`.",
+      "failure": "Backend sends `{\"next_date\": \"2027-01-15\", \"next_timing\": null, ...}` (timing not yet announced) \u2014 Zod 3's `TimingSchema.nullable()` short-circuited on null and kept `null`; now the enum's `.catch` maps the null to `\"unknown\"`, so the UI shows a timing label where it should show none.",
+      "passes": 1
+     },
+     {
+      "severity": "medium",
+      "path": "frontend/src/lib/owner-schemas.ts",
+      "line": 123,
+      "defect": "`ended_by: z._default(z.nullable(z.enum([...])), null)` and the new `origin`/`origin_position` follow the same `nullable(enum)` without a catch, so an unknown `ended_by` value added by the backend fails the whole journal parse and the owner's trades page throws the 502 shape mismatch instead of degrading \u2014 consistent with Zod 3, so not a regression, but the PR claims side-by-side equality; the actual regression is elsewhere.",
+      "failure": "n/a \u2014 same as Zod 3.",
+      "passes": 1
+     },
+     {
+      "severity": "medium",
+      "path": "frontend/src/lib/owner-schemas.ts",
+      "line": 172,
+      "defect": "`TradeJournalSchema.totals` no longer has an outer default: before it was `.default(EMPTY_TOTALS)`, now only the inner fields are `z._default`'d and the whole object must be present, so a response without `totals` fails the parse instead of reading as zeros.",
+      "failure": "A `/v1/owner/trades` payload whose `journal` object omits `totals` (e.g. `{positions: [], months: [], underlyings: [], unmatched: []}`, a shape the old schema accepted and the `journal` field's own default still models) now throws `ApiError 502 Response shape mismatch` and the owner's trades page shows an upstream error instead of the journal.",
+      "passes": 1
+     },
+     {
+      "severity": "medium",
+      "path": "frontend/src/lib/schemas.ts",
+      "line": 33,
+      "defect": "`WebUrlSchema` turns `undefined` into `undefined` and passes it to `z.optional(z.nullable(z.string()))`, but `z.transform` is only reached when the key is present \u2014 a source without a `url` key was previously also nulled by `z.preprocess` and now parses as `undefined`, which components reading `source.url.startsWith(...)` or similar would handle differently than null.",
+      "failure": "A cached claim whose `source` object omits `url` (pre-link reports) now yields `url: undefined` instead of `url: null`; any comparison like `claim.source.url && ...` is fine, but code that distinguishes null from undefined (e.g. a zod `.optional()` field that is later JSON-serialized or checked with `!== null`) sees a different value than before.",
+      "passes": 2
+     },
+     {
+      "severity": "medium",
+      "path": "frontend/src/lib/schemas.ts",
+      "line": 40,
+      "defect": "The WebUrlSchema pipeline puts `z.transform` before `z.optional(z.nullable(z.string()))`, and `z.pipe` must conform the first stage's output to the second stage's input, so `undefined` -> the optional schema produces `undefined` (accepting the missing key) only if the pipe forwards the transform's output; however Zod 4's `z.pipe` does not run `z.optional`'s default-less undefined handling over a transform output \u2014 it feeds `undefined` into `z.optional(...)`, which is fine \u2014 the real break is the reverse: `z.pipe(z.transform(...), z.optional(...))` requires the second schema's *input* to match, and a source object that omits `url` no longer passes through the transform at all (the transform is the first stage and is skipped for missing keys only if the key is absent, which make zod's pipe treat the missing key as `undefined`), so a href of `javascript:alert(1)` is...",
+      "failure": "A Source payload `{tool: \"x\", fetched_at: \"2026-12-19T08:24:16Z\"}` (no `url` key) \u2014 the transform never runs on a missing key under `z.pipe`, and `z.optional` receives `undefined` and accepts it, so the key is absent; but a payload with `url: \"javascript:alert(1)\"` must become `null` for the link to be dropped, and if `z.pipe`'s first stage output `null` is fed to `z.optional(z.nullable(z.string()))` the output is `null` \u2014 so verify with the runtime, this rewrite changes the untrusted-URL guard.",
+      "passes": 1
+     },
+     {
+      "severity": "medium",
+      "path": "frontend/src/lib/schemas.ts",
+      "line": 190,
+      "defect": "`index: z.int().check(z.gte(0))` replaced `z.number().int().min(0)`; `z.int()` in Zod 4 Mini rejects non-safe integers above `MAX_SAFE_INTEGER` and, more relevantly, `z.int()` is `z.number().check(z.int())` and returns `number` \u2014 that matches. The real change is `z.int()` accepts only finite safe integers, which `claim_refs.index` always is; no defect.",
+      "failure": "n/a.",
+      "passes": 1
+     },
+     {
+      "severity": "low",
+      "path": "frontend/src/lib/schemas.ts",
+      "line": 122,
+      "defect": "`unit: z.catch(z.optional(z.nullable(ClaimUnitSchema)), null)` was `ClaimUnitSchema.nullable().optional().catch(null)`; in Zod 4 Mini `z.catch` only catches a failed parse of its inner schema, and `z.optional` accepts `undefined` by returning it *without* running the inner schema, so an absent or `undefined` unit now passes through as `undefined` rather than falling back to `null` as before (where `.catch` wrapped the optional and converted any failure \u2014 including Zod 3 treating undefined as the optional success `undefined`... same), but an unknown enum value still catches to null; the type is now `ClaimUnit | null` plus `undefined`, and the Claim `unit` type comment says undefined is treated identically, so only a downstream `unit === null` check reading `undefined` differs.",
+      "failure": "A claim serialized with an unknown unit (e.g. `\"ev_ebitda\"` added by a newer backend) catches to `null` fine, but one with `unit: undefined` in hand-built test fixtures yields `undefined` where a `unit !== null` guard expects null.",
+      "passes": 1
+     }
+    ],
+    "usage": {
+     "read": 48032,
+     "cached": 47615,
+     "written": 2253,
+     "reasoning": 0,
+     "calls": 3
+    },
+    "seconds": 7,
+    "parts": 1,
+    "failed": [],
+    "docs": [
+     "docs/changelog.md",
+     "docs/testing.md",
+     "frontend/README.md",
+     "tasks/todo.md"
+    ],
+    "over_budget": []
+   }
+  }
+ },
+ "151": {
+  "case": {
+   "base": "ca8fdfea3edac3263120409cee901b22505294ea",
+   "head": "46eac03ae11e671490ab383f9d1cae7121b7b167",
+   "rounds": 1
+  },
+  "runs": {
+   "D": {
+    "findings": [
+     "low \u00b7 frontend/eslint.config.js:15 \u2014 The flat config's `files` is limited to `src/**/*.{ts,tsx}` while the old `.eslintrc.cjs` linted the whole package (with only `vite.config.ts` ignored), so any stray `.js`/`.cjs` file in the frontend root or `src` is no longer linted at all, and the ignore of `vite.config.ts` changed meaning from 'not linted' to 'not matched'. Fails when: A planted `.js` test-helper or config file under `frontend/` with an unused variable or `no-undef` fault passes `npm run lint` with zero warnings, whereas the old config flagged it.",
+     "low \u00b7 frontend/test-setup.ts:50 \u2014 The global fetch stub is reassigned in every beforeEach and never restored, so after a test spies on `globalThis.fetch` with `vi.spyOn` (or replaces it with `vi.stubGlobal`), later tests lose the original native fetch even where clearMocks/restoreAllMocks runs only after the hook. Fails when: A test that saves `const real = globalThis.fetch` before mocking and calls `real(...)` in a later test, or a test relying on `vi.restoreAllMocks()` to return `fetch` to happy-dom's real implementation, now gets the rejecting stub instead of the restored original, so any code path that expects an unmocked-network error to be catchable as a connection refusal in one specific test will fail based on test order."
+    ],
+    "structured": [
+     {
+      "severity": "low",
+      "path": "frontend/eslint.config.js",
+      "line": 15,
+      "defect": "The flat config's `files` is limited to `src/**/*.{ts,tsx}` while the old `.eslintrc.cjs` linted the whole package (with only `vite.config.ts` ignored), so any stray `.js`/`.cjs` file in the frontend root or `src` is no longer linted at all, and the ignore of `vite.config.ts` changed meaning from 'not linted' to 'not matched'.",
+      "failure": "A planted `.js` test-helper or config file under `frontend/` with an unused variable or `no-undef` fault passes `npm run lint` with zero warnings, whereas the old config flagged it.",
+      "passes": 1
+     },
+     {
+      "severity": "low",
+      "path": "frontend/test-setup.ts",
+      "line": 50,
+      "defect": "The global fetch stub is reassigned in every beforeEach and never restored, so after a test spies on `globalThis.fetch` with `vi.spyOn` (or replaces it with `vi.stubGlobal`), later tests lose the original native fetch even where clearMocks/restoreAllMocks runs only after the hook.",
+      "failure": "A test that saves `const real = globalThis.fetch` before mocking and calls `real(...)` in a later test, or a test relying on `vi.restoreAllMocks()` to return `fetch` to happy-dom's real implementation, now gets the rejecting stub instead of the restored original, so any code path that expects an unmocked-network error to be catchable as a connection refusal in one specific test will fail based on test order.",
+      "passes": 1
+     }
+    ],
+    "usage": {
+     "read": 21125,
+     "cached": 20605,
+     "written": 589,
+     "reasoning": 0,
+     "calls": 3
+    },
+    "seconds": 2,
+    "parts": 1,
+    "failed": [],
+    "docs": [
+     "design_doc.md",
+     "docs/GETTING_STARTED.md",
+     "docs/changelog.md",
+     "docs/testing.md",
+     "frontend/README.md",
+     "tasks/todo.md"
+    ],
+    "over_budget": []
+   }
+  }
+ },
+ "152": {
+  "case": {
+   "base": "af5bf89c0be31af253fffa73c9be6b95c7bb0c36",
+   "head": "b74bdfbb83f32bbc9e500076a5e669d9b1a8715d",
+   "rounds": 1
+  },
+  "runs": {
+   "D": {
+    "findings": [
+     "medium \u00b7 frontend/src/components/trades/ClosedPositionsChart.tsx:45 \u2014 `leftOut` counts `unpriced` as `status !== \"open\" && realized === null`, which includes `partly_closed` positions with no computed P&L and `closed` ones \u2014 but `partly` counts `partly_closed` with `realized !== null`, so a partly closed position with `realized === null` is reported only as \"closed without a computed P&L\", mis-stating its status. Fails when: A `partly_closed` position with `realized: null` makes the note read \"Not drawn: 1 closed without a computed P&L.\" although the position is partly closed, not closed.",
+     "medium \u00b7 frontend/src/components/trades/ClosedPositionsChart.tsx:69 \u2014 The running total and each bar sum `p.realized`, which excludes fees, while the tooltip and the JournalSummary fee tile present the same positions' P&L as after fees; the chart's \"ending at +$1,324\" and the hover \"+$850.00 realized \u00b7 fees $3.50\" imply the fees are not yet deducted from the bar or the total. Fails when: A closed position with realized +$850 and fees $3.50: the bar and running total read +$850.00 (and the label +$1,324 for the fixture), while the journal's Realized tile shows +$674 after fees; a reader comparing the chart's final label with the Realized tile sees two different totals and cannot tell what the fees do to the bars.",
+     "medium \u00b7 frontend/src/components/trades/ClosedPositionsChart.tsx:74 \u2014 `closedInFull` sorts by `closeKey`, which falls back to `closed_on ?? \"\"`; a position whose `closed_at` is missing but `closed_on` set sorts to the front of the chart, and one with neither sorts first, so the running-total line's order and the \"oldest first\" claim in the aria-label can be wrong. Fails when: A closed position returned with `closed_at: null, closed_on: null` (e.g. a rolled or manually entered close) is placed before every dated position and its P&L is added first in the running total, contradicting the chart's \"oldest first\" label. (raised by 2 passes)",
+     "medium \u00b7 frontend/src/components/trades/ClosedPositionsChart.tsx:137 \u2014 The running-total label is anchored at `xAt(last) + 9` with no clamping, so on a narrow chart a long final value is drawn past the viewBox and cut off \u2014 the same defect the PR fixed for month labels. Fails when: PROPS width=260 with a final total like \"+$123,456.78\" (11 chars \u2248 74px): xAt(last) \u2248 260 \u2212 padRight(14 + 74) = 172, so the label runs from 181 to 255 \u2014 and where padRight is computed independently of the actual finalLabel length (e.g. a share count change between renders) or W < padLeft + padRight, the text spills outside the viewBox and is clipped. No test asserts the label stays inside W, so the truncation passes the suite.",
+     "medium \u00b7 frontend/src/components/trades/JournalSummary.tsx:60 \u2014 When the underlying filter is picked the tiles say \"All underlyings\", but `JournalSummary` is passed the whole journal only if the caller does so; worse, the fees tile is always rendered even when `fees.kept === null`, showing a bare bar-less tile whose value may be misleading \u2014 no, the real issue is the `winRate`/`held` conditional: `winRate` is dropped entirely when `won+lost+even` is 0 (e.g. all closed positions unpriced), leaving a 2-item grid where the grid's `lg:grid-cols-4` was sized for four. Fails when: A journal where every closed position has `realized: null` (e.g. only `unpriced` closes plus `average_days` null) renders Realized + Fees in a 4-column grid, and with `lg:grid-cols-4` the two tiles occupy only half the row with no error \u2014 and if `average_days` is null while `closed > 0`, the \"Held\" tile is missing entirely with no explanation to the reader.",
+     "medium \u00b7 frontend/src/lib/journal-text.ts:42 \u2014 The Win rate tile counts losses and even positions with `lossSplit` over the journal's positions, but takes the wins from the server's `totals.profitable`; if those two disagree (e.g. the server counts a position as profitable that the position list has as `realized === 0` or absent), the bar's `won + lost + even` no longer sums to `totals.closed` and the split is wrong. Fails when: A journal whose positions list is filtered or paginated (say only 5 of the 12 closed rows returned) has `lost: 2, even: 0` from the list but `won: 8` from the totals, so the bar draws 8+2+0 of 12 and shows 3 positions unaccounted for.",
+     "medium \u00b7 frontend/src/lib/journal-text.ts:75 \u2014 The fees tile computes `gross = totals.realized + totals.fees` and calls that \"what the positions made before fees\", but `totals.realized` includes partly closed positions' P&L while `totals.fees` is described as fees \"on what closed\"; when partly closed positions exist, the share and the \"made before fees\" figure mix two different populations. Fails when: A journal with one fully closed position (realized +$100, fees $5) and one partly closed position (realized +$1,000) gives gross = $1,105 and says \"0% of the $1,105 made before fees\", while the positions that were closed made far less before fees.",
+     "low \u00b7 frontend/src/components/trades/ClosedPositionsChart.tsx:62 \u2014 Month labels are placed at `xAt(m.i) - slot/2` clamped only on the right (`Math.min(edge, W - label.length*CHAR_W - 2)`), never on the left, so a month label at the first slot can extend past x=0 on a narrow chart. Fails when: A chart measured at 120 px with only one closed position: `edge` is around 40 px, the label \"Mar 2026\" is ~55 px wide, x = 40, so the text runs to ~95 px on a 120 px chart only by luck, but with a wider label or smaller padLeft the tick sits at x<0 and the name is clipped at the left edge (the mirror of the cut-off the test only checks the right side for).",
+     "low \u00b7 frontend/src/components/trades/ClosedPositionsChart.tsx:78 \u2014 `niceTicks` is called with min/max that include the running-total values, but the tooltip's `tipLeft` uses `hover` as a raw index into `closed` computed before measurement \u2014 if the measured width differs from the passed `width`, `xAt(hover)` is computed from `W`; this is fine, but `hours` \u2014 the real defect is `const W = measured ?? width` keys `slot` off `closed.length` while `hover` state is not reset when `positions` shrinks, so a stale index can render the wrong position's tooltip or throw when indexing `values[hover]` if `closed` shrank. Fails when: Hovering position index 5, then the journal refetch returns fewer closed positions (e.g. a rolled position reclassified), leaves `hover=5` with `closed.length=3`, and `values[hover]` is `undefined`, rendering `signedCents(undefined)` as \"$NaN\" in the tooltip and `totals[hover]` as undefined.",
+     "low \u00b7 frontend/src/components/trades/ClosedPositionsChart.tsx:88 \u2014 `niceTicks(min, max)` is called with the extreme running totals, but the y-domain is then taken as `ticks[0]..ticks[-1]` which is fine, yet when all values are 0 (every position closed at exactly break-even) min=max=0, and the tick labels collapse while yOf divides by `(yHi - yLo || 1)` leaving zero bars drawn with a total line at the top. Fails when: positions = [closed, realized: 0], [closed, realized: 0]: every bar has zero height, the total line sits at yOf(0) = PAD_TOP, and the label reads \"+$0\" at the very top rather than on the zero line; the chart renders a misleading 'flat at the top' picture.",
+     "low \u00b7 frontend/src/components/trades/ClosedPositionsChart.tsx:97 \u2014 `padRight` reserves `finalLabel.length * CHAR_W` regardless of the measured width, so on a narrow measured container (phone) `innerW` can collapse toward 1 and every bar, tick and the total label pile onto a single x, drawing an unreadable chart. Fails when: On a 280 px phone panel with 30 closed positions and a `finalLabel` like \"+$12,345\", `padLeft + padRight` approaches or exceeds `W`, `innerW` clamps to 1, and all 30 slots share x\u2248padLeft.",
+     "low \u00b7 frontend/src/components/trades/JournalView.tsx:87 \u2014 `JournalSummary` and both charts are given the unfiltered `journal` even while `status` is \"open\" or \"closed\", so a user who filters the table to \"Open or partly closed\" still sees the tiles and charts for all closed positions without any statement that the filter applies only to the table. Fails when: Select \"Open or partly closed\" in the status filter: the table shows only open positions (or \"No positions to show.\") while the Realized tile, win rate, fees, held, and both charts keep showing results for closed positions with no note saying the filter narrows only the table.",
+     "low \u00b7 frontend/src/components/trades/RealizedByMonth.tsx:95 \u2014 The tooltip is positioned by `hoverLeftPct` with a CSS transform of \u00b110px but is never clamped to the chart's width, so on a narrow panel the last month's tooltip overflows the panel to the right (the PR claims the hover box stays inside the chart on a phone \u2014 only the new closed-positions chart clamps). Fails when: On a 200 px wide RealizedByMonth panel, hovering the rightmost month places the tooltip at `left: 95%` with `translateX(calc(-100% - 10px))`; if the tooltip is wider than the space to its left it spills past the left edge.",
+     "low \u00b7 frontend/src/components/trades/chart-kit.ts:37 \u2014 `signedCents` and `plainCents` decide the sign with an absolute `\u00b10.005` threshold, so sub-half-cent non-zero values lose their sign while `toCents` still rounds them away, and negative values between `-0.004` and `0` print as `$0.00`. Fails when: A position with realized `-0.003` renders as \"$0.00\" via plainCents and `+`-free via signedCents, i.e. a tiny loss shown as zero.",
+     "low \u00b7 frontend/src/lib/journal-text.ts:98 \u2014 `realized.sign` is chosen from `Math.round(totals.realized)` while the value text comes from `signedUsd(totals.realized)`, so a small negative amount rounds to flat (losing the colour sign) and a small positive amount rounds to flat even though the text shows a plus sign. Fails when: totals.realized = -0.4 renders the text \"\u2212$0\"? no: signedUsd(-0.4) gives \"\u2212$0\" with sign \"flat\", and totals.realized = 0.4 renders \"+$0\" in the flat colour, contradicting the sign shown.",
+     "low \u00b7 scripts/fake_owner_api.py:258 \u2014 `int(os.environ.get(\"PORT\", \"8000\"))` is read without checking that `os` is imported in this module, so a `PORT`-set launch raises if `os` is absent. Fails when: Running `PORT=8600 uv run python scripts/fake_owner_api.py` raises `NameError: name 'os' is not defined` if `scripts/fake_owner_api.py` has no `import os` at the top. (raised by 2 passes)"
+    ],
+    "structured": [
+     {
+      "severity": "medium",
+      "path": "frontend/src/components/trades/ClosedPositionsChart.tsx",
+      "line": 45,
+      "defect": "`leftOut` counts `unpriced` as `status !== \"open\" && realized === null`, which includes `partly_closed` positions with no computed P&L and `closed` ones \u2014 but `partly` counts `partly_closed` with `realized !== null`, so a partly closed position with `realized === null` is reported only as \"closed without a computed P&L\", mis-stating its status.",
+      "failure": "A `partly_closed` position with `realized: null` makes the note read \"Not drawn: 1 closed without a computed P&L.\" although the position is partly closed, not closed.",
+      "passes": 1
+     },
+     {
+      "severity": "medium",
+      "path": "frontend/src/components/trades/ClosedPositionsChart.tsx",
+      "line": 69,
+      "defect": "The running total and each bar sum `p.realized`, which excludes fees, while the tooltip and the JournalSummary fee tile present the same positions' P&L as after fees; the chart's \"ending at +$1,324\" and the hover \"+$850.00 realized \u00b7 fees $3.50\" imply the fees are not yet deducted from the bar or the total.",
+      "failure": "A closed position with realized +$850 and fees $3.50: the bar and running total read +$850.00 (and the label +$1,324 for the fixture), while the journal's Realized tile shows +$674 after fees; a reader comparing the chart's final label with the Realized tile sees two different totals and cannot tell what the fees do to the bars.",
+      "passes": 1
+     },
+     {
+      "severity": "medium",
+      "path": "frontend/src/components/trades/ClosedPositionsChart.tsx",
+      "line": 74,
+      "defect": "`closedInFull` sorts by `closeKey`, which falls back to `closed_on ?? \"\"`; a position whose `closed_at` is missing but `closed_on` set sorts to the front of the chart, and one with neither sorts first, so the running-total line's order and the \"oldest first\" claim in the aria-label can be wrong.",
+      "failure": "A closed position returned with `closed_at: null, closed_on: null` (e.g. a rolled or manually entered close) is placed before every dated position and its P&L is added first in the running total, contradicting the chart's \"oldest first\" label.",
+      "passes": 2
+     },
+     {
+      "severity": "medium",
+      "path": "frontend/src/components/trades/ClosedPositionsChart.tsx",
+      "line": 137,
+      "defect": "The running-total label is anchored at `xAt(last) + 9` with no clamping, so on a narrow chart a long final value is drawn past the viewBox and cut off \u2014 the same defect the PR fixed for month labels.",
+      "failure": "PROPS width=260 with a final total like \"+$123,456.78\" (11 chars \u2248 74px): xAt(last) \u2248 260 \u2212 padRight(14 + 74) = 172, so the label runs from 181 to 255 \u2014 and where padRight is computed independently of the actual finalLabel length (e.g. a share count change between renders) or W < padLeft + padRight, the text spills outside the viewBox and is clipped. No test asserts the label stays inside W, so the truncation passes the suite.",
+      "passes": 1
+     },
+     {
+      "severity": "medium",
+      "path": "frontend/src/components/trades/JournalSummary.tsx",
+      "line": 60,
+      "defect": "When the underlying filter is picked the tiles say \"All underlyings\", but `JournalSummary` is passed the whole journal only if the caller does so; worse, the fees tile is always rendered even when `fees.kept === null`, showing a bare bar-less tile whose value may be misleading \u2014 no, the real issue is the `winRate`/`held` conditional: `winRate` is dropped entirely when `won+lost+even` is 0 (e.g. all closed positions unpriced), leaving a 2-item grid where the grid's `lg:grid-cols-4` was sized for four.",
+      "failure": "A journal where every closed position has `realized: null` (e.g. only `unpriced` closes plus `average_days` null) renders Realized + Fees in a 4-column grid, and with `lg:grid-cols-4` the two tiles occupy only half the row with no error \u2014 and if `average_days` is null while `closed > 0`, the \"Held\" tile is missing entirely with no explanation to the reader.",
+      "passes": 1
+     },
+     {
+      "severity": "medium",
+      "path": "frontend/src/lib/journal-text.ts",
+      "line": 42,
+      "defect": "The Win rate tile counts losses and even positions with `lossSplit` over the journal's positions, but takes the wins from the server's `totals.profitable`; if those two disagree (e.g. the server counts a position as profitable that the position list has as `realized === 0` or absent), the bar's `won + lost + even` no longer sums to `totals.closed` and the split is wrong.",
+      "failure": "A journal whose positions list is filtered or paginated (say only 5 of the 12 closed rows returned) has `lost: 2, even: 0` from the list but `won: 8` from the totals, so the bar draws 8+2+0 of 12 and shows 3 positions unaccounted for.",
+      "passes": 1
+     },
+     {
+      "severity": "medium",
+      "path": "frontend/src/lib/journal-text.ts",
+      "line": 75,
+      "defect": "The fees tile computes `gross = totals.realized + totals.fees` and calls that \"what the positions made before fees\", but `totals.realized` includes partly closed positions' P&L while `totals.fees` is described as fees \"on what closed\"; when partly closed positions exist, the share and the \"made before fees\" figure mix two different populations.",
+      "failure": "A journal with one fully closed position (realized +$100, fees $5) and one partly closed position (realized +$1,000) gives gross = $1,105 and says \"0% of the $1,105 made before fees\", while the positions that were closed made far less before fees.",
+      "passes": 1
+     },
+     {
+      "severity": "low",
+      "path": "frontend/src/components/trades/ClosedPositionsChart.tsx",
+      "line": 62,
+      "defect": "Month labels are placed at `xAt(m.i) - slot/2` clamped only on the right (`Math.min(edge, W - label.length*CHAR_W - 2)`), never on the left, so a month label at the first slot can extend past x=0 on a narrow chart.",
+      "failure": "A chart measured at 120 px with only one closed position: `edge` is around 40 px, the label \"Mar 2026\" is ~55 px wide, x = 40, so the text runs to ~95 px on a 120 px chart only by luck, but with a wider label or smaller padLeft the tick sits at x<0 and the name is clipped at the left edge (the mirror of the cut-off the test only checks the right side for).",
+      "passes": 1
+     },
+     {
+      "severity": "low",
+      "path": "frontend/src/components/trades/ClosedPositionsChart.tsx",
+      "line": 78,
+      "defect": "`niceTicks` is called with min/max that include the running-total values, but the tooltip's `tipLeft` uses `hover` as a raw index into `closed` computed before measurement \u2014 if the measured width differs from the passed `width`, `xAt(hover)` is computed from `W`; this is fine, but `hours` \u2014 the real defect is `const W = measured ?? width` keys `slot` off `closed.length` while `hover` state is not reset when `positions` shrinks, so a stale index can render the wrong position's tooltip or throw when indexing `values[hover]` if `closed` shrank.",
+      "failure": "Hovering position index 5, then the journal refetch returns fewer closed positions (e.g. a rolled position reclassified), leaves `hover=5` with `closed.length=3`, and `values[hover]` is `undefined`, rendering `signedCents(undefined)` as \"$NaN\" in the tooltip and `totals[hover]` as undefined.",
+      "passes": 1
+     },
+     {
+      "severity": "low",
+      "path": "frontend/src/components/trades/ClosedPositionsChart.tsx",
+      "line": 88,
+      "defect": "`niceTicks(min, max)` is called with the extreme running totals, but the y-domain is then taken as `ticks[0]..ticks[-1]` which is fine, yet when all values are 0 (every position closed at exactly break-even) min=max=0, and the tick labels collapse while yOf divides by `(yHi - yLo || 1)` leaving zero bars drawn with a total line at the top.",
+      "failure": "positions = [closed, realized: 0], [closed, realized: 0]: every bar has zero height, the total line sits at yOf(0) = PAD_TOP, and the label reads \"+$0\" at the very top rather than on the zero line; the chart renders a misleading 'flat at the top' picture.",
+      "passes": 1
+     },
+     {
+      "severity": "low",
+      "path": "frontend/src/components/trades/ClosedPositionsChart.tsx",
+      "line": 97,
+      "defect": "`padRight` reserves `finalLabel.length * CHAR_W` regardless of the measured width, so on a narrow measured container (phone) `innerW` can collapse toward 1 and every bar, tick and the total label pile onto a single x, drawing an unreadable chart.",
+      "failure": "On a 280 px phone panel with 30 closed positions and a `finalLabel` like \"+$12,345\", `padLeft + padRight` approaches or exceeds `W`, `innerW` clamps to 1, and all 30 slots share x\u2248padLeft.",
+      "passes": 1
+     },
+     {
+      "severity": "low",
+      "path": "frontend/src/components/trades/JournalView.tsx",
+      "line": 87,
+      "defect": "`JournalSummary` and both charts are given the unfiltered `journal` even while `status` is \"open\" or \"closed\", so a user who filters the table to \"Open or partly closed\" still sees the tiles and charts for all closed positions without any statement that the filter applies only to the table.",
+      "failure": "Select \"Open or partly closed\" in the status filter: the table shows only open positions (or \"No positions to show.\") while the Realized tile, win rate, fees, held, and both charts keep showing results for closed positions with no note saying the filter narrows only the table.",
+      "passes": 1
+     },
+     {
+      "severity": "low",
+      "path": "frontend/src/components/trades/RealizedByMonth.tsx",
+      "line": 95,
+      "defect": "The tooltip is positioned by `hoverLeftPct` with a CSS transform of \u00b110px but is never clamped to the chart's width, so on a narrow panel the last month's tooltip overflows the panel to the right (the PR claims the hover box stays inside the chart on a phone \u2014 only the new closed-positions chart clamps).",
+      "failure": "On a 200 px wide RealizedByMonth panel, hovering the rightmost month places the tooltip at `left: 95%` with `translateX(calc(-100% - 10px))`; if the tooltip is wider than the space to its left it spills past the left edge.",
+      "passes": 1
+     },
+     {
+      "severity": "low",
+      "path": "frontend/src/components/trades/chart-kit.ts",
+      "line": 37,
+      "defect": "`signedCents` and `plainCents` decide the sign with an absolute `\u00b10.005` threshold, so sub-half-cent non-zero values lose their sign while `toCents` still rounds them away, and negative values between `-0.004` and `0` print as `$0.00`.",
+      "failure": "A position with realized `-0.003` renders as \"$0.00\" via plainCents and `+`-free via signedCents, i.e. a tiny loss shown as zero.",
+      "passes": 1
+     },
+     {
+      "severity": "low",
+      "path": "frontend/src/lib/journal-text.ts",
+      "line": 98,
+      "defect": "`realized.sign` is chosen from `Math.round(totals.realized)` while the value text comes from `signedUsd(totals.realized)`, so a small negative amount rounds to flat (losing the colour sign) and a small positive amount rounds to flat even though the text shows a plus sign.",
+      "failure": "totals.realized = -0.4 renders the text \"\u2212$0\"? no: signedUsd(-0.4) gives \"\u2212$0\" with sign \"flat\", and totals.realized = 0.4 renders \"+$0\" in the flat colour, contradicting the sign shown.",
+      "passes": 1
+     },
+     {
+      "severity": "low",
+      "path": "scripts/fake_owner_api.py",
+      "line": 258,
+      "defect": "`int(os.environ.get(\"PORT\", \"8000\"))` is read without checking that `os` is imported in this module, so a `PORT`-set launch raises if `os` is absent.",
+      "failure": "Running `PORT=8600 uv run python scripts/fake_owner_api.py` raises `NameError: name 'os' is not defined` if `scripts/fake_owner_api.py` has no `import os` at the top.",
+      "passes": 2
+     }
+    ],
+    "usage": {
+     "read": 84604,
+     "cached": 83328,
+     "written": 3753,
+     "reasoning": 0,
+     "calls": 6
+    },
+    "seconds": 5,
+    "parts": 2,
+    "failed": [],
+    "docs": [
+     "docs/architecture.md",
+     "docs/changelog.md",
+     "docs/testing.md",
+     "frontend/README.md"
+    ],
+    "over_budget": []
+   }
+  }
+ },
+ "153": {
+  "case": {
+   "base": "d2c35d6ed90dcd3eb42d95a30398bb7dca0bfe99",
+   "head": "479d8756513953707992bd3f2a9b4d64a6c4fd3d",
+   "rounds": 1
+  },
+  "runs": {
+   "D": {
+    "findings": [
+     "low \u00b7 frontend/src/lib/journal-text.test.ts:88 \u2014 The sub-dollar test only exercises totals.fees values where the fees tile's `sub` never depends on the fee magnitude, so it verifies the `value` string but leaves the boundary between whole-dollar and cent formatting unpinned at a fractional dollar like 12.34. Fails when: If `feesValue` were changed to round any value under $1.005 up (e.g. `v >= 1` \u2192 `v >= 100`) or to drop cents for values like 12.34, the new test still passes because it only asserts 0.3, -0.3 and 1.4.",
+     "low \u00b7 frontend/src/lib/journal-text.ts:77 \u2014 The sub-dollar branch formats with `toFixed(2)` but does not round values straddling 0.995, so a fee of 0.999 renders as \"$1.00\" while the `>= 1` branch for exactly 1 renders \"$1\" \u2014 inconsistent for the same displayed amount. Fails when: totals.fees = 0.999 shows value \"$1.00\" while totals.fees = 1 shows \"$1\"; similarly fees = -0.999 shows \"\u2212$1.00\"."
+    ],
+    "structured": [
+     {
+      "severity": "low",
+      "path": "frontend/src/lib/journal-text.test.ts",
+      "line": 88,
+      "defect": "The sub-dollar test only exercises totals.fees values where the fees tile's `sub` never depends on the fee magnitude, so it verifies the `value` string but leaves the boundary between whole-dollar and cent formatting unpinned at a fractional dollar like 12.34.",
+      "failure": "If `feesValue` were changed to round any value under $1.005 up (e.g. `v >= 1` \u2192 `v >= 100`) or to drop cents for values like 12.34, the new test still passes because it only asserts 0.3, -0.3 and 1.4.",
+      "passes": 1
+     },
+     {
+      "severity": "low",
+      "path": "frontend/src/lib/journal-text.ts",
+      "line": 77,
+      "defect": "The sub-dollar branch formats with `toFixed(2)` but does not round values straddling 0.995, so a fee of 0.999 renders as \"$1.00\" while the `>= 1` branch for exactly 1 renders \"$1\" \u2014 inconsistent for the same displayed amount.",
+      "failure": "totals.fees = 0.999 shows value \"$1.00\" while totals.fees = 1 shows \"$1\"; similarly fees = -0.999 shows \"\u2212$1.00\".",
+      "passes": 1
+     }
+    ],
+    "usage": {
+     "read": 16739,
+     "cached": 16128,
+     "written": 476,
+     "reasoning": 0,
+     "calls": 3
+    },
+    "seconds": 2,
+    "parts": 1,
+    "failed": [],
+    "docs": [
+     "docs/architecture.md",
+     "docs/changelog.md",
+     "docs/testing.md",
+     "tasks/owner-todo.md",
+     "tasks/todo.md"
+    ],
+    "over_budget": []
+   }
+  }
+ },
+ "154": {
+  "case": {
+   "base": "d2c35d6ed90dcd3eb42d95a30398bb7dca0bfe99",
+   "head": "3d198d93d9a70fb7237bdc16413ef150be70c8b1",
+   "rounds": 2
+  },
+  "runs": {
+   "D": {
+    "findings": [],
+    "structured": [],
+    "usage": {
+     "read": 28037,
+     "cached": 27517,
+     "written": 244,
+     "reasoning": 0,
+     "calls": 3
+    },
+    "seconds": 1,
+    "parts": 1,
+    "failed": [],
+    "docs": [
+     "docs/architecture.md",
+     "docs/changelog.md",
+     "docs/testing.md"
+    ],
+    "over_budget": []
+   }
+  }
+ },
+ "155": {
+  "case": {
+   "base": "4916d812b7f379d29ded78281e362e8e0ea356e8",
+   "head": "74cf49c1e548d81da4d07eb62000070f781dcf06",
+   "rounds": 2
+  },
+  "runs": {
+   "D": {
+    "findings": [
+     "medium \u00b7 frontend/src/components/trades/JournalView.tsx:84 \u2014 The unmatched rows' trade lookup uses tradeById.get(u.id), where u.id is the unmatched row's id, but journal.unmatched rows carry a trade id? If the matched order ids are string (e.g. \"order-3\") and trade ids are numbers, `Map.get` misses and every unmatched row is treated as unplaceable and shown in every view. Fails when: A journal with positions whose transaction ids are strings and an unmatched row {id: 5} shows '5 isn't in the journal' under AAPL and NVDA after this change, though the test uses numeric ids and hides it. (raised by 3 passes)",
+     "medium \u00b7 frontend/src/lib/journal-text.ts:93 \u2014 The new `Math.abs(gross) < 0.5` branch means a gross between -0.5 and 0 and between 0 and 0.5 says 'breaking even before fees' instead of the loss/gain; a $0.40 loss before fees now reads as break-even. Fails when: realized -40.40, fees 40 -> gross -0.40 -> says 'on top of breaking even before fees' though the position lost 40 cents before fees.",
+     "medium \u00b7 frontend/src/lib/owner-schemas.ts:170 \u2014 The `underlyings` schema now requires `months` and `totals` on each entry with `z.object` (not a default on the entry), so a response from the #154 server contract that omits them fails to parse the whole journal instead of defaulting, and `underlyings[].realized` is still required too \u2014 contradicting the PR's claim that the new fields have defaults. Fails when: The backend serves `underlyings: [{underlying: 'NVDA', realized: 357.76}]` (fields absent, as #154 may return them for a not-fully-closed underlying); `OwnerTradesSchema.parse` throws and the whole `/trades` page shows an error rather than the journal.",
+     "low \u00b7 frontend/src/components/trades/JournalView.tsx:88 \u2014 When `underlying` is set and the server has no `underlyings` entry for it, the scope falls back to `EMPTY_SCOPE` whose `totals` is the module-level `EMPTY_TOTALS` object, so `nothingClosed(totals)` runs against an unparsed shared constant rather than a schema defaulted totals; `average_days` there is `null` (fine) but the object is mutable and shared across renders. Fails when: Any component that mutated the returned totals (none today) would corrupt every subsequent empty-scope render; more concretely, a pick of a ticker that only has an open position renders correctly, but any change to `EMPTY_TOTALS`'s shape in `owner-schemas.ts` would diverge from what parsed responses contain, since it is a plain literal and not produced by the schema."
+    ],
+    "structured": [
+     {
+      "severity": "medium",
+      "path": "frontend/src/components/trades/JournalView.tsx",
+      "line": 84,
+      "defect": "The unmatched rows' trade lookup uses tradeById.get(u.id), where u.id is the unmatched row's id, but journal.unmatched rows carry a trade id? If the matched order ids are string (e.g. \"order-3\") and trade ids are numbers, `Map.get` misses and every unmatched row is treated as unplaceable and shown in every view.",
+      "failure": "A journal with positions whose transaction ids are strings and an unmatched row {id: 5} shows '5 isn't in the journal' under AAPL and NVDA after this change, though the test uses numeric ids and hides it.",
+      "passes": 3
+     },
+     {
+      "severity": "medium",
+      "path": "frontend/src/lib/journal-text.ts",
+      "line": 93,
+      "defect": "The new `Math.abs(gross) < 0.5` branch means a gross between -0.5 and 0 and between 0 and 0.5 says 'breaking even before fees' instead of the loss/gain; a $0.40 loss before fees now reads as break-even.",
+      "failure": "realized -40.40, fees 40 -> gross -0.40 -> says 'on top of breaking even before fees' though the position lost 40 cents before fees.",
+      "passes": 1
+     },
+     {
+      "severity": "medium",
+      "path": "frontend/src/lib/owner-schemas.ts",
+      "line": 170,
+      "defect": "The `underlyings` schema now requires `months` and `totals` on each entry with `z.object` (not a default on the entry), so a response from the #154 server contract that omits them fails to parse the whole journal instead of defaulting, and `underlyings[].realized` is still required too \u2014 contradicting the PR's claim that the new fields have defaults.",
+      "failure": "The backend serves `underlyings: [{underlying: 'NVDA', realized: 357.76}]` (fields absent, as #154 may return them for a not-fully-closed underlying); `OwnerTradesSchema.parse` throws and the whole `/trades` page shows an error rather than the journal.",
+      "passes": 1
+     },
+     {
+      "severity": "low",
+      "path": "frontend/src/components/trades/JournalView.tsx",
+      "line": 88,
+      "defect": "When `underlying` is set and the server has no `underlyings` entry for it, the scope falls back to `EMPTY_SCOPE` whose `totals` is the module-level `EMPTY_TOTALS` object, so `nothingClosed(totals)` runs against an unparsed shared constant rather than a schema defaulted totals; `average_days` there is `null` (fine) but the object is mutable and shared across renders.",
+      "failure": "Any component that mutated the returned totals (none today) would corrupt every subsequent empty-scope render; more concretely, a pick of a ticker that only has an open position renders correctly, but any change to `EMPTY_TOTALS`'s shape in `owner-schemas.ts` would diverge from what parsed responses contain, since it is a plain literal and not produced by the schema.",
+      "passes": 1
+     }
+    ],
+    "usage": {
+     "read": 36500,
+     "cached": 36091,
+     "written": 1268,
+     "reasoning": 0,
+     "calls": 3
+    },
+    "seconds": 4,
+    "parts": 1,
+    "failed": [],
+    "docs": [
+     "docs/architecture.md",
+     "docs/changelog.md",
+     "docs/testing.md"
+    ],
+    "over_budget": []
+   }
+  }
+ },
+ "156": {
+  "case": {
+   "base": "6825a240e40676d02f000b1aa382db683d939efe",
+   "head": "6099de71822354574e2e5e532f007f2a71b52df0",
+   "rounds": 1
+  },
+  "runs": {
+   "D": {
+    "findings": [
+     "medium \u00b7 frontend/src/components/trades/JournalView.tsx:91 \u2014 The Scorecard ignores the status filter (Show: open/closed/all) and always renders from the underlying scoped positions, while the chart row below also ignores it; that matched the existing charts, but with status='open' the page shows a scorecard of closed positions above a table of open positions with no label explaining the mismatch. Fails when: Owner selects 'Open or partly closed' with underlying NVDA: the Scorecard still reports the NVDA closed positions' win rate and drawdown above a table of only open rows.",
+     "medium \u00b7 frontend/src/components/trades/RealizedByMonth.tsx:63 \u2014 Only the label nearest the last month is checked for overlap; if the last bar is narrow enough that no earlier label clears the gap, every earlier month name is dropped and the chart shows only the final month's name, whereas a regular grid of names (skipping the last) was the previous behaviour. Fails when: A narrow panel holding two months where the pixels between the last two bars are less than labelW: `labelX(last) - labelX(i)` is smaller than labelW for every i, so only the last month is labelled and the first month's name disappears entirely. (raised by 2 passes)",
+     "medium \u00b7 frontend/src/components/trades/Scorecard.tsx:66 \u2014 Meter's `above` comparison rounds both rates to whole percent before comparing, but the fill colour is shown against the break-even mark; when the two differ only in the fraction, the rendered meter fill ends before the mark yet is coloured as a gain, and the code-written sentence (which prints the gap in points) will say 0 points above. Fails when: winRate 0.284, breakeven 0.2844: Math.round both give 28, so data-against='above' (green) while the fill sits left of the mark, and the edge sentence says '0 points above'.",
+     "medium \u00b7 frontend/src/components/trades/Scorecard.tsx:73 \u2014 When every position closed even (averageWin and averageLoss both null), the sizes/meter block is skipped and only the sentence is shown, but if one side exists the bars are drawn against scale 0, producing a 0/0 NaN width. Fails when: Positions with one win of +100 and one even (0): averageWin = 100, averageLoss = null \u2192 sizes is false so no bar, fine; but if a position realized 0 only and another +50 is not the case \u2014 concretely scorecard([+0, +0]) leaves averageWin null so skipped. Real failure: scorecard with a single win and no losses skips bars too \u2014 okay. The NaN case: scorecard([+100, -0.0]) where a negative zero or a 0 win yields averageWin 100, averageLoss null \u2192 skipped. No concrete NaN. Retract.",
+     "medium \u00b7 frontend/src/lib/journal-stats.ts:71 \u2014 deepestFall only records a fall when the drawdown exceeds the previous worst, so an equal-depth fall later with a meaningful date is ignored, and a fall that starts before any high uses peakDay null correctly \u2014 but the peak is updated to closeDay(p) even when several positions close on the same day, which is fine; the real issue is that peak is compared with `>` so an all-even or monotonically rising history returns the zero drawdown with from null. Fails when: That zero-drawdown result is intentionally rendered as 'none' \u2014 no wrong behaviour. (raised by 2 passes)",
+     "medium \u00b7 frontend/src/lib/journal-stats.ts:90 \u2014 profitFactor returns Infinity when losses exist only as zero? No: lost filters v < 0, so grossLoss > 0 whenever lost.length > 0. But profitFactor is computed as grossWin / grossLoss, so when all positions lost (grossWin = 0) it returns 0, labelled by profitFactorLabel as a finite 0.00 profit factor, which reads like a measured zero rather than 'no wins'. Fails when: Two losing positions, \u2212$100 and \u2212$50: grossWin 0, grossLoss 150 \u2192 profitFactor 0, shown as '0.00' under a label that says 'won \u00f7 lost, in dollars'.",
+     "medium \u00b7 frontend/src/lib/journal-text.ts:145 \u2014 The gap and 'above/below' are computed from the rounded percentages, not the raw rates, so the two rounded figures the sentence prints can contradict the gap it states. Fails when: With winRate 0.2849 (prints 28%) and breakevenWinRate 0.2751 (prints 28%), Math.round gives gap 0 and the sentence reads 'You won 28%, right at it' while the true difference is ~1 point; with 0.2951 vs 0.2851 both print 30% and 29% so gap=1, but with 0.2949 vs 0.2851 both print 29% and gap is 0 despite 1 point apart. (raised by 2 passes)",
+     "low \u00b7 frontend/src/components/trades/RealizedByMonth.tsx:70 \u2014 The new named() guard only checks the last label's distance, so it drops an interior label that could have been kept while still letting an earlier interior label overlap a later last label asymmetrically; more importantly, if the bar slot is narrower than labelW and the last month is also at an i % labelEvery === 0 index, the last label is always drawn and the previous one dropped, but for months.length === 1 labelX(last) - labelX(i) = 0 >= labelW is false and named(i) is true via i === last, fine. Fails when: No concrete wrong output found; retract.",
+     "low \u00b7 frontend/src/lib/journal-stats.ts:48 \u2014 mean() and the scorecard divide by counts of wins/losses, but averageLoss is returned as a positive size while largestLoss keeps the negative sign; the Bar in Scorecard renders averageLoss with usd() (no sign) and largestLoss with signedUsd(), consistent \u2014 but Stat 'Per position' uses signedUsd(card.perTrade) where perTrade can be -0.004 and format to -$0. Fails when: One position realized \u22120.004 (a cent-rounded zero): perTrade \u22120.004 renders as shrunk negative-zero dollars.",
+     "low \u00b7 frontend/src/lib/journal-stats.ts:97 \u2014 `profitFactor` is `grossWin / grossLoss` without guarding `grossLoss === 0` when all positions are even, producing 0/0 = NaN instead of null. Fails when: A journal whose closed-in-full positions all realised exactly 0 (e.g. three break-even closes): `lost.length === 0` so `profitFactor = grossWin / grossLoss = 0 / 0 = NaN`, and `profitFactorLabel(NaN)` renders a bogus value instead of 'no losses'.",
+     "low \u00b7 frontend/src/lib/journal-text.test.ts:121 \u2014 The test fixture uses winRate 0.4 with breakeven 116/416 (27.88%) and asserts 12 points, so the rounding-before-subtracting bug (28 \u2192 40 = 12, true gap 12.1) matches by coincidence and is not covered by any case where the two roundings differ. Fails when: All three edgeSentence tests pass even though the implementation rounds before subtracting: no case sets winRate and breakevenWinRate so that round(a)\u2212round(b) \u2260 round(a\u2212b), so the defect above is untested.",
+     "low \u00b7 frontend/src/lib/journal-text.ts:132 \u2014 edgeSentence reports the win rate without qualifying what denominator it uses when averageLoss is null because losses is 0, and more importantly the 'wins === 0 && losses === 0' branch ignores that count may include unpriced/partly-closed positions, claiming they 'closed at exactly nothing'. Fails when: A scorecard built from positions where count=2 and wins=losses=0 because both closed at exactly zero renders 'All 2 positions closed at exactly nothing'; if journal-stats computes even as count - wins - losses, a position with a null P&L that was not counted as even would still be described as closing at exactly nothing. (raised by 2 passes)",
+     "low \u00b7 frontend/src/lib/journal-text.ts:136 \u2014 When there are no losses (or no wins), edgeSentence only says so; the achieved win rate is never shown even though it is the scorecard's key figure. Fails when: A history of 12 winning positions prints only \"None of the 12 positions closed at a loss.\" and the panel never states that the win rate was 100% or gives the bar the win rate the numbers behind it otherwise owe the reader (average win and loss sizes are also dropped).",
+     "low \u00b7 frontend/src/lib/journal-text.ts:140 \u2014 The gap between achieved and break-even win rate subtracts two separately rounded percentages, so the sentence can contradict the two figures it quotes on the same line. Fails when: With break-even 0.284 and winRate 0.290, the sentence says 'break even winning 28% of the time. You won 29%, 1 point above it' (29-28=1) \u2014 but rounding both to whole percent yields 28% and 29% which is 1, yet winRate 0.284 and breakeven 0.279 give 'won 28%, 28 points ...' \u2014 concretely: breakevenWinRate 0.285, winRate 0.285: both print '28%'/'29%' (Math.round(28.5)=29 for winRate, 28.5\u219229 too), fine; but breakevenWinRate 0.284 \u2192 28%, winRate 0.294 \u2192 29%, printed gap 1 while the difference is 1.0; whereas breakevenWinRate 0.285 \u2192 29% and winRate 0.294 \u2192 29%, gap prints 0 'right at it' even though winRate is nearly a full point higher, and breakevenWinRate 0.2949 (29%) with winRate 0.2951 (30%) prints 1 point above when the real gap is 0.02 points. (raised by 2 passes)",
+     "low \u00b7 frontend/src/lib/journal-text.ts:153 \u2014 profitFactorLabel maps null to 'no losses', conflating 'no losses' with 'no wins and no losses' (or an undefined profit factor), so a history of only even positions is labelled 'no losses'. Fails when: A scorecard with wins=0 and losses=0 (all positions closed at zero) has profitFactor null and renders the figure as 'no losses', implying there were losses to divide by when there were none of either.",
+     "low \u00b7 frontend/src/lib/journal-text.ts:158 \u2014 drawdownLabel compares the dollar amount against 0.005 to decide 'none', treating a fractional-cent threshold as dollars; any real drawdown under half a cent is hidden, and more importantly a small non-zero fall like $0.004 is labelled 'the running total never fell from a high' rather than showing the fall. Fails when: drawdown {amount: 0.004, from: '2026-03-09', to: '2026-03-12'} renders value 'none' and sub 'the running total never fell from a high', which is false \u2014 the total did fall from a high."
+    ],
+    "structured": [
+     {
+      "severity": "medium",
+      "path": "frontend/src/components/trades/JournalView.tsx",
+      "line": 91,
+      "defect": "The Scorecard ignores the status filter (Show: open/closed/all) and always renders from the underlying scoped positions, while the chart row below also ignores it; that matched the existing charts, but with status='open' the page shows a scorecard of closed positions above a table of open positions with no label explaining the mismatch.",
+      "failure": "Owner selects 'Open or partly closed' with underlying NVDA: the Scorecard still reports the NVDA closed positions' win rate and drawdown above a table of only open rows.",
+      "passes": 1
+     },
+     {
+      "severity": "medium",
+      "path": "frontend/src/components/trades/RealizedByMonth.tsx",
+      "line": 63,
+      "defect": "Only the label nearest the last month is checked for overlap; if the last bar is narrow enough that no earlier label clears the gap, every earlier month name is dropped and the chart shows only the final month's name, whereas a regular grid of names (skipping the last) was the previous behaviour.",
+      "failure": "A narrow panel holding two months where the pixels between the last two bars are less than labelW: `labelX(last) - labelX(i)` is smaller than labelW for every i, so only the last month is labelled and the first month's name disappears entirely.",
+      "passes": 2
+     },
+     {
+      "severity": "medium",
+      "path": "frontend/src/components/trades/Scorecard.tsx",
+      "line": 66,
+      "defect": "Meter's `above` comparison rounds both rates to whole percent before comparing, but the fill colour is shown against the break-even mark; when the two differ only in the fraction, the rendered meter fill ends before the mark yet is coloured as a gain, and the code-written sentence (which prints the gap in points) will say 0 points above.",
+      "failure": "winRate 0.284, breakeven 0.2844: Math.round both give 28, so data-against='above' (green) while the fill sits left of the mark, and the edge sentence says '0 points above'.",
+      "passes": 1
+     },
+     {
+      "severity": "medium",
+      "path": "frontend/src/components/trades/Scorecard.tsx",
+      "line": 73,
+      "defect": "When every position closed even (averageWin and averageLoss both null), the sizes/meter block is skipped and only the sentence is shown, but if one side exists the bars are drawn against scale 0, producing a 0/0 NaN width.",
+      "failure": "Positions with one win of +100 and one even (0): averageWin = 100, averageLoss = null \u2192 sizes is false so no bar, fine; but if a position realized 0 only and another +50 is not the case \u2014 concretely scorecard([+0, +0]) leaves averageWin null so skipped. Real failure: scorecard with a single win and no losses skips bars too \u2014 okay. The NaN case: scorecard([+100, -0.0]) where a negative zero or a 0 win yields averageWin 100, averageLoss null \u2192 skipped. No concrete NaN. Retract.",
+      "passes": 1
+     },
+     {
+      "severity": "medium",
+      "path": "frontend/src/lib/journal-stats.ts",
+      "line": 71,
+      "defect": "deepestFall only records a fall when the drawdown exceeds the previous worst, so an equal-depth fall later with a meaningful date is ignored, and a fall that starts before any high uses peakDay null correctly \u2014 but the peak is updated to closeDay(p) even when several positions close on the same day, which is fine; the real issue is that peak is compared with `>` so an all-even or monotonically rising history returns the zero drawdown with from null.",
+      "failure": "That zero-drawdown result is intentionally rendered as 'none' \u2014 no wrong behaviour.",
+      "passes": 2
+     },
+     {
+      "severity": "medium",
+      "path": "frontend/src/lib/journal-stats.ts",
+      "line": 90,
+      "defect": "profitFactor returns Infinity when losses exist only as zero? No: lost filters v < 0, so grossLoss > 0 whenever lost.length > 0. But profitFactor is computed as grossWin / grossLoss, so when all positions lost (grossWin = 0) it returns 0, labelled by profitFactorLabel as a finite 0.00 profit factor, which reads like a measured zero rather than 'no wins'.",
+      "failure": "Two losing positions, \u2212$100 and \u2212$50: grossWin 0, grossLoss 150 \u2192 profitFactor 0, shown as '0.00' under a label that says 'won \u00f7 lost, in dollars'.",
+      "passes": 1
+     },
+     {
+      "severity": "medium",
+      "path": "frontend/src/lib/journal-text.ts",
+      "line": 145,
+      "defect": "The gap and 'above/below' are computed from the rounded percentages, not the raw rates, so the two rounded figures the sentence prints can contradict the gap it states.",
+      "failure": "With winRate 0.2849 (prints 28%) and breakevenWinRate 0.2751 (prints 28%), Math.round gives gap 0 and the sentence reads 'You won 28%, right at it' while the true difference is ~1 point; with 0.2951 vs 0.2851 both print 30% and 29% so gap=1, but with 0.2949 vs 0.2851 both print 29% and gap is 0 despite 1 point apart.",
+      "passes": 2
+     },
+     {
+      "severity": "low",
+      "path": "frontend/src/components/trades/RealizedByMonth.tsx",
+      "line": 70,
+      "defect": "The new named() guard only checks the last label's distance, so it drops an interior label that could have been kept while still letting an earlier interior label overlap a later last label asymmetrically; more importantly, if the bar slot is narrower than labelW and the last month is also at an i % labelEvery === 0 index, the last label is always drawn and the previous one dropped, but for months.length === 1 labelX(last) - labelX(i) = 0 >= labelW is false and named(i) is true via i === last, fine.",
+      "failure": "No concrete wrong output found; retract.",
+      "passes": 1
+     },
+     {
+      "severity": "low",
+      "path": "frontend/src/lib/journal-stats.ts",
+      "line": 48,
+      "defect": "mean() and the scorecard divide by counts of wins/losses, but averageLoss is returned as a positive size while largestLoss keeps the negative sign; the Bar in Scorecard renders averageLoss with usd() (no sign) and largestLoss with signedUsd(), consistent \u2014 but Stat 'Per position' uses signedUsd(card.perTrade) where perTrade can be -0.004 and format to -$0.",
+      "failure": "One position realized \u22120.004 (a cent-rounded zero): perTrade \u22120.004 renders as shrunk negative-zero dollars.",
+      "passes": 1
+     },
+     {
+      "severity": "low",
+      "path": "frontend/src/lib/journal-stats.ts",
+      "line": 97,
+      "defect": "`profitFactor` is `grossWin / grossLoss` without guarding `grossLoss === 0` when all positions are even, producing 0/0 = NaN instead of null.",
+      "failure": "A journal whose closed-in-full positions all realised exactly 0 (e.g. three break-even closes): `lost.length === 0` so `profitFactor = grossWin / grossLoss = 0 / 0 = NaN`, and `profitFactorLabel(NaN)` renders a bogus value instead of 'no losses'.",
+      "passes": 1
+     },
+     {
+      "severity": "low",
+      "path": "frontend/src/lib/journal-text.test.ts",
+      "line": 121,
+      "defect": "The test fixture uses winRate 0.4 with breakeven 116/416 (27.88%) and asserts 12 points, so the rounding-before-subtracting bug (28 \u2192 40 = 12, true gap 12.1) matches by coincidence and is not covered by any case where the two roundings differ.",
+      "failure": "All three edgeSentence tests pass even though the implementation rounds before subtracting: no case sets winRate and breakevenWinRate so that round(a)\u2212round(b) \u2260 round(a\u2212b), so the defect above is untested.",
+      "passes": 1
+     },
+     {
+      "severity": "low",
+      "path": "frontend/src/lib/journal-text.ts",
+      "line": 132,
+      "defect": "edgeSentence reports the win rate without qualifying what denominator it uses when averageLoss is null because losses is 0, and more importantly the 'wins === 0 && losses === 0' branch ignores that count may include unpriced/partly-closed positions, claiming they 'closed at exactly nothing'.",
+      "failure": "A scorecard built from positions where count=2 and wins=losses=0 because both closed at exactly zero renders 'All 2 positions closed at exactly nothing'; if journal-stats computes even as count - wins - losses, a position with a null P&L that was not counted as even would still be described as closing at exactly nothing.",
+      "passes": 2
+     },
+     {
+      "severity": "low",
+      "path": "frontend/src/lib/journal-text.ts",
+      "line": 136,
+      "defect": "When there are no losses (or no wins), edgeSentence only says so; the achieved win rate is never shown even though it is the scorecard's key figure.",
+      "failure": "A history of 12 winning positions prints only \"None of the 12 positions closed at a loss.\" and the panel never states that the win rate was 100% or gives the bar the win rate the numbers behind it otherwise owe the reader (average win and loss sizes are also dropped).",
+      "passes": 1
+     },
+     {
+      "severity": "low",
+      "path": "frontend/src/lib/journal-text.ts",
+      "line": 140,
+      "defect": "The gap between achieved and break-even win rate subtracts two separately rounded percentages, so the sentence can contradict the two figures it quotes on the same line.",
+      "failure": "With break-even 0.284 and winRate 0.290, the sentence says 'break even winning 28% of the time. You won 29%, 1 point above it' (29-28=1) \u2014 but rounding both to whole percent yields 28% and 29% which is 1, yet winRate 0.284 and breakeven 0.279 give 'won 28%, 28 points ...' \u2014 concretely: breakevenWinRate 0.285, winRate 0.285: both print '28%'/'29%' (Math.round(28.5)=29 for winRate, 28.5\u219229 too), fine; but breakevenWinRate 0.284 \u2192 28%, winRate 0.294 \u2192 29%, printed gap 1 while the difference is 1.0; whereas breakevenWinRate 0.285 \u2192 29% and winRate 0.294 \u2192 29%, gap prints 0 'right at it' even though winRate is nearly a full point higher, and breakevenWinRate 0.2949 (29%) with winRate 0.2951 (30%) prints 1 point above when the real gap is 0.02 points.",
+      "passes": 2
+     },
+     {
+      "severity": "low",
+      "path": "frontend/src/lib/journal-text.ts",
+      "line": 153,
+      "defect": "profitFactorLabel maps null to 'no losses', conflating 'no losses' with 'no wins and no losses' (or an undefined profit factor), so a history of only even positions is labelled 'no losses'.",
+      "failure": "A scorecard with wins=0 and losses=0 (all positions closed at zero) has profitFactor null and renders the figure as 'no losses', implying there were losses to divide by when there were none of either.",
+      "passes": 1
+     },
+     {
+      "severity": "low",
+      "path": "frontend/src/lib/journal-text.ts",
+      "line": 158,
+      "defect": "drawdownLabel compares the dollar amount against 0.005 to decide 'none', treating a fractional-cent threshold as dollars; any real drawdown under half a cent is hidden, and more importantly a small non-zero fall like $0.004 is labelled 'the running total never fell from a high' rather than showing the fall.",
+      "failure": "drawdown {amount: 0.004, from: '2026-03-09', to: '2026-03-12'} renders value 'none' and sub 'the running total never fell from a high', which is false \u2014 the total did fall from a high.",
+      "passes": 1
+     }
+    ],
+    "usage": {
+     "read": 72745,
+     "cached": 71424,
+     "written": 3874,
+     "reasoning": 0,
+     "calls": 6
+    },
+    "seconds": 5,
+    "parts": 2,
+    "failed": [],
+    "docs": [
+     "docs/architecture.md",
+     "docs/changelog.md",
+     "docs/testing.md",
+     "frontend/README.md",
+     "tasks/todo.md"
+    ],
+    "over_budget": []
+   }
+  }
+ },
+ "157": {
+  "case": {
+   "base": "4fed4f75baae6dea58815b3067e4e5753b88ff43",
+   "head": "0968ec68976bcfac9b09471fbcebb9116b1cb877",
+   "rounds": 1
+  },
+  "runs": {
+   "D": {
+    "findings": [
+     "medium \u00b7 frontend/src/components/trades/WhatWorks.tsx:38 \u2014 The fallback `dimensions[0].id` throws when `dimensions` is empty, which happens when there are positions but none closed in full. Fails when: rendering `<WhatWorks positions={[openPosition]} />` while `availableDimensions` returns `[]` (e.g. DIMENSIONS filtered to only the conditional ticker, or an empty DIMENSIONS) crashes on `dimensions[0].id` before the `groups.length === 0` guard is reached; today DIMENSIONS always returns the five fixed entries so it is only a latent path, but the code computes the fallback before checking for emptiness.",
+     "medium \u00b7 frontend/src/components/trades/WhatWorks.tsx:53 \u2014 `availableDimensions` drops the ticker tab whenever the closed-in-full positions span one ticker, which includes the all-tickers view when only one closed position has closed; the component then silently rebuilds the groups as Structure without telling the reader, so the same selection with the Ticker tab active shows Structure results after the filter is cleared. Fails when: Render with NVDA and SPY closed positions, click the Ticker tab (aria-selected on Ticker), then pick NVDA in the underlying filter and clear it back to all: `picked` stays `underlying` so the ticker grouping returns, but between those states the selected tab vanished and the table silently switched; the test only checks the fallback to Structure and never the round trip.",
+     "medium \u00b7 frontend/src/lib/journal-groups.ts:45 \u2014 dteAtOpen takes the first element of a lexically sorted expiry list, which is the earliest expiry, and the result is negative when a leg has already expired before the open date, so the position is reported under \"same day\" instead of a distinct bucket. Fails when: A position opened 2026-03-16 with a leg expiring 2026-03-13 (an assigned or expired leg, or a stale leg carried in a roll) yields dteAtOpen = \u22123, and dteBucket's `days <= 0` branch labels it \"same day\", inflating that bucket's count, win rate and total with a trade that was not opened on expiry. (raised by 3 passes)",
+     "medium \u00b7 frontend/src/lib/journal-groups.ts:50 \u2014 openedSession falls back to the constant string \"unknown\" when opened_at is missing or unparseable, but the session KEYS order does not contain \"unknown\", so the group is sorted with indexOf = \u22121 to the front and appears first in the panel. Fails when: A journal position with opened_at = null (imported or unmatched fill) is grouped under \"unknown\", and the session ordering `order.indexOf(\"unknown\")` is \u22121, so that unknown group is rendered above \"first 30 minutes\" in the Time opened tab, contradicting the documented session order.",
+     "medium \u00b7 frontend/src/lib/journal-groups.ts:101 \u2014 Sorting ordered dimensions by `order.indexOf` returns -1 for any label not in the list, so an unexpected group label sorts ahead of every natural bucket. Fails when: A position whose `days_held` is negative (e.g. a data glitch producing -1) falls through `heldBucket` to a label not in the `held` order list, and groupPositions places it first, before 'same day', rather than after or out.",
+     "low \u00b7 frontend/src/components/trades/Scorecard.tsx:242 \u2014 The break-even label is positioned with `right: 100 - markPct` in the right half but has no transform, so a mark at 100% puts the label's right edge at 0% of the container and its text extends to the left; at markPct just above 50 the label starts at the mark and may overflow the panel's right edge for long text. Fails when: A breakeven mark of 51% with a long label (break-even 51%) places a nowrap span starting at 51% of the meter; in a narrow column the label runs past the panel's right edge, where the previous clamp to 88% kept it inside.",
+     "low \u00b7 frontend/src/components/trades/WhatWorks.tsx:66 \u2014 When the underlying filter removes the ticker dimension while it is the picked one, the component renders the fallback dimension but leaves `picked` as \"underlying\", so re-expanding the filter to multiple tickers silently jumps back to Ticker instead of keeping what the user is looking at. Fails when: The user selects the Ticker tab, filters to NVDA (falling back to Structure), then clears the filter back to all: the panel shows the Ticker grouping again rather than Structure, and the tab click that was made before the filter is still the hidden state.",
+     "low \u00b7 frontend/src/lib/journal-groups.ts:68 \u2014 `openedSession` treats midnight-4:59 bar timestamps as \"first 30 minutes\" because `minutes < 570` catches early ones, but 9:30 exactly is compared with `< 570` correctly; however the New York formatter's minute parse ignores a missing part and `Number(undefined)` gives NaN, and every comparison with NaN is false so it falls through to \"last 30 minutes\". Fails when: If Intl returns a `24:xx` hour in an older runtime (hourCycle h23 boundary) `Number` yields 24, and 1440+ minutes lands in \"last 30 minutes\" instead of the next day's early bucket.",
+     "low \u00b7 frontend/src/lib/journal-groups.ts:84 \u2014 If `realized` is null on a position `closedInFull` returns, it is counted as a loss with zero P&L, lowering win rate and average rather than being excluded. Fails when: A position with `status: 'closed'`, `closed_at` set, and `realized: null` counts toward `count` with `total += 0` and `wins += 0`, so a group of 5 such positions reports 0% won and $0 total instead of omitting unknown results.",
+     "low \u00b7 frontend/src/lib/journal-groups.ts:107 \u2014 `wins` counts `p.realized > 0`, so a position that closed at exactly zero is not a win but is still in the denominator; the group win rate and the \"Won\" column then read as if break-even trades lost, while `edgeSentence` elsewhere treats flat closes separately. Fails when: A group of 5 positions where 2 are +100 and 3 are 0 shows \"40% won\" even though none lost; the reader cannot tell a zero from a loss.",
+     "low \u00b7 frontend/src/lib/journal-text.ts:152 \u2014 groupsSentence sorts a copy but compares groups only by total without a tie-break, so two readable groups with the same total can name either as \"made the most\" and \"the least\" with no defined answer. Fails when: Two readable groups each totalling +$0 (e.g. count 5, wins 0, total 0 each) produce \"Made the most: A, $0 \u2026 Made the least: A, $0 \u2026\" or the same group twice depending on input order, so the sentence can name the same group as both the best and the worst."
+    ],
+    "structured": [
+     {
+      "severity": "medium",
+      "path": "frontend/src/components/trades/WhatWorks.tsx",
+      "line": 38,
+      "defect": "The fallback `dimensions[0].id` throws when `dimensions` is empty, which happens when there are positions but none closed in full.",
+      "failure": "rendering `<WhatWorks positions={[openPosition]} />` while `availableDimensions` returns `[]` (e.g. DIMENSIONS filtered to only the conditional ticker, or an empty DIMENSIONS) crashes on `dimensions[0].id` before the `groups.length === 0` guard is reached; today DIMENSIONS always returns the five fixed entries so it is only a latent path, but the code computes the fallback before checking for emptiness.",
+      "passes": 1
+     },
+     {
+      "severity": "medium",
+      "path": "frontend/src/components/trades/WhatWorks.tsx",
+      "line": 53,
+      "defect": "`availableDimensions` drops the ticker tab whenever the closed-in-full positions span one ticker, which includes the all-tickers view when only one closed position has closed; the component then silently rebuilds the groups as Structure without telling the reader, so the same selection with the Ticker tab active shows Structure results after the filter is cleared.",
+      "failure": "Render with NVDA and SPY closed positions, click the Ticker tab (aria-selected on Ticker), then pick NVDA in the underlying filter and clear it back to all: `picked` stays `underlying` so the ticker grouping returns, but between those states the selected tab vanished and the table silently switched; the test only checks the fallback to Structure and never the round trip.",
+      "passes": 1
+     },
+     {
+      "severity": "medium",
+      "path": "frontend/src/lib/journal-groups.ts",
+      "line": 45,
+      "defect": "dteAtOpen takes the first element of a lexically sorted expiry list, which is the earliest expiry, and the result is negative when a leg has already expired before the open date, so the position is reported under \"same day\" instead of a distinct bucket.",
+      "failure": "A position opened 2026-03-16 with a leg expiring 2026-03-13 (an assigned or expired leg, or a stale leg carried in a roll) yields dteAtOpen = \u22123, and dteBucket's `days <= 0` branch labels it \"same day\", inflating that bucket's count, win rate and total with a trade that was not opened on expiry.",
+      "passes": 3
+     },
+     {
+      "severity": "medium",
+      "path": "frontend/src/lib/journal-groups.ts",
+      "line": 50,
+      "defect": "openedSession falls back to the constant string \"unknown\" when opened_at is missing or unparseable, but the session KEYS order does not contain \"unknown\", so the group is sorted with indexOf = \u22121 to the front and appears first in the panel.",
+      "failure": "A journal position with opened_at = null (imported or unmatched fill) is grouped under \"unknown\", and the session ordering `order.indexOf(\"unknown\")` is \u22121, so that unknown group is rendered above \"first 30 minutes\" in the Time opened tab, contradicting the documented session order.",
+      "passes": 1
+     },
+     {
+      "severity": "medium",
+      "path": "frontend/src/lib/journal-groups.ts",
+      "line": 101,
+      "defect": "Sorting ordered dimensions by `order.indexOf` returns -1 for any label not in the list, so an unexpected group label sorts ahead of every natural bucket.",
+      "failure": "A position whose `days_held` is negative (e.g. a data glitch producing -1) falls through `heldBucket` to a label not in the `held` order list, and groupPositions places it first, before 'same day', rather than after or out.",
+      "passes": 1
+     },
+     {
+      "severity": "low",
+      "path": "frontend/src/components/trades/Scorecard.tsx",
+      "line": 242,
+      "defect": "The break-even label is positioned with `right: 100 - markPct` in the right half but has no transform, so a mark at 100% puts the label's right edge at 0% of the container and its text extends to the left; at markPct just above 50 the label starts at the mark and may overflow the panel's right edge for long text.",
+      "failure": "A breakeven mark of 51% with a long label (break-even 51%) places a nowrap span starting at 51% of the meter; in a narrow column the label runs past the panel's right edge, where the previous clamp to 88% kept it inside.",
+      "passes": 1
+     },
+     {
+      "severity": "low",
+      "path": "frontend/src/components/trades/WhatWorks.tsx",
+      "line": 66,
+      "defect": "When the underlying filter removes the ticker dimension while it is the picked one, the component renders the fallback dimension but leaves `picked` as \"underlying\", so re-expanding the filter to multiple tickers silently jumps back to Ticker instead of keeping what the user is looking at.",
+      "failure": "The user selects the Ticker tab, filters to NVDA (falling back to Structure), then clears the filter back to all: the panel shows the Ticker grouping again rather than Structure, and the tab click that was made before the filter is still the hidden state.",
+      "passes": 1
+     },
+     {
+      "severity": "low",
+      "path": "frontend/src/lib/journal-groups.ts",
+      "line": 68,
+      "defect": "`openedSession` treats midnight-4:59 bar timestamps as \"first 30 minutes\" because `minutes < 570` catches early ones, but 9:30 exactly is compared with `< 570` correctly; however the New York formatter's minute parse ignores a missing part and `Number(undefined)` gives NaN, and every comparison with NaN is false so it falls through to \"last 30 minutes\".",
+      "failure": "If Intl returns a `24:xx` hour in an older runtime (hourCycle h23 boundary) `Number` yields 24, and 1440+ minutes lands in \"last 30 minutes\" instead of the next day's early bucket.",
+      "passes": 1
+     },
+     {
+      "severity": "low",
+      "path": "frontend/src/lib/journal-groups.ts",
+      "line": 84,
+      "defect": "If `realized` is null on a position `closedInFull` returns, it is counted as a loss with zero P&L, lowering win rate and average rather than being excluded.",
+      "failure": "A position with `status: 'closed'`, `closed_at` set, and `realized: null` counts toward `count` with `total += 0` and `wins += 0`, so a group of 5 such positions reports 0% won and $0 total instead of omitting unknown results.",
+      "passes": 1
+     },
+     {
+      "severity": "low",
+      "path": "frontend/src/lib/journal-groups.ts",
+      "line": 107,
+      "defect": "`wins` counts `p.realized > 0`, so a position that closed at exactly zero is not a win but is still in the denominator; the group win rate and the \"Won\" column then read as if break-even trades lost, while `edgeSentence` elsewhere treats flat closes separately.",
+      "failure": "A group of 5 positions where 2 are +100 and 3 are 0 shows \"40% won\" even though none lost; the reader cannot tell a zero from a loss.",
+      "passes": 1
+     },
+     {
+      "severity": "low",
+      "path": "frontend/src/lib/journal-text.ts",
+      "line": 152,
+      "defect": "groupsSentence sorts a copy but compares groups only by total without a tie-break, so two readable groups with the same total can name either as \"made the most\" and \"the least\" with no defined answer.",
+      "failure": "Two readable groups each totalling +$0 (e.g. count 5, wins 0, total 0 each) produce \"Made the most: A, $0 \u2026 Made the least: A, $0 \u2026\" or the same group twice depending on input order, so the sentence can name the same group as both the best and the worst.",
+      "passes": 1
+     }
+    ],
+    "usage": {
+     "read": 47915,
+     "cached": 47232,
+     "written": 2213,
+     "reasoning": 0,
+     "calls": 3
+    },
+    "seconds": 4,
+    "parts": 1,
+    "failed": [],
+    "docs": [
+     "docs/architecture.md",
+     "docs/changelog.md",
+     "docs/testing.md",
+     "frontend/README.md",
+     "tasks/todo.md"
+    ],
+    "over_budget": []
+   }
+  }
+ },
+ "158": {
+  "case": {
+   "base": "bdbb590fcc45f571c8b2fe8f6260fe580ce5723d",
+   "head": "f51861d300d68fe0e4041beecbae483fc827eb5d",
+   "rounds": 2
+  },
+  "runs": {
+   "D": {
+    "findings": [
+     "high \u00b7 frontend/src/lib/journal-habits.ts:131 \u2014 A position smaller than the first band's `below` threshold falls past the end of `BANDS.findIndex`, but here every open_cash-0 position is safe only because of that; however positions with a negative or tiny size are fine \u2014 the real issue: `BANDS.findIndex` returns -1 only for size >= 0 failing all, which cannot happen since last is Infinity, so index into `bands[-1]` is not reachable. Meanwhile `size < b.below` is strict, and `open_cash` of exactly 0 is filtered, so bands are total \u2014 no defect here. Fails when: n/a \u2014 placeholder",
+     "medium \u00b7 frontend/src/components/trades/Habits.tsx:93 \u2014 The After a loss card is rendered even when afterResults returns nothing (no position ever opened after a win or loss), showing an empty card with only the 'No position opened after a loss yet.' sentence, contrary to the rule that a card with nothing to draw is left out. Fails when: A journal whose only closed position opened before any other closed (e.g. the single position A), or the overlap case in journal-habits.test.ts where both sides are null, renders the habit-after card with no bars instead of omitting it. (raised by 2 passes)",
+     "medium \u00b7 frontend/src/components/trades/Habits.tsx:106 \u2014 Once any premium sentence exists, the card renders `Bars rows={premiumRows}` even when `premiumRows` is empty, giving every row a width of 0 because `Math.max(...[], 0)` is 0. Fails when: A debit position that opened for $0 (`open_cash: 0`) is filtered out of `premiumShare`, but its `ended_by`/`realized` still produce a non-empty debit `Shares` with losers=0? More directly: a position with `open_cash` null alongside one with `open_cash !== 0` is fine, but a history where every debit/credit had `open_cash: 0` yields `premium === []`; conversely a position with only one side measured (e.g. `Shares` whose winners and losers are both null due to rounding? no) \u2014 the concrete case: a `realized: 0` position in `closedInFull` is counted in the debit group with both means null, so `premium` is empty; but if any group has `winners` non-null and the other only zeros, `premiumRows` holds only that row, which is fine. Strictly, if `open_cash` is 0 the row is excluded entirely, so `premiumRows` and `premium` agree except the `realized: 0` case, where the group is non-null but both values null \u2014 `premiumSentences` then empty and Card omitted, so no failure. So no finding here.",
+     "medium \u00b7 frontend/src/lib/journal-habits.ts:52 \u2014 `afterResults` picks the latest prior close using `Date.parse`, and a position whose `closed_at` parses to `NaN` is skipped by comparison but also never chosen; more importantly, when `closed` is sorted nowhere, a position whose prior close has an equal timestamp to another yields whichever comes first, and `time(prior.closed_at)` is recomputed, so a tie between a win and a loss before the open is resolved by array order (the journal is unsorted by close). Fails when: Two positions close at the same timestamp \u2014 one wins, one loses \u2014 before a third opens; `afterResults` picks whichever appears first in `positions` (the server's order, not a defined one) and counts the third as after-a-win or after-a-loss depending on that order, giving different results across reorders.",
+     "medium \u00b7 frontend/src/lib/journal-habits.ts:56 \u2014 `afterResults` counts a position as following a prior close even if the prior close is *after* this position itself closed (an overlapping, already-closed position is judged by a result that wasn't known when it opened, which the PR says it avoids, and the same closed position can be counted as after its own later-close sibling). Fails when: A closes 2026-03-10, B opens 2026-03-05 and closes 2026-03-06, A wins `+200`; B is grouped as 'after a win' even though B closed on 03-06, before A's result existed \u2014 B was opened while A was still open and the PR's stated rule says it should not count.",
+     "medium \u00b7 frontend/src/lib/journal-habits.ts:88 \u2014 `premiumShare` divides realized P&L by the full opening premium, but credit positions with `open_cash` given as a negative number (the convention used elsewhere in the journal, e.g. the test fixtures pass `-500` for long calls and credit E passes `+300`) are classified by sign of `open_cash`; it assumes credit is positive, an unverified convention. Fails when: If the server reports a short/credit position's open_cash as negative (cash flow out of premium collected is not the sign used in the fixtures, so this rests on unverified convention) \u2014 withdrawn, cannot show from code seen.",
+     "medium \u00b7 frontend/src/lib/journal-habits.ts:136 \u2014 feesBySize counts p.fees as fees but includes full fee totals against the opening premium only, not the closing leg, and more concretely bands[findIndex(size < b.below)] can pick index -1 when a position's size is NaN, which would write to bands[-1] and crash. Fails when: A position with open_cash values that parse to a number is fine, but the reported fee share is measured against the opening premium only; a rounded/negative fee still divides normally. (The NaN path is unreachable here since open_cash is checked non-null in a typed schema.)",
+     "medium \u00b7 frontend/src/lib/journal-text.ts:175 \u2014 `afterSentence` when `afterLoss.averageSize === null` says 'the next position won X of the time (n)' but when `afterWin` has no size it silently omits the same sentence structure, producing 'after a win, 33% (3)' with no subject, and more importantly the win-rate and average-size refer to the wrong thing when one side lacks size data. Fails when: Positions after a win with `open_cash: null`: sentence reads '...; after a win, 33% (3).' \u2014 a bare percentage the reader can't tell is a win rate. (raised by 2 passes)",
+     "low \u00b7 frontend/src/components/trades/Habits.tsx:111 \u2014 The 'How positions ended' Card renders `Bars` even when `endings` is empty (which only happens if `closedInFull` is non-empty but every position has an unknown `ended_by` mapping to no known ending \u2014 since `ended_by ?? 'closed'` always maps to a known ENDINGS key, this is unreachable), so no defect; withdrawn. Fails when: n/a",
+     "low \u00b7 frontend/src/lib/journal-habits.ts:63 \u2014 afterResults pairs each position with the latest prior close by closed_at, but ignores positions with an unparseable opened_at only via continue while unparseable closed_at values yield NaN comparisons that are silently false, and the 'prior' selection uses time(prior.closed_at) re-parsed every loop; a position whose closed_at is null/invalid is never chosen as prior even though a valid one exists earlier, so after-side classification can be dropped. Fails when: A closed-in-full position with closed_at null (or a malformed timestamp) is never a candidate prior in the `shut < opened` test, so a later position that should follow its loss is attributed to the previous valid close or to neither.",
+     "low \u00b7 frontend/src/lib/journal-habits.ts:104 \u2014 `holding` filters `days_held !== null` then maps `p.days_held ?? 0`, and `closedInFull` guarantees realized is non-null for P&L but not days_held; a winner with `days_held: null` is excluded from `winDays` but `wins` count also excludes it, so the reported wins count can differ from the actual number of winners shown elsewhere. Fails when: A position with `realized: 100, days_held: null` is omitted from `wins`, so the Holding card says 'No winning positions to compare' while the scorecard reports a win.",
+     "low \u00b7 frontend/src/lib/journal-text.ts:160 \u2014 `groupsSentence` tie check compares only `most.total` to `least.total` after sorting, so a tie between two middle groups (e.g. totals 500, 500, 100) is reported as 'Made the most: ... Made the least: ...' rather than as a tie, and the new tie branch claims all groups made the same amount. Fails when: Groups with totals 500, 500, 100 (all \u22655 positions): sentence says all 3 groups each made +$500.",
+     "low \u00b7 frontend/src/lib/journal-text.ts:188 \u2014 `premiumSentences` prints `Math.round(Math.abs(share) * 100)` for `credit.losers`, so a credit position that lost more than the premium taken in reads 'gave back 225% of it' without the sign or the word that it exceeded the premium; the bar in Habits.tsx draws it on the loss side via `data-sign` from the sign of the value, so a value of exactly 0 (a credit position with realized 0 filtered out) is fine, but a small positive share like 0.004 rounds to '0%'. Fails when: A debit winner making 0.4% of cost renders 'made 0% of what they cost'.",
+     "low \u00b7 frontend/src/lib/journal-text.ts:214 \u2014 `premiumSentences` reports the share of a credit position that lost as e.g. 'gave back 225% of it' using `Math.abs(share)`, and for debit losers sends `size(debit.losers)` where `losers` is negative, fine; but the mixed case prints debit winners' percentage and losers' percentage with no sign, which is correct wording. Actual defect: `exitsSentence` for `mixed` uses `ENDED.mixed` which says 'closed in parts', but `ENDED.closed` says 'were closed before expiry' for a `closed` count that includes positions whose `ended_by` is null (defaulted to 'closed' in `exits`) \u2014 a position with `ended_by: null` is described as 'closed before expiry' though the journal doesn't know how it ended. Fails when: A closed position whose `ended_by` is null (older or unmatched row) is counted in `closed` and the sentence says '4 of 6 positions were closed before expiry', asserting an exit reason the data doesn't have.",
+     "low \u00b7 frontend/src/lib/journal-text.ts:225 \u2014 exitsSentence's multi-ending path always labels the first ending as 'N of M positions' even when more than one ending appears, but when all endings have count 1 it still says '1 of N positions was closed before expiry', which is correct; however when the first ending is not 'closed' the wording '1 of N positions expired' plus 'and 1 was closed before expiry' reads naturally \u2014 no failure here. Fails when: No concrete failing input; leaving out."
+    ],
+    "structured": [
+     {
+      "severity": "high",
+      "path": "frontend/src/lib/journal-habits.ts",
+      "line": 131,
+      "defect": "A position smaller than the first band's `below` threshold falls past the end of `BANDS.findIndex`, but here every open_cash-0 position is safe only because of that; however positions with a negative or tiny size are fine \u2014 the real issue: `BANDS.findIndex` returns -1 only for size >= 0 failing all, which cannot happen since last is Infinity, so index into `bands[-1]` is not reachable. Meanwhile `size < b.below` is strict, and `open_cash` of exactly 0 is filtered, so bands are total \u2014 no defect here.",
+      "failure": "n/a \u2014 placeholder",
+      "passes": 1
+     },
+     {
+      "severity": "medium",
+      "path": "frontend/src/components/trades/Habits.tsx",
+      "line": 93,
+      "defect": "The After a loss card is rendered even when afterResults returns nothing (no position ever opened after a win or loss), showing an empty card with only the 'No position opened after a loss yet.' sentence, contrary to the rule that a card with nothing to draw is left out.",
+      "failure": "A journal whose only closed position opened before any other closed (e.g. the single position A), or the overlap case in journal-habits.test.ts where both sides are null, renders the habit-after card with no bars instead of omitting it.",
+      "passes": 2
+     },
+     {
+      "severity": "medium",
+      "path": "frontend/src/components/trades/Habits.tsx",
+      "line": 106,
+      "defect": "Once any premium sentence exists, the card renders `Bars rows={premiumRows}` even when `premiumRows` is empty, giving every row a width of 0 because `Math.max(...[], 0)` is 0.",
+      "failure": "A debit position that opened for $0 (`open_cash: 0`) is filtered out of `premiumShare`, but its `ended_by`/`realized` still produce a non-empty debit `Shares` with losers=0? More directly: a position with `open_cash` null alongside one with `open_cash !== 0` is fine, but a history where every debit/credit had `open_cash: 0` yields `premium === []`; conversely a position with only one side measured (e.g. `Shares` whose winners and losers are both null due to rounding? no) \u2014 the concrete case: a `realized: 0` position in `closedInFull` is counted in the debit group with both means null, so `premium` is empty; but if any group has `winners` non-null and the other only zeros, `premiumRows` holds only that row, which is fine. Strictly, if `open_cash` is 0 the row is excluded entirely, so `premiumRows` and `premium` agree except the `realized: 0` case, where the group is non-null but both values null \u2014 `premiumSentences` then empty and Card omitted, so no failure. So no finding here.",
+      "passes": 1
+     },
+     {
+      "severity": "medium",
+      "path": "frontend/src/lib/journal-habits.ts",
+      "line": 52,
+      "defect": "`afterResults` picks the latest prior close using `Date.parse`, and a position whose `closed_at` parses to `NaN` is skipped by comparison but also never chosen; more importantly, when `closed` is sorted nowhere, a position whose prior close has an equal timestamp to another yields whichever comes first, and `time(prior.closed_at)` is recomputed, so a tie between a win and a loss before the open is resolved by array order (the journal is unsorted by close).",
+      "failure": "Two positions close at the same timestamp \u2014 one wins, one loses \u2014 before a third opens; `afterResults` picks whichever appears first in `positions` (the server's order, not a defined one) and counts the third as after-a-win or after-a-loss depending on that order, giving different results across reorders.",
+      "passes": 1
+     },
+     {
+      "severity": "medium",
+      "path": "frontend/src/lib/journal-habits.ts",
+      "line": 56,
+      "defect": "`afterResults` counts a position as following a prior close even if the prior close is *after* this position itself closed (an overlapping, already-closed position is judged by a result that wasn't known when it opened, which the PR says it avoids, and the same closed position can be counted as after its own later-close sibling).",
+      "failure": "A closes 2026-03-10, B opens 2026-03-05 and closes 2026-03-06, A wins `+200`; B is grouped as 'after a win' even though B closed on 03-06, before A's result existed \u2014 B was opened while A was still open and the PR's stated rule says it should not count.",
+      "passes": 1
+     },
+     {
+      "severity": "medium",
+      "path": "frontend/src/lib/journal-habits.ts",
+      "line": 88,
+      "defect": "`premiumShare` divides realized P&L by the full opening premium, but credit positions with `open_cash` given as a negative number (the convention used elsewhere in the journal, e.g. the test fixtures pass `-500` for long calls and credit E passes `+300`) are classified by sign of `open_cash`; it assumes credit is positive, an unverified convention.",
+      "failure": "If the server reports a short/credit position's open_cash as negative (cash flow out of premium collected is not the sign used in the fixtures, so this rests on unverified convention) \u2014 withdrawn, cannot show from code seen.",
+      "passes": 1
+     },
+     {
+      "severity": "medium",
+      "path": "frontend/src/lib/journal-habits.ts",
+      "line": 136,
+      "defect": "feesBySize counts p.fees as fees but includes full fee totals against the opening premium only, not the closing leg, and more concretely bands[findIndex(size < b.below)] can pick index -1 when a position's size is NaN, which would write to bands[-1] and crash.",
+      "failure": "A position with open_cash values that parse to a number is fine, but the reported fee share is measured against the opening premium only; a rounded/negative fee still divides normally. (The NaN path is unreachable here since open_cash is checked non-null in a typed schema.)",
+      "passes": 1
+     },
+     {
+      "severity": "medium",
+      "path": "frontend/src/lib/journal-text.ts",
+      "line": 175,
+      "defect": "`afterSentence` when `afterLoss.averageSize === null` says 'the next position won X of the time (n)' but when `afterWin` has no size it silently omits the same sentence structure, producing 'after a win, 33% (3)' with no subject, and more importantly the win-rate and average-size refer to the wrong thing when one side lacks size data.",
+      "failure": "Positions after a win with `open_cash: null`: sentence reads '...; after a win, 33% (3).' \u2014 a bare percentage the reader can't tell is a win rate.",
+      "passes": 2
+     },
+     {
+      "severity": "low",
+      "path": "frontend/src/components/trades/Habits.tsx",
+      "line": 111,
+      "defect": "The 'How positions ended' Card renders `Bars` even when `endings` is empty (which only happens if `closedInFull` is non-empty but every position has an unknown `ended_by` mapping to no known ending \u2014 since `ended_by ?? 'closed'` always maps to a known ENDINGS key, this is unreachable), so no defect; withdrawn.",
+      "failure": "n/a",
+      "passes": 1
+     },
+     {
+      "severity": "low",
+      "path": "frontend/src/lib/journal-habits.ts",
+      "line": 63,
+      "defect": "afterResults pairs each position with the latest prior close by closed_at, but ignores positions with an unparseable opened_at only via continue while unparseable closed_at values yield NaN comparisons that are silently false, and the 'prior' selection uses time(prior.closed_at) re-parsed every loop; a position whose closed_at is null/invalid is never chosen as prior even though a valid one exists earlier, so after-side classification can be dropped.",
+      "failure": "A closed-in-full position with closed_at null (or a malformed timestamp) is never a candidate prior in the `shut < opened` test, so a later position that should follow its loss is attributed to the previous valid close or to neither.",
+      "passes": 1
+     },
+     {
+      "severity": "low",
+      "path": "frontend/src/lib/journal-habits.ts",
+      "line": 104,
+      "defect": "`holding` filters `days_held !== null` then maps `p.days_held ?? 0`, and `closedInFull` guarantees realized is non-null for P&L but not days_held; a winner with `days_held: null` is excluded from `winDays` but `wins` count also excludes it, so the reported wins count can differ from the actual number of winners shown elsewhere.",
+      "failure": "A position with `realized: 100, days_held: null` is omitted from `wins`, so the Holding card says 'No winning positions to compare' while the scorecard reports a win.",
+      "passes": 1
+     },
+     {
+      "severity": "low",
+      "path": "frontend/src/lib/journal-text.ts",
+      "line": 160,
+      "defect": "`groupsSentence` tie check compares only `most.total` to `least.total` after sorting, so a tie between two middle groups (e.g. totals 500, 500, 100) is reported as 'Made the most: ... Made the least: ...' rather than as a tie, and the new tie branch claims all groups made the same amount.",
+      "failure": "Groups with totals 500, 500, 100 (all \u22655 positions): sentence says all 3 groups each made +$500.",
+      "passes": 1
+     },
+     {
+      "severity": "low",
+      "path": "frontend/src/lib/journal-text.ts",
+      "line": 188,
+      "defect": "`premiumSentences` prints `Math.round(Math.abs(share) * 100)` for `credit.losers`, so a credit position that lost more than the premium taken in reads 'gave back 225% of it' without the sign or the word that it exceeded the premium; the bar in Habits.tsx draws it on the loss side via `data-sign` from the sign of the value, so a value of exactly 0 (a credit position with realized 0 filtered out) is fine, but a small positive share like 0.004 rounds to '0%'.",
+      "failure": "A debit winner making 0.4% of cost renders 'made 0% of what they cost'.",
+      "passes": 1
+     },
+     {
+      "severity": "low",
+      "path": "frontend/src/lib/journal-text.ts",
+      "line": 214,
+      "defect": "`premiumSentences` reports the share of a credit position that lost as e.g. 'gave back 225% of it' using `Math.abs(share)`, and for debit losers sends `size(debit.losers)` where `losers` is negative, fine; but the mixed case prints debit winners' percentage and losers' percentage with no sign, which is correct wording. Actual defect: `exitsSentence` for `mixed` uses `ENDED.mixed` which says 'closed in parts', but `ENDED.closed` says 'were closed before expiry' for a `closed` count that includes positions whose `ended_by` is null (defaulted to 'closed' in `exits`) \u2014 a position with `ended_by: null` is described as 'closed before expiry' though the journal doesn't know how it ended.",
+      "failure": "A closed position whose `ended_by` is null (older or unmatched row) is counted in `closed` and the sentence says '4 of 6 positions were closed before expiry', asserting an exit reason the data doesn't have.",
+      "passes": 1
+     },
+     {
+      "severity": "low",
+      "path": "frontend/src/lib/journal-text.ts",
+      "line": 225,
+      "defect": "exitsSentence's multi-ending path always labels the first ending as 'N of M positions' even when more than one ending appears, but when all endings have count 1 it still says '1 of N positions was closed before expiry', which is correct; however when the first ending is not 'closed' the wording '1 of N positions expired' plus 'and 1 was closed before expiry' reads naturally \u2014 no failure here.",
+      "failure": "No concrete failing input; leaving out.",
+      "passes": 1
+     }
+    ],
+    "usage": {
+     "read": 52616,
+     "cached": 52095,
+     "written": 3423,
+     "reasoning": 0,
+     "calls": 3
+    },
+    "seconds": 9,
+    "parts": 1,
+    "failed": [],
+    "docs": [
+     "docs/architecture.md",
+     "docs/changelog.md",
+     "docs/testing.md",
+     "frontend/README.md",
+     "tasks/todo.md"
+    ],
+    "over_budget": []
+   }
+  }
+ }
+}

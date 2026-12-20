@@ -9,6 +9,7 @@
  */
 import { useState } from "react";
 
+import { closeDay, closedInFull } from "../../lib/journal-stats";
 import { monthLabel } from "../../lib/journal-text";
 import { compactUsd, dateLabel } from "../../lib/options-text";
 import type { JournalPosition } from "../../lib/owner-schemas";
@@ -45,15 +46,6 @@ const PAD_BOTTOM = 22;
 const GAP = 2; // surface gap between bars
 const MAX_BAR = 24;
 
-const closeKey = (p: JournalPosition) => p.closed_at ?? p.closed_on ?? "";
-
-/** Positions closed in full with a computed P&L, oldest close first. */
-export function closedInFull(positions: JournalPosition[]): JournalPosition[] {
-  return positions
-    .filter((p) => p.status === "closed" && p.realized !== null)
-    .sort((a, b) => closeKey(a).localeCompare(closeKey(b)) || (a.opened_at ?? "").localeCompare(b.opened_at ?? ""));
-}
-
 /** "Not drawn: 1 partly closed position (…) and 2 closed without a computed P&L." */
 function leftOut(positions: JournalPosition[]): string | null {
   const partly = positions.filter((p) => p.status === "partly_closed" && p.realized !== null).length;
@@ -68,8 +60,6 @@ function leftOut(positions: JournalPosition[]): string | null {
   }
   return parts.length === 0 ? null : `Not drawn: ${parts.join(" and ")}.`;
 }
-
-const day = (p: JournalPosition) => p.closed_on ?? closeKey(p).slice(0, 10);
 
 export function ClosedPositionsChart({ positions, width = DEFAULT_WIDTH, height = DEFAULT_HEIGHT }: Props) {
   const [measureRef, measured] = useMeasuredWidth();
@@ -107,22 +97,22 @@ export function ClosedPositionsChart({ positions, width = DEFAULT_WIDTH, height 
   const months: { i: number; label: string }[] = [];
   const labelW = 8 * CHAR_W + 8;
   closed.forEach((p, i) => {
-    const month = day(p).slice(0, 7);
-    if (i > 0 && month === day(closed[i - 1]).slice(0, 7)) return;
+    const month = closeDay(p).slice(0, 7);
+    if (i > 0 && month === closeDay(closed[i - 1]).slice(0, 7)) return;
     const last = months[months.length - 1];
     if (last && xAt(i) - xAt(last.i) < labelW) return; // too close to the last name
     months.push({ i, label: monthLabel(month) });
   });
 
-  const first = dateLabel(day(closed[0]), true);
-  const lastDay = dateLabel(day(closed[closed.length - 1]), true);
+  const first = dateLabel(closeDay(closed[0]), true);
+  const lastDay = dateLabel(closeDay(closed[closed.length - 1]), true);
   const hovered = hover === null ? null : closed[hover];
   const tip =
     hover === null || hovered === null
       ? null
       : {
           name: `${hovered.underlying} ${hovered.structure}`,
-          closed: `closed ${dateLabel(day(hovered), true)}`,
+          closed: `closed ${dateLabel(closeDay(hovered), true)}`,
           realized: signedCents(values[hover]),
           fees: `fees ${plainCents(hovered.fees)}`,
           total: `running total ${signedCents(totals[hover])}`,

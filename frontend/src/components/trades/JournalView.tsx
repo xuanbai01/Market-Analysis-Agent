@@ -8,14 +8,16 @@
  */
 import { Fragment, useMemo, useState } from "react";
 
+import { closedInFull } from "../../lib/journal-stats";
 import { endingLabel, heldLabel, positionName } from "../../lib/journal-text";
 import { dateLabel } from "../../lib/options-text";
 import { EMPTY_SCOPE, type JournalPosition, type JournalScope, type OwnerTrade, type TradeJournal } from "../../lib/owner-schemas";
 import { legLabel } from "../../lib/positions-text";
 import { cents, quantity, tradeTime } from "../../lib/trades-format";
-import { ClosedPositionsChart, closedInFull } from "./ClosedPositionsChart";
+import { ClosedPositionsChart } from "./ClosedPositionsChart";
 import { JournalSummary } from "./JournalSummary";
 import { RealizedByMonth } from "./RealizedByMonth";
+import { Scorecard } from "./Scorecard";
 
 type StatusFilter = "all" | "open" | "closed";
 
@@ -99,6 +101,7 @@ export function JournalView({ journal, trades, underlying }: { journal: TradeJou
   return (
     <section data-testid="journal">
       <JournalSummary totals={scope.totals} positions={scoped} />
+      <Scorecard positions={scoped} />
       {(hasClosed || hasMonths) && (
         <div className={`mb-6 grid gap-3 ${hasClosed && hasMonths ? "lg:grid-cols-3" : ""}`}>
           {hasClosed && (

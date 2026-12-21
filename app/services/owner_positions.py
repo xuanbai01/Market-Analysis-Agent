@@ -120,7 +120,8 @@ def field_of(item: dict[str, Any], name: str) -> Any:
 
 
 def finite_number(value: Any) -> float | None:
-    """A finite number, or None: NaN and infinity can't go out as JSON."""
+    """A finite number, or None: the owner schemas refuse NaN and infinity
+    (FastAPI would otherwise send them as null), so they're dropped here."""
     try:
         number = float(value)
     except (TypeError, ValueError, OverflowError):

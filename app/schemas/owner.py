@@ -12,7 +12,17 @@ from pydantic import BaseModel, ConfigDict, Field
 from app.schemas.options import ExpiryChain, ExpirySummary, Positioning
 
 
-class OwnerStatus(BaseModel):
+class _Finite(BaseModel):
+    """Refuses NaN and infinity. The pinned FastAPI writes one as null, a
+    blank in a field the page may read as a number; refused, the response
+    fails and the log says why. The services drop a figure that isn't one
+    before it gets here (``owner_positions.finite_number``). The options
+    schemas a chain nests keep their own settings, shared with Yahoo's."""
+
+    model_config = ConfigDict(allow_inf_nan=False)
+
+
+class OwnerStatus(_Finite):
     """What's set up for the owner. The unlock form reads it to check a key."""
 
     tastytrade: bool
@@ -20,7 +30,7 @@ class OwnerStatus(BaseModel):
     vault: bool = False
 
 
-class LiveQuote(BaseModel):
+class LiveQuote(_Finite):
     """tastytrade's quote for one symbol. Greeks are per share, as tastytrade
     gives them; ``iv`` is a fraction (0.48 = 48%)."""
 
@@ -35,7 +45,7 @@ class LiveQuote(BaseModel):
     updated_at: datetime | None = None
 
 
-class PositionLeg(BaseModel):
+class PositionLeg(_Finite):
     """One open position. ``quantity`` is signed (short is negative)."""
 
     account: int
@@ -55,7 +65,7 @@ class PositionLeg(BaseModel):
     quote: LiveQuote | None = None
 
 
-class PositionGroup(BaseModel):
+class PositionGroup(_Finite):
     """Everything open on one underlying, across accounts."""
 
     underlying: str  # tastytrade's form, e.g. BRK/B
@@ -65,7 +75,7 @@ class PositionGroup(BaseModel):
     legs: list[PositionLeg]
 
 
-class UnanalysedPosition(BaseModel):
+class UnanalysedPosition(_Finite):
     """A position the page lists but doesn't analyse (a future, crypto, or a
     row it couldn't read)."""
 
@@ -75,7 +85,7 @@ class UnanalysedPosition(BaseModel):
     quantity: float | None = None
 
 
-class OwnerPositions(BaseModel):
+class OwnerPositions(_Finite):
     as_of: datetime
     # When tastytrade's marks were made: ``as_of`` during a session, else the
     # last close (market_calendar.live_quote_time). Time to expiry runs from
@@ -92,7 +102,7 @@ class OwnerPositions(BaseModel):
     truncated: bool = False
 
 
-class OwnerTrade(BaseModel):
+class OwnerTrade(_Finite):
     """One of the owner's transactions, from the encrypted copy. Amounts are
     signed: money in positive, money out negative; fees are their total."""
 
@@ -118,7 +128,7 @@ class OwnerTrade(BaseModel):
     reverses_id: int | None = None
 
 
-class JournalLeg(BaseModel):
+class JournalLeg(_Finite):
     """One contract a position opened: ``quantity`` signed (short negative),
     ``closed`` how much of it has been closed since."""
 
@@ -130,7 +140,7 @@ class JournalLeg(BaseModel):
     closed: float = 0.0
 
 
-class JournalPosition(BaseModel):
+class JournalPosition(_Finite):
     """What one order opened (or one assignment delivered), and how it ended.
     Cash is signed like the trades: money in positive."""
 
@@ -163,21 +173,21 @@ class JournalPosition(BaseModel):
     transactions: list[int] = Field(default_factory=list)
 
 
-class MonthTotal(BaseModel):
+class MonthTotal(_Finite):
     month: str  # YYYY-MM, of the close
     realized: float
 
 
 
 
-class UnmatchedRow(BaseModel):
+class UnmatchedRow(_Finite):
     id: int
     date: str | None = None
     symbol: str | None = None
     reason: str
 
 
-class JournalTotals(BaseModel):
+class JournalTotals(_Finite):
     realized: float = 0.0
     # Closed positions with a computed P&L, and those without one (after a
     # split, say): counted apart, not as closed at 0.
@@ -192,7 +202,7 @@ class JournalTotals(BaseModel):
     fees: float = 0.0
 
 
-class UnderlyingTotal(BaseModel):
+class UnderlyingTotal(_Finite):
     """One underlying's part of the journal, built as the whole journal's
     is, so the page can show what closed on it alone. Listed for every
     underlying with something closed, in full or in part."""
@@ -203,7 +213,7 @@ class UnderlyingTotal(BaseModel):
     totals: JournalTotals = Field(default_factory=JournalTotals)
 
 
-class TradeJournal(BaseModel):
+class TradeJournal(_Finite):
     positions: list[JournalPosition] = Field(default_factory=list)
     months: list[MonthTotal] = Field(default_factory=list)
     underlyings: list[UnderlyingTotal] = Field(default_factory=list)
@@ -211,7 +221,7 @@ class TradeJournal(BaseModel):
     unmatched: list[UnmatchedRow] = Field(default_factory=list)
 
 
-class OwnerTrades(BaseModel):
+class OwnerTrades(_Finite):
     trades: list[OwnerTrade]
     # False when this visit couldn't reach tastytrade: the copy as it stood.
     synced: bool
@@ -221,13 +231,9 @@ class OwnerTrades(BaseModel):
     journal: TradeJournal = Field(default_factory=TradeJournal)
 
 
-class HeldPosition(BaseModel):
+class HeldPosition(_Finite):
     """A position closed early, beside what it would have made held to its
     expiry (``held_to_expiry``). Cash is signed like the trades."""
-
-    # A non-finite figure would go out as null in a field the page reads as
-    # a number: the service leaves it out first, and this refuses it.
-    model_config = ConfigDict(allow_inf_nan=False)
 
     id: str
     underlying: str
@@ -241,7 +247,7 @@ class HeldPosition(BaseModel):
     held: float
 
 
-class HeldOut(BaseModel):
+class HeldOut(_Finite):
     """A position closed early that isn't compared: its expiry is still
     ahead, or it can't be valued, and why."""
 
@@ -251,13 +257,13 @@ class HeldOut(BaseModel):
     reason: str
 
 
-class HeldToExpiry(BaseModel):
+class HeldToExpiry(_Finite):
     positions: list[HeldPosition] = Field(default_factory=list)
     not_yet: list[HeldOut] = Field(default_factory=list)
     left_out: list[HeldOut] = Field(default_factory=list)
 
 
-class LiveChain(BaseModel):
+class LiveChain(_Finite):
     """One expiry's chain at tastytrade's live quotes (owner_live_chain): the
     same shape as the delayed chain, our own IVs from their mids. Shown to the
     owner only; never stored."""
@@ -274,7 +280,7 @@ class LiveChain(BaseModel):
 
 
 
-class IvMetrics(BaseModel):
+class IvMetrics(_Finite):
     """tastytrade's figures for today, as fractions (0.41 = 41%)."""
 
     iv_index: float | None = None
@@ -287,7 +293,7 @@ class IvMetrics(BaseModel):
     updated_at: datetime | None = None
 
 
-class IvPoint(BaseModel):
+class IvPoint(_Finite):
     """One session: its close, its IV and the 20-session realized volatility."""
 
     date: date
@@ -296,7 +302,7 @@ class IvPoint(BaseModel):
     rv20: float | None = None
 
 
-class IvYear(BaseModel):
+class IvYear(_Finite):
     """Where today's IV sits among the last year's sessions (our arithmetic on
     tastytrade's series), and how many sessions that year holds."""
 
@@ -308,7 +314,7 @@ class IvYear(BaseModel):
     iv_percentile: float | None = None  # the share of the year's sessions below today
 
 
-class IvHistory(BaseModel):
+class IvHistory(_Finite):
     """The owner's IV history for one symbol, live from tastytrade (ADR 0009,
     PR C): never stored, never in a prompt, never in the demo."""
 
@@ -322,7 +328,7 @@ class IvHistory(BaseModel):
     source: Literal["tastytrade"] = "tastytrade"
 
 
-class WholeChain(BaseModel):
+class WholeChain(_Finite):
     """Every expiry out to ``max_days``, live from tastytrade (options PR 5):
     each read through our own smile code as Yahoo's chain is, and the
     positioning added up across them for strikes within ``strike_range`` of

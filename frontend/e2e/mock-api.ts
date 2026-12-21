@@ -153,10 +153,11 @@ export async function expectHealthy(page: Page, watch: Watch): Promise<void> {
 
 /** Each shown scroll region whose tab stop doesn't match whether it scrolls
  *  (`watchScrollRegions`): a box that scrolls must take focus, and one that
- *  fits shouldn't be a stop for nothing. */
+ *  fits shouldn't be a stop for nothing. The focused box keeps its stop by
+ *  design, so it isn't counted. */
 function scrollStopsOutOfStep(): string[] {
   return Array.from(document.querySelectorAll("[data-scroll-region]"))
-    .filter((box) => box.getBoundingClientRect().width > 0)
+    .filter((box) => box.getBoundingClientRect().width > 0 && box !== document.activeElement)
     .map((box) => ({
       label: box.getAttribute("aria-label"),
       scrolls: box.scrollWidth > box.clientWidth + 1 || box.scrollHeight > box.clientHeight + 1,

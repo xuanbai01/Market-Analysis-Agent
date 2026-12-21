@@ -38,9 +38,10 @@ export function refreshScrollRegions(root: ParentNode): void {
 }
 
 /**
- * Keeps `refreshScrollRegions` current: on a box's resize, and on any change
- * to the page that can change what a box holds (nodes, or a chart's width,
- * style or class), at most once a frame. Returns a function that stops it.
+ * Keeps `refreshScrollRegions` current: on a box's resize, on any change to
+ * the page that can change what a box holds (nodes, text, or a chart's
+ * width, style or class), and when focus leaves a box, whose stop was kept
+ * while it held focus; at most once a frame. Returns a function that stops it.
  */
 export function watchScrollRegions(root: HTMLElement = document.body): () => void {
   if (typeof ResizeObserver === "undefined" || typeof MutationObserver === "undefined") return () => {};
@@ -67,9 +68,17 @@ export function watchScrollRegions(root: HTMLElement = document.body): () => voi
   };
   const sizes = new ResizeObserver(schedule);
   const changes = new MutationObserver(schedule);
-  changes.observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ["width", "style", "class"] });
+  changes.observe(root, {
+    childList: true,
+    characterData: true,
+    subtree: true,
+    attributes: true,
+    attributeFilter: ["width", "style", "class"],
+  });
+  root.addEventListener("focusout", schedule);
   schedule();
   return () => {
+    root.removeEventListener("focusout", schedule);
     changes.disconnect();
     sizes.disconnect();
     cancelAnimationFrame(frame);

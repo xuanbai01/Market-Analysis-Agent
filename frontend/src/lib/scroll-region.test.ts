@@ -17,6 +17,10 @@ function resize(el: HTMLElement, scrollWidth: number, clientWidth: number): void
   Object.defineProperty(el, "clientWidth", { configurable: true, get: () => clientWidth });
 }
 
+function nextFrame(): Promise<void> {
+  return new Promise((done) => setTimeout(() => requestAnimationFrame(() => done()), 0));
+}
+
 afterEach(() => {
   document.body.innerHTML = "";
   vi.unstubAllGlobals();
@@ -82,6 +86,32 @@ describe("watchScrollRegions", () => {
     vi.stubGlobal("ResizeObserver", undefined);
     const el = box(800, 800);
     const stop = watchScrollRegions(document.body);
+    expect(el.getAttribute("tabindex")).toBe("0");
+    stop();
+  });
+
+  it("checks again when the focused box loses focus", async () => {
+    const el = box(800, 800);
+    el.focus();
+    const stop = watchScrollRegions(document.body);
+    await nextFrame();
+    expect(el.getAttribute("tabindex")).toBe("0");
+    el.blur();
+    await nextFrame();
+    expect(el.hasAttribute("tabindex")).toBe(false);
+    stop();
+  });
+
+  it("checks again when text inside a box changes, as a live quote does", async () => {
+    const el = box(800, 800);
+    const cell = document.createTextNode("1.25");
+    el.appendChild(cell);
+    const stop = watchScrollRegions(document.body);
+    await nextFrame();
+    expect(el.hasAttribute("tabindex")).toBe(false);
+    resize(el, 900, 800);
+    cell.nodeValue = "1,234.25";
+    await nextFrame();
     expect(el.getAttribute("tabindex")).toBe("0");
     stop();
   });

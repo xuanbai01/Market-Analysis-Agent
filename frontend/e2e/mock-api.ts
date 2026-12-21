@@ -4,8 +4,8 @@
  * segment). A call nothing answers gets a 404 and is recorded, so a test
  * fails when the page starts asking for something new. The checks every
  * page gets live here too: no uncaught error, no file of the app's own that
- * failed to load, no serious accessibility problem (axe), and no page wider
- * than the screen.
+ * failed to load, no serious accessibility problem (axe), no chart text
+ * under 4.5:1 (which axe doesn't check), and no page wider than the screen.
  */
 import AxeBuilder from "@axe-core/playwright";
 import { type Page, expect } from "@playwright/test";
@@ -83,6 +83,50 @@ export async function signIn(page: Page, { owner = false }: { owner?: boolean } 
   }, owner);
 }
 
+/**
+ * Chart text under its contrast floor against the box behind it, with
+ * every opacity on the way: axe checks no text inside an SVG, so a chart's
+ * axis labels could keep a grey nothing else may use (#165's review found
+ * two). Runs in the page, so it's self-contained.
+ */
+function chartTextBelowFloor(): string[] {
+  const rgba = (css: string): number[] | null => {
+    const m = css.match(/rgba?\(([^)]+)\)/);
+    if (!m) return null;
+    const p = m[1].split(/[\s,/]+/).filter(Boolean).map(Number);
+    return [p[0], p[1], p[2], p.length > 3 ? p[3] : 1];
+  };
+  const luminance = (c: number[]) => {
+    const f = (v: number) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4);
+    return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]);
+  };
+  const behind = (el: Element): number[] => {
+    for (let n: Element | null = el; n; n = n.parentElement) {
+      const c = rgba(getComputedStyle(n).backgroundColor);
+      if (c && c[3] > 0) return c;
+    }
+    return [255, 255, 255, 1];
+  };
+  const found = new Set<string>();
+  for (const text of Array.from(document.querySelectorAll("svg text"))) {
+    const label = text.textContent?.trim() ?? "";
+    const box = text.getBoundingClientRect();
+    const style = getComputedStyle(text);
+    const fill = rgba(style.fill);
+    if (!label || box.width === 0 || style.visibility === "hidden" || !fill) continue;
+    let alpha = fill[3] * Number(style.fillOpacity || 1);
+    for (let n: Element | null = text; n; n = n.parentElement) alpha *= Number(getComputedStyle(n).opacity || 1);
+    const bg = behind(text);
+    const seen = fill.slice(0, 3).map((v, i) => v * alpha + bg[i] * (1 - alpha));
+    const [hi, lo] = [luminance(seen), luminance(bg)].sort((a, b) => b - a);
+    const ratio = (hi + 0.05) / (lo + 0.05);
+    // WCAG's large text is 24 px, or 18.66 px bold; chart text is smaller.
+    const large = parseFloat(style.fontSize) >= 24 || (parseFloat(style.fontSize) >= 18.66 && Number(style.fontWeight) >= 700);
+    if (ratio < (large ? 3 : 4.5)) found.add(`${ratio.toFixed(2)}:1 ${style.fill} "${label.slice(0, 24)}"`);
+  }
+  return Array.from(found).slice(0, 12);
+}
+
 /** What every page must pass once it has drawn. */
 export async function expectHealthy(page: Page, watch: Watch): Promise<void> {
   // Settled first: a chart draws at a fallback width until it has measured
@@ -98,4 +142,5 @@ export async function expectHealthy(page: Page, watch: Watch): Promise<void> {
     .filter((v) => v.impact === "serious" || v.impact === "critical")
     .map((v) => `${v.id} (${v.nodes.length}): ${v.help} — ${v.nodes.slice(0, 3).map((n) => n.target.join(" ")).join(" | ")}`);
   expect(serious, "serious accessibility problems").toEqual([]);
+  expect(await page.evaluate(chartTextBelowFloor), "chart text under 4.5:1").toEqual([]);
 }

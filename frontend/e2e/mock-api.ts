@@ -5,7 +5,8 @@
  * fails when the page starts asking for something new. The checks every
  * page gets live here too: no uncaught error, no file of the app's own that
  * failed to load, no serious accessibility problem (axe), no chart text
- * under 4.5:1 (which axe doesn't check), and no page wider than the screen.
+ * under 4.5:1 (which axe doesn't check), a tab stop on each box that
+ * scrolls and on none that fits, and no page wider than the screen.
  */
 import AxeBuilder from "@axe-core/playwright";
 import { type Page, expect } from "@playwright/test";
@@ -147,4 +148,20 @@ export async function expectHealthy(page: Page, watch: Watch): Promise<void> {
     .map((v) => `${v.id} (${v.nodes.length}): ${v.help} — ${v.nodes.slice(0, 3).map((n) => n.target.join(" ")).join(" | ")}`);
   expect(serious, "serious accessibility problems").toEqual([]);
   expect(await page.evaluate(chartTextBelowFloor), "chart text under 4.5:1").toEqual([]);
+  expect(await page.evaluate(scrollStopsOutOfStep), "scroll boxes focusable exactly when they scroll").toEqual([]);
+}
+
+/** Each shown scroll region whose tab stop doesn't match whether it scrolls
+ *  (`watchScrollRegions`): a box that scrolls must take focus, and one that
+ *  fits shouldn't be a stop for nothing. */
+function scrollStopsOutOfStep(): string[] {
+  return Array.from(document.querySelectorAll("[data-scroll-region]"))
+    .filter((box) => box.getBoundingClientRect().width > 0)
+    .map((box) => ({
+      label: box.getAttribute("aria-label"),
+      scrolls: box.scrollWidth > box.clientWidth + 1 || box.scrollHeight > box.clientHeight + 1,
+      stop: box.getAttribute("tabindex") === "0",
+    }))
+    .filter((box) => box.scrolls !== box.stop)
+    .map((box) => `${box.label}: ${box.scrolls ? "scrolls, but no tab stop" : "fits, but a tab stop"}`);
 }

@@ -2,6 +2,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { App } from "./App";
+import { watchScrollRegions } from "./lib/scroll-region";
 import "./index.css";
 
 // Single QueryClient for the app. Defaults are fine for our shape:
@@ -20,6 +21,9 @@ const queryClient = new QueryClient({
 
 const rootEl = document.getElementById("root");
 if (!rootEl) throw new Error("Missing #root element in index.html");
+
+// A chart or table that scrolls sideways takes a tab stop only while it scrolls.
+watchScrollRegions();
 
 createRoot(rootEl).render(
   <StrictMode>

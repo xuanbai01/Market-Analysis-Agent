@@ -50,16 +50,22 @@ function Row({ group, pnl, scale, valuedAt }: { group: PositionGroup; pnl: numbe
       <a href={`#position-${group.underlying}`} className="font-mono text-sm text-strata-hi hover:text-strata-highlight hover:underline">
         {group.underlying}
       </a>
-      <div role="img" aria-label={`${group.underlying}: ${pnl === null ? `no P&L (${gap ?? "unknown"})` : `${signedUsd(pnl)} since opened`}`} className="relative h-2.5">
-        <div className="absolute inset-y-[-3px] left-1/2 w-px bg-strata-border" />
-        {gap && <span className="absolute inset-y-0 left-1/2 -translate-y-1 pl-2 font-mono text-[10px] text-strata-dim">{gap}</span>}
-        {pnl !== null && share > 0 && (
-          <div
-            className={`absolute inset-y-0 ${pnl >= 0 ? "left-1/2 rounded-r-full bg-strata-pos" : "right-1/2 rounded-l-full bg-strata-neg"}`}
-            style={{ width: `${Math.max(share * 50, 1)}%` }}
-          />
-        )}
-      </div>
+      {pnl === null ? (
+        // No bar to draw: the reason sits in the bar's place, in the row's own flow.
+        <p role="img" aria-label={`${group.underlying}: no P&L (${gap ?? "unknown"})`} className="text-center font-mono text-[10px] text-strata-dim">
+          {gap ?? "no P&L"}
+        </p>
+      ) : (
+        <div role="img" aria-label={`${group.underlying}: ${signedUsd(pnl)} since opened`} className="relative h-2.5">
+          <div className="absolute inset-y-[-3px] left-1/2 w-px bg-strata-border" />
+          {share > 0 && (
+            <div
+              className={`absolute inset-y-0 ${pnl >= 0 ? "left-1/2 rounded-r-full bg-strata-pos" : "right-1/2 rounded-l-full bg-strata-neg"}`}
+              style={{ width: `${Math.max(share * 50, 1)}%` }}
+            />
+          )}
+        </div>
+      )}
       <span className={`text-right font-mono text-sm ${SIGN_CLASS(pnl)}`}>{pnl === null ? "—" : signedUsd(pnl)}</span>
       <span className="hidden text-right font-mono text-[11px] text-strata-dim sm:block">
         {expiry && days !== null ? `${dateLabel(expiry)} · ${daysLeftLabel(days)}` : "shares"}

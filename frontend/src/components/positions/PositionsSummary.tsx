@@ -7,8 +7,8 @@
  */
 import { dateLabel } from "../../lib/options-text";
 import type { OwnerPositions, PositionGroup } from "../../lib/owner-schemas";
-import { type Total, daysLeftLabel, portfolioTotals } from "../../lib/positions-glance";
-import { costBasis, firstExpiry, markValue, yearsTo } from "../../lib/positions-math";
+import { type Total, daysLeft, daysLeftLabel, pnlGap, portfolioTotals } from "../../lib/positions-glance";
+import { costBasis, firstExpiry, markValue } from "../../lib/positions-math";
 import { signedUsd, usd } from "../../lib/positions-text";
 
 const SIGN_CLASS = (v: number | null) => (v === null || Math.round(v) === 0 ? "text-strata-hi" : v > 0 ? "text-strata-pos" : "text-strata-neg");
@@ -42,15 +42,17 @@ function pnlOf(group: PositionGroup): number | null {
 /** One holding: its P&L as a bar out from the middle line, scaled to the largest. */
 function Row({ group, pnl, scale, valuedAt }: { group: PositionGroup; pnl: number | null; scale: number; valuedAt: Date }) {
   const expiry = firstExpiry(group);
-  const days = expiry ? Math.max(0, Math.floor(yearsTo(expiry, valuedAt, group.legs) * 365)) : null;
+  const days = expiry ? daysLeft(expiry, valuedAt, group.legs) : null;
+  const gap = pnl === null ? pnlGap(group) : null;
   const share = pnl === null || scale === 0 ? 0 : Math.abs(pnl) / scale;
   return (
     <li data-testid="positions-overview-row" className="grid grid-cols-[4.5rem_minmax(0,1fr)_5.5rem] items-center gap-3 py-1.5 sm:grid-cols-[5rem_minmax(0,1fr)_6rem_10.5rem]">
       <a href={`#position-${group.underlying}`} className="font-mono text-sm text-strata-hi hover:text-strata-highlight hover:underline">
         {group.underlying}
       </a>
-      <div role="img" aria-label={`${group.underlying}: ${pnl === null ? "no P&L" : signedUsd(pnl)} since opened`} className="relative h-2.5">
+      <div role="img" aria-label={`${group.underlying}: ${pnl === null ? `no P&L (${gap ?? "unknown"})` : `${signedUsd(pnl)} since opened`}`} className="relative h-2.5">
         <div className="absolute inset-y-[-3px] left-1/2 w-px bg-strata-border" />
+        {gap && <span className="absolute inset-y-0 left-1/2 -translate-y-1 pl-2 font-mono text-[10px] text-strata-dim">{gap}</span>}
         {pnl !== null && share > 0 && (
           <div
             className={`absolute inset-y-0 ${pnl >= 0 ? "left-1/2 rounded-r-full bg-strata-pos" : "right-1/2 rounded-l-full bg-strata-neg"}`}

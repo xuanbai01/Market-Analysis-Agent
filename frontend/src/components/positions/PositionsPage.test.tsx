@@ -182,6 +182,25 @@ describe("PositionsPage", () => {
     expect(within(nvda).getByTestId("position-walls")).toHaveTextContent("Dealers long calls, short puts.");
   });
 
+  it("drops the chain's marks when a later read of it fails, as the card says", async () => {
+    const positioning = PositioningSchema.parse({
+      call_open_interest: 1000, put_open_interest: 800, put_call: 0.8, max_pain: 160, call_gex: 1, put_gex: -1, net_gex: 0,
+      call_dex: 1, put_dex: -1, net_dex: 0, call_wall: 175, put_wall: 150, gamma_flip: null, assumption: "Dealers long calls, short puts.",
+    });
+    vi.mocked(fetchOptionsChain).mockResolvedValue({ ...REPORT.chain!, positioning });
+    setOwnerKey("k".repeat(40));
+    vi.mocked(fetchOwnerPositions).mockResolvedValue({ ...POSITIONS, groups: [POSITIONS.groups[0]] });
+    renderPage();
+    const [nvda] = await screen.findAllByTestId("position-group");
+    await waitFor(() => expect(within(nvda).getByTestId("position-payoff-mark-maxpain")).toBeInTheDocument());
+    vi.mocked(fetchOptionsChain).mockRejectedValue(new ApiError({ status: 503, title: "Yahoo isn't answering" }));
+    await act(() => client.refetchQueries({ queryKey: ["options-chain"] }));
+    await waitFor(() => expect(within(nvda).getByTestId("position-context-missing")).toHaveTextContent("Yahoo isn't answering"));
+    expect(within(nvda).queryByTestId("position-payoff-mark-maxpain")).toBeNull();
+    expect(within(nvda).queryByTestId("position-walls")).toBeNull();
+    expect(within(nvda).queryByTestId("position-market")).toBeNull();
+  });
+
   it("says when a leg has no quote", async () => {
     const unquoted = { ...POSITIONS.groups[1], legs: [{ ...POSITIONS.groups[1].legs[0], quote: null }] };
     setOwnerKey("k".repeat(40));
@@ -284,6 +303,9 @@ describe("PositionsPage", () => {
     expect(within(screen.getByTestId("positions-total-delta")).getByText(/without SPY/)).toBeInTheDocument();
     expect(within(screen.getByTestId("positions-total-theta")).getByText(/without SPY/)).toBeInTheDocument();
     expect(within(screen.getByTestId("positions-total-value")).getByText(/without SPY/)).toBeInTheDocument();
+    expect(within(screen.getByTestId("positions-total-pnl")).getByText(/without SPY/)).toBeInTheDocument();
+    // Its row says why there's no bar.
+    expect(screen.getAllByTestId("positions-overview-row")[1]).toHaveTextContent("no live mark");
   });
 
   it("takes a mark of 0 as no price", async () => {

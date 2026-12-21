@@ -4,9 +4,11 @@ import type { EarningsBlock } from "./options-schemas";
 import { type PositionGroup, PositionGroupSchema, type PositionLeg, PositionLegSchema } from "./owner-schemas";
 import {
   ageLabel,
+  daysLeft,
   daysLeftLabel,
   earningsBefore,
   legChip,
+  pnlGap,
   portfolioTotals,
   quoteAge,
   scenarioCaption,
@@ -55,6 +57,15 @@ describe("ageLabel and quoteAge", () => {
     expect(ageLabel("2026-11-16T14:55:30Z", now)).toBe("5m");
     expect(ageLabel("2026-11-16T12:00:30Z", now)).toBe("3h");
     expect(ageLabel(null, now)).toBe("no time");
+    expect(ageLabel("not a time", now)).toBe("no time");
+  });
+
+  it("counts a quote with a garbled time as having none", () => {
+    const legs = [
+      leg({ kind: "stock", quantity: 100, quote: quote(10, { updated_at: "2026-11-16T15:00:26Z" }) }),
+      leg({ kind: "call", quantity: -1, quote: quote(1, { updated_at: "garbled" }) }),
+    ];
+    expect(quoteAge(legs, now)).toEqual({ label: "quotes 4s old", missing: true });
   });
 
   it("gives the oldest quote's age, and says when a leg has none", () => {
@@ -65,6 +76,22 @@ describe("ageLabel and quoteAge", () => {
     expect(quoteAge(legs, now)).toEqual({ label: "quotes 30s old", missing: false });
     expect(quoteAge([...legs, leg({ kind: "put", quantity: 1 })], now)).toEqual({ label: "quotes 30s old", missing: true });
     expect(quoteAge([leg({ kind: "put", quantity: 1 })], now)).toEqual({ label: "no quotes", missing: true });
+  });
+});
+
+describe("daysLeft", () => {
+  it("counts whole days to the expiry's close, as the card and the row both show", () => {
+    const legs = [leg({ kind: "call", quantity: 1, expiry: "2026-12-11", strike: 175, expires_at: "2026-12-11T21:00:00Z" })];
+    expect(daysLeft("2026-12-11", new Date("2026-11-16T15:00:10Z"), legs)).toBe(25);
+    expect(daysLeft("2026-12-11", new Date("2026-12-12T15:00:00Z"), legs)).toBe(0);
+  });
+});
+
+describe("pnlGap", () => {
+  it("says why a holding has no P&L", () => {
+    expect(pnlGap(group("AMD", [leg({ kind: "stock", quantity: 10 })], 100))).toBe("no open price");
+    expect(pnlGap(group("AMD", [leg({ kind: "stock", quantity: 10, average_open: 90 })], null))).toBe("no live mark");
+    expect(pnlGap(group("AMD", [leg({ kind: "stock", quantity: 10, average_open: 90 })], 100))).toBeNull();
   });
 });
 

@@ -7,7 +7,7 @@
 import type { EarningsBlock } from "./options-schemas";
 import { dateLabel, strikeLabel } from "./options-text";
 import type { PositionGroup, PositionLeg } from "./owner-schemas";
-import { type Scenario, costBasis, greeks, markValue } from "./positions-math";
+import { type Scenario, costBasis, greeks, markValue, yearsTo } from "./positions-math";
 
 const MINUS = "−";
 
@@ -30,9 +30,24 @@ export function daysLeftLabel(days: number): string {
   return `${days} day${days === 1 ? "" : "s"} left`;
 }
 
+/** Whole days to an expiry's close from `at`: the card's badge and the
+ *  page's row both count with this. */
+export function daysLeft(expiry: string, at: Date, legs: PositionLeg[]): number {
+  return Math.max(0, Math.floor(yearsTo(expiry, at, legs) * 365));
+}
+
+/** Why a holding has no P&L since opened, or null when it has one. */
+export function pnlGap(group: PositionGroup): string | null {
+  if (costBasis(group) === null) return "no open price";
+  if (markValue(group) === null) return "no live mark";
+  return null;
+}
+
+const isTime = (iso: string | null): iso is string => iso !== null && !Number.isNaN(new Date(iso).getTime());
+
 /** "4s", "5m", "3h": how old a quote is. */
 export function ageLabel(updatedAt: string | null, now: Date): string {
-  if (!updatedAt) return "no time";
+  if (!isTime(updatedAt)) return "no time";
   const seconds = Math.max(0, Math.round((now.getTime() - new Date(updatedAt).getTime()) / 1000));
   if (seconds < 90) return `${seconds}s`;
   if (seconds < 5400) return `${Math.round(seconds / 60)}m`;
@@ -41,7 +56,7 @@ export function ageLabel(updatedAt: string | null, now: Date): string {
 
 /** The oldest quote's age across the legs, and whether a leg has none. */
 export function quoteAge(legs: PositionLeg[], now: Date): { label: string; missing: boolean } {
-  const times = legs.flatMap((l) => (l.quote?.updated_at ? [l.quote.updated_at] : []));
+  const times = legs.flatMap((l) => (isTime(l.quote?.updated_at ?? null) ? [l.quote?.updated_at as string] : []));
   const missing = times.length < legs.length;
   if (times.length === 0) return { label: "no quotes", missing };
   const oldest = times.reduce((a, b) => (new Date(a) < new Date(b) ? a : b));

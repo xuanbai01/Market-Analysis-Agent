@@ -16,7 +16,7 @@ import { ApiError, fetchMarketPrices } from "../../lib/api";
 import { fetchOptionsChain, fetchOptionsReport } from "../../lib/options-api";
 import { smileOf } from "../../lib/options-strategy";
 import { dateLabel, maxPainSentence, strikeLabel } from "../../lib/options-text";
-import { ageLabel, daysLeftLabel, earningsBefore, legChip, quoteAge, scenarioCaption } from "../../lib/positions-glance";
+import { ageLabel, daysLeft as daysToExpiry, daysLeftLabel, earningsBefore, legChip, quoteAge, scenarioCaption } from "../../lib/positions-glance";
 import type { PositionGroup, PositionLeg } from "../../lib/owner-schemas";
 import {
   type Market,
@@ -165,7 +165,10 @@ export function PositionGroupCard({
   const spot = group.quote?.mark || report.data?.spot || null; // a mark of 0 (a halted stock) is no price
   const rate = report.data?.rate ?? 0;
   const yahooSpot = report.data?.spot ?? null;
-  const chainData = chain.data ?? null;
+  // A route that failed leaves gaps in the card: say so rather than drop them quietly.
+  const contextError = [report.error, chain.error].find((e) => e && !(e instanceof ApiError && e.status === 401));
+  // While a read of the chain has failed, an earlier copy isn't drawn: nothing on the card contradicts the note.
+  const chainData = contextError ? null : (chain.data ?? null);
   const carry =
     chainData && yahooSpot && chainData.days > 0 ? Math.log(chainData.forward / yahooSpot) / (chainData.days / 365) : rate;
   const market: Market | null = spot === null ? null : { spot, rate, carry, now: valuedAt };
@@ -176,7 +179,7 @@ export function PositionGroupCard({
   const sigma = chainData?.atm_iv && expiry ? chainData.atm_iv * Math.sqrt(yearsTo(expiry, valuedAt, group.legs)) : null;
   const sessions = expiry ? sessionsUntil(expiry, valuedAt, group.legs) : 0;
   const closes = prices.data?.prices.map((p) => p.close) ?? [];
-  const daysLeft = expiry ? Math.max(0, Math.floor(yearsTo(expiry, valuedAt, group.legs) * 365)) : 0;
+  const daysLeft = expiry ? daysToExpiry(expiry, valuedAt, group.legs) : 0;
   const spread = group.expiries.length > 1;
   const maxPain = chainData?.positioning ? maxPainSentence(chainData.positioning, spot) : null;
   const pnl = value === null || cost === null ? null : value - cost;
@@ -194,8 +197,7 @@ export function PositionGroupCard({
       ]
     : [];
   const scenarioPnl = market ? pnlInScenario(group, scenario, market) : null;
-  // A route that failed leaves gaps in the card: say so rather than drop them quietly.
-  const contextError = [report.error, chain.error].find((e) => e && !(e instanceof ApiError && e.status === 401));
+
 
   return (
     <section

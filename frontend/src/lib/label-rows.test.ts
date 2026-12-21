@@ -24,4 +24,12 @@ describe("placeLabels", () => {
     const items = [0, 1, 2, 3].map((i) => ({ key: String(i), x: 100 + i, text: "label" }));
     expect(placeLabels(items, 800, { rows: 3 }).map((p) => p.row)).toEqual([0, 1, 2, 2]);
   });
+
+  it("keeps a label inside the chart when neither side of its line has room", () => {
+    // 15 characters (about 99 px) on a 200 px chart, its line at 100.
+    const [p] = placeLabels([{ key: "a", x: 100, text: "call wall $5800" }], 200);
+    expect(p.anchor).toBe("start");
+    expect(p.x).toBeGreaterThanOrEqual(0);
+    expect(p.x + 15 * 6.6).toBeLessThanOrEqual(200);
+  });
 });

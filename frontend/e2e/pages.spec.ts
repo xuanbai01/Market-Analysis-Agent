@@ -6,7 +6,7 @@
  */
 import { expect, test } from "@playwright/test";
 
-import { DEMO_INDEX, HELD_TO_EXPIRY, OVERVIEW, RAW_OPTIONS_REPORT, TRADES } from "./fixtures";
+import { DEMO_INDEX, HELD_TO_EXPIRY, OPEN_POSITIONS, OVERVIEW, POSITIONS_CHAIN, RAW_OPTIONS_REPORT, TRADES } from "./fixtures";
 import { Fail, expectHealthy, mockApi, signIn } from "./mock-api";
 import { DISTRESSED_REPORT, REPORT, prices } from "./report";
 
@@ -119,5 +119,31 @@ test("the demo dashboard, for a distressed name", async ({ page }) => {
   await expect(page.locator('[data-row="dashboard-row-3"]')).toHaveAttribute("data-row-content", "cash-risk-macro");
   await expect(page.getByTestId("missing-data")).toBeVisible();
   await expect(page.getByTestId("insider-card")).toHaveCount(0);
+  await expectHealthy(page, watch);
+});
+
+test("the positions page, at a glance", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-11-16T15:00:10Z")); // the fixtures' expiries are in December 2026
+  await signIn(page, { owner: true });
+  const nvdaOnly = (answer: unknown) => (url: URL) => (url.pathname.includes("/NVDA") ? answer : new Fail(404, "No options for this ticker."));
+  const watch = await mockApi(page, {
+    "GET /v1/market/overview": OVERVIEW,
+    "GET /v1/owner/positions": OPEN_POSITIONS,
+    "GET /v1/options/*": nvdaOnly(RAW_OPTIONS_REPORT),
+    "GET /v1/options/*/chain/*": nvdaOnly(POSITIONS_CHAIN),
+    "GET /v1/market/*/prices": (url: URL) => prices(url.pathname.split("/")[3], "5Y"),
+  });
+  await page.goto("/positions");
+  await expect(page.getByTestId("positions-total-pnl")).toContainText("+$1,310");
+  await expect(page.getByTestId("positions-overview-row")).toHaveCount(2);
+  const nvda = page.getByTestId("position-group").first();
+  await expect(nvda.getByTestId("position-pnl")).toHaveText("+$1,400");
+  await expect(nvda.getByTestId("position-badge-earnings")).toBeVisible();
+  await expect(nvda.getByTestId("position-odds-market").getByRole("img")).toBeVisible();
+  await expect(nvda.getByTestId("position-payoff-mark-maxpain")).toBeAttached();
+  await expectHealthy(page, watch);
+
+  await nvda.getByText("Legs, quotes and the figures in words").click();
+  await expect(nvda.getByTestId("position-legs")).toBeVisible();
   await expectHealthy(page, watch);
 });

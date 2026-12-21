@@ -26,9 +26,9 @@ const FALLBACK_WIDTH = 640;
 // Below this the scales would squeeze; the chart scrolls sideways instead.
 const MIN_WIDTH = 320;
 
-export function useChartWidth(): [(el: HTMLElement | null) => void, number] {
+export function useChartWidth(min = MIN_WIDTH): [(el: HTMLElement | null) => void, number] {
   const [ref, measured] = useMeasuredWidth();
-  return [ref, Math.max(MIN_WIDTH, measured ?? FALLBACK_WIDTH)];
+  return [ref, Math.max(min, measured ?? FALLBACK_WIDTH)];
 }
 
 export function linear(d0: number, d1: number, r0: number, r1: number): (v: number) => number {

@@ -115,6 +115,83 @@ describe("PositionsPage", () => {
     expect(screen.getByTestId("positions-disclaimer")).toHaveTextContent(/nothing here is advice/);
   });
 
+  it("leads with the totals and a row per position, P&L as a bar", async () => {
+    setOwnerKey("k".repeat(40));
+    vi.mocked(fetchOwnerPositions).mockResolvedValue(POSITIONS);
+    renderPage();
+    // NVDA: 100 shares at 163.20 less a call at 3.20, opened at 150 and 4; SPY: a put at 4.10, opened at 5.
+    expect(await screen.findByTestId("positions-total-value")).toHaveTextContent("$16,410");
+    expect(screen.getByTestId("positions-total-pnl")).toHaveTextContent("+$1,310");
+    const rows = screen.getAllByTestId("positions-overview-row");
+    expect(rows.map((r) => r.textContent)).toEqual([expect.stringContaining("+$1,400"), expect.stringContaining("−$90")]);
+    expect(within(rows[0]).getByRole("link", { name: "NVDA" })).toHaveAttribute("href", "#position-NVDA");
+    expect(within(rows[0]).getByRole("img")).toHaveAccessibleName("NVDA: +$1,400 since opened");
+  });
+
+  it("shows no row per position for a single holding", async () => {
+    setOwnerKey("k".repeat(40));
+    vi.mocked(fetchOwnerPositions).mockResolvedValue({ ...POSITIONS, groups: [POSITIONS.groups[0]] });
+    renderPage();
+    await screen.findByTestId("positions-totals");
+    expect(screen.queryByTestId("positions-overview")).toBeNull();
+  });
+
+  it("heads each card with its P&L, its legs as chips and badges for what's coming", async () => {
+    setOwnerKey("k".repeat(40));
+    vi.mocked(fetchOwnerPositions).mockResolvedValue(POSITIONS);
+    renderPage();
+    const [nvda, spy] = await screen.findAllByTestId("position-group");
+    expect(nvda).toHaveAttribute("id", "position-NVDA");
+    expect(within(nvda).getByTestId("position-pnl")).toHaveTextContent("+$1,400");
+    expect(within(spy).getByTestId("position-pnl")).toHaveTextContent("−$90");
+    expect(within(nvda).getAllByTestId("position-chip").map((c) => c.textContent)).toEqual(["+100 sh", "−1 Dec 11 $175 C"]);
+    expect(within(nvda).getByTestId("position-badge-expiry")).toHaveTextContent("Dec 11 · 25 days left");
+    expect(within(nvda).getByTestId("position-badge-quotes")).toHaveTextContent("quotes 10s old");
+    // The fixture's NVDA reports on Nov 17, before the Dec 11 expiry.
+    await waitFor(() => expect(within(nvda).getByTestId("position-badge-earnings")).toHaveTextContent("Reports Nov 17, before expiry · ±7.1% implied"));
+    expect(within(spy).queryByTestId("position-badge-earnings")).toBeNull();
+  });
+
+  it("draws the chance of profit as two bars and the exposure as figures", async () => {
+    setOwnerKey("k".repeat(40));
+    vi.mocked(fetchOwnerPositions).mockResolvedValue(POSITIONS);
+    renderPage();
+    const [nvda] = await screen.findAllByTestId("position-group");
+    await waitFor(() => expect(within(within(nvda).getByTestId("position-odds-market")).getByRole("img")).toHaveAccessibleName(/^Option prices imply: \d+%$/));
+    await waitFor(() => expect(within(within(nvda).getByTestId("position-odds-history")).getByRole("img")).toHaveAccessibleName(/^Past \d+ years? of moves: \d+%$/));
+    const exposure = within(nvda).getByTestId("position-exposure");
+    expect(exposure).toHaveTextContent(/moves like 70 shares/);
+    expect(exposure).toHaveTextContent("Per day+$12"); // the short call's 0.12 a share a day
+    expect(within(nvda).getByTestId("position-whatif-pnl")).toHaveTextContent(/today, at today's IVs/);
+  });
+
+  it("marks max pain and the walls on the payoff, with the assumption beside them", async () => {
+    const positioning = PositioningSchema.parse({
+      call_open_interest: 1000, put_open_interest: 800, put_call: 0.8, max_pain: 160, call_gex: 1, put_gex: -1, net_gex: 0,
+      call_dex: 1, put_dex: -1, net_dex: 0, call_wall: 175, put_wall: 150, gamma_flip: null, assumption: "Dealers long calls, short puts.",
+    });
+    vi.mocked(fetchOptionsChain).mockResolvedValue({ ...REPORT.chain!, positioning });
+    setOwnerKey("k".repeat(40));
+    vi.mocked(fetchOwnerPositions).mockResolvedValue(POSITIONS);
+    renderPage();
+    const [nvda] = await screen.findAllByTestId("position-group");
+    await waitFor(() => expect(within(nvda).getByTestId("position-marks-note")).toBeInTheDocument());
+    for (const mark of ["maxpain", "putwall", "callwall"]) expect(within(nvda).getByTestId(`position-payoff-mark-${mark}`)).toBeInTheDocument();
+    expect(within(nvda).getByText("max pain $160")).toBeInTheDocument();
+    expect(within(nvda).getByTestId("position-walls-info")).toHaveAccessibleName("About the walls");
+    expect(within(nvda).getByTestId("position-walls")).toHaveTextContent("Dealers long calls, short puts.");
+  });
+
+  it("says when a leg has no quote", async () => {
+    const unquoted = { ...POSITIONS.groups[1], legs: [{ ...POSITIONS.groups[1].legs[0], quote: null }] };
+    setOwnerKey("k".repeat(40));
+    vi.mocked(fetchOwnerPositions).mockResolvedValue({ ...POSITIONS, groups: [unquoted] });
+    renderPage();
+    const [card] = await screen.findAllByTestId("position-group");
+    expect(within(card).getByTestId("position-badge-quotes")).toHaveTextContent("no quotes · a leg has none");
+    expect(within(card).getByTestId("position-pnl")).toHaveTextContent("—");
+  });
+
   it("says when a holding's option context can't be read", async () => {
     setOwnerKey("k".repeat(40));
     vi.mocked(fetchOwnerPositions).mockResolvedValue(POSITIONS);
@@ -204,8 +281,9 @@ describe("PositionsPage", () => {
     const tiles = await screen.findByTestId("positions-totals");
     expect(tiles).toHaveTextContent("+$12"); // NVDA's short call: 0.12 a share a day, 100 shares
     expect(tiles).not.toHaveTextContent("—");
-    expect(tiles).toHaveTextContent("leaves out SPY (no live price or delta from tastytrade)");
-    expect(tiles).toHaveTextContent("leaves out SPY (no live theta from tastytrade)");
+    expect(within(screen.getByTestId("positions-total-delta")).getByText(/without SPY/)).toBeInTheDocument();
+    expect(within(screen.getByTestId("positions-total-theta")).getByText(/without SPY/)).toBeInTheDocument();
+    expect(within(screen.getByTestId("positions-total-value")).getByText(/without SPY/)).toBeInTheDocument();
   });
 
   it("takes a mark of 0 as no price", async () => {

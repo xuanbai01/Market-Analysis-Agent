@@ -4,18 +4,25 @@
  * in the what-if (dashed: today at today's IVs until the controls move).
  * The shaded band is the first expiry's one-sigma range; the vertical line
  * is the price now; dots on the zero line are the breakevens at expiry.
+ * Dotted lines mark prices worth knowing (max pain, the walls), labelled
+ * with their prices in rows under the price axis, so none overlap.
  */
 import { useState } from "react";
 
-import { dateLabel } from "../../lib/options-text";
+import { dateLabel, strikeLabel } from "../../lib/options-text";
 import type { PositionGroup } from "../../lib/owner-schemas";
 import { type Market, type Scenario, breakevens, firstExpiry, pnlAtExpiry, pnlInScenario } from "../../lib/positions-math";
+import { placeLabels } from "../../lib/label-rows";
 import { signedUsd } from "../../lib/positions-text";
 import { niceTicks } from "../MultiLine";
-import { AxisText, COLOR, Legend, PAD, Tooltip, YGrid, hitBands, linear, markerText, money, useChartWidth } from "../options/chart-kit";
+import { AxisText, COLOR, Legend, PAD, Tooltip, YGrid, hitBands, linear, money, useChartWidth } from "../options/chart-kit";
 import { SCROLL_FOCUS, scrollRegion } from "../../lib/scroll-region";
 
-const HEIGHT = 260;
+const HEIGHT = 240;
+const LABEL_ROW = 13;
+const MARK_ROWS = 3;
+// A payoff line reads at a phone card's width; the shared minimum would scroll it.
+const MIN_WIDTH = 220;
 const SAMPLES = 120;
 const HOVER_STOPS = 60;
 // With no IV to size it, the range runs this far either side of the price.
@@ -28,6 +35,8 @@ interface Props {
   scenario: Scenario;
   /** The first expiry's one-sigma move, σ√T; null without an IV. */
   sigma: number | null;
+  /** Prices to mark with a dotted line and a label. */
+  marks?: { key: string; label: string; price: number }[];
 }
 
 function path(xs: number[], ys: (number | null)[], x: (v: number) => number, y: (v: number) => number): string | null {
@@ -35,8 +44,8 @@ function path(xs: number[], ys: (number | null)[], x: (v: number) => number, y: 
   return xs.map((p, i) => `${i ? "L" : "M"}${x(p)},${y(ys[i] as number)}`).join(" ");
 }
 
-export function PositionPayoffChart({ group, market, scenario, sigma }: Props) {
-  const [ref, W] = useChartWidth();
+export function PositionPayoffChart({ group, market, scenario, sigma, marks = [] }: Props) {
+  const [ref, W] = useChartWidth(MIN_WIDTH);
   const [hover, setHover] = useState<number | null>(null);
   const { spot } = market;
   const expiry = firstExpiry(group);
@@ -68,7 +77,15 @@ export function PositionPayoffChart({ group, market, scenario, sigma }: Props) {
   const stops = Array.from({ length: HOVER_STOPS }, (_, i) => lo + ((hi - lo) * (i + 0.5)) / HOVER_STOPS);
   const bands = hitBands(stops.map(x), PAD.left, W - PAD.right);
   const shown = hover === null ? null : stops[hover];
-  const now = markerText(x(spot), W);
+  const shownMarks = marks.filter((m) => m.price >= lo && m.price <= hi);
+  const [now] = placeLabels([{ key: "now", x: x(spot), text: `Now ${money(spot)}` }], W - PAD.right);
+  const markLabels = placeLabels(
+    shownMarks.map((m) => ({ key: m.key, x: x(m.price), text: `${m.label} ${strikeLabel(m.price)}` })),
+    W - PAD.right,
+    { rows: MARK_ROWS },
+  );
+  const markRows = markLabels.length === 0 ? 0 : Math.max(...markLabels.map((l) => l.row)) + 1;
+  const svgHeight = HEIGHT + (markRows > 0 ? 6 + markRows * LABEL_ROW : 0);
 
   return (
     // overflow-x-auto: below the chart's minimum width it scrolls inside its card.
@@ -81,8 +98,8 @@ export function PositionPayoffChart({ group, market, scenario, sigma }: Props) {
       />
       <svg
         width={W}
-        height={HEIGHT}
-        viewBox={`0 0 ${W} ${HEIGHT}`}
+        height={svgHeight}
+        viewBox={`0 0 ${W} ${svgHeight}`}
         role="img"
         aria-label={`Profit or loss against ${group.underlying}'s price, from ${money(lo)} to ${money(hi)}${evens.length ? `; breakeven at expiry ${evens.map(money).join(" and ")}` : ""}.`}
         onMouseLeave={() => setHover(null)}
@@ -90,7 +107,7 @@ export function PositionPayoffChart({ group, market, scenario, sigma }: Props) {
         {band && (
           <g data-testid="position-payoff-band">
             <rect x={x(band.lo)} y={PAD.top} width={x(band.hi) - x(band.lo)} height={HEIGHT - PAD.top - PAD.bottom} fill={COLOR.band} fillOpacity={0.08} />
-            <AxisText x={x(band.hi) - 4} y={PAD.top + 12} anchor="end">±1σ</AxisText>
+            <AxisText x={x(band.hi) - 4} y={HEIGHT - PAD.bottom - 6} anchor="end">±1σ</AxisText>
           </g>
         )}
         <YGrid ticks={ticks} y={y} x0={PAD.left} x1={W - PAD.right} format={signedUsd} />
@@ -99,7 +116,13 @@ export function PositionPayoffChart({ group, market, scenario, sigma }: Props) {
           <AxisText key={t} x={x(t)} y={HEIGHT - 8} anchor="middle">{`$${Math.round(t)}`}</AxisText>
         ))}
         <line data-testid="position-payoff-now" x1={x(spot)} x2={x(spot)} y1={PAD.top} y2={HEIGHT - PAD.bottom} stroke={COLOR.neutral} strokeWidth={1} strokeDasharray="2 3" />
-        <AxisText x={now.x} y={PAD.top + 24} anchor={now.anchor}>{`Now ${money(spot)}`}</AxisText>
+        {shownMarks.map((m) => (
+          <line key={m.key} data-testid={`position-payoff-mark-${m.key}`} x1={x(m.price)} x2={x(m.price)} y1={PAD.top} y2={HEIGHT - PAD.bottom} stroke={COLOR.axis} strokeWidth={1} strokeDasharray="1 3" />
+        ))}
+        <AxisText x={now.x} y={PAD.top + 11} anchor={now.anchor}>{now.text}</AxisText>
+        {markLabels.map((l) => (
+          <AxisText key={l.key} x={l.x} y={HEIGHT + 8 + l.row * LABEL_ROW} anchor={l.anchor}>{l.text}</AxisText>
+        ))}
         {scenarioPath && <path data-testid="position-payoff-scenario" d={scenarioPath} fill="none" stroke={COLOR.band} strokeWidth={1.5} strokeDasharray="5 4" />}
         {expiryPath && <path data-testid="position-payoff-expiry" d={expiryPath} fill="none" stroke={COLOR.hi} strokeWidth={2} />}
         {evens.map((b) => (

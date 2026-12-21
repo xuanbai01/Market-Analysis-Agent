@@ -1,7 +1,8 @@
 /**
  * /positions — the owner's open positions, live from tastytrade (ADR 0009,
- * amended), behind the owner key on top of the sign-in. Each underlying
- * gets a card; the page's totals are the cards' Greeks added up.
+ * amended), behind the owner key on top of the sign-in. The page leads
+ * with its totals and a row per holding (`PositionsSummary`), then a card
+ * per underlying.
  *
  * tastytrade's figures live in this page's memory only: never persisted,
  * never sent to a prompt, never in the demo. Every sentence is written in
@@ -13,55 +14,15 @@ import { useEffect } from "react";
 import { clearOwnerKey, useOwnerKey } from "../../lib/owner";
 import { useNow } from "../../lib/use-now";
 import { fetchOwnerPositions, isOwnerKeyRefused } from "../../lib/owner-api";
-import type { OwnerPositions, PositionGroup } from "../../lib/owner-schemas";
-import { type Greeks, greeks, valuedAt } from "../../lib/positions-math";
-import { signedUsd } from "../../lib/positions-text";
+import { valuedAt } from "../../lib/positions-math";
 import { ErrorBanner } from "../ErrorBanner";
 import { useSignOutOn401 } from "../options/useSignOutOn401";
 import { OwnerUnlock } from "../owner/OwnerUnlock";
 import { MAX_CONTEXT, PositionGroupCard } from "./PositionGroupCard";
+import { PositionsSummary } from "./PositionsSummary";
 
 const FIFTEEN_SECONDS = 15_000;
 const FIVE_SECONDS = 5_000;
-
-/** A total across the holdings, and the ones it leaves out for want of a
- * live figure (one unquoted holding mustn't blank the rest). */
-interface Total {
-  value: number | null;
-  without: string[];
-}
-
-function totals(positions: OwnerPositions): { delta: Total; theta: Total; vega: Total } {
-  const sum = (pick: (group: PositionGroup) => number | null): Total => {
-    let value = 0;
-    const without: string[] = [];
-    for (const group of positions.groups) {
-      const v = pick(group);
-      if (v === null) without.push(group.underlying);
-      else value += v;
-    }
-    return { value: without.length === positions.groups.length ? null : value, without };
-  };
-  const of = (group: PositionGroup): Greeks => greeks(group, group.quote?.mark ?? 0); // the price only scales delta
-  return {
-    delta: sum((group) => (group.quote?.mark ? of(group).deltaDollars : null)),
-    theta: sum((group) => of(group).thetaDay),
-    vega: sum((group) => of(group).vegaPoint),
-  };
-}
-
-const leftOut = (total: Total, missing: string) =>
-  total.without.length > 0 ? `; leaves out ${total.without.join(", ")} (no ${missing} from tastytrade)` : "";
-
-function Tile({ label, value, sub }: { label: string; value: string; sub: string }) {
-  return (
-    <div className="rounded-md border border-strata-border bg-strata-surface p-3">
-      <p className="font-mono text-[10px] uppercase tracking-kicker text-strata-muted">{label}</p>
-      <p className="mt-1 font-mono text-lg text-strata-hi">{value}</p>
-      <p className="font-mono text-[10px] text-strata-dim">{sub}</p>
-    </div>
-  );
-}
 
 function Positions({ ownerKey }: { ownerKey: string }) {
   const query = useQuery({
@@ -85,8 +46,6 @@ function Positions({ ownerKey }: { ownerKey: string }) {
   const now = useNow(FIVE_SECONDS); // quote ages keep counting between reads
   // Outside a session the marks are the last close's: value from there.
   const valued = positions ? valuedAt(now, positions.priced_at, positions.as_of) : now;
-  const t = positions ? totals(positions) : null;
-  const dash = (v: number | null) => (v === null ? "—" : signedUsd(v));
 
   return (
     <>
@@ -110,13 +69,7 @@ function Positions({ ownerKey }: { ownerKey: string }) {
       )}
       {query.isPending && <p className="mt-6 font-mono text-sm text-strata-dim">Reading your positions from tastytrade…</p>}
       {query.error && !unauthorized && !refused && <ErrorBanner error={query.error} />}
-      {positions && t && positions.groups.length > 0 && (
-        <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-3" data-testid="positions-totals">
-          <Tile label="For a 1% rise" value={dash(t.delta.value)} sub={`every position's delta, in dollars${leftOut(t.delta, "live price or delta")}`} />
-          <Tile label="A day passing" value={dash(t.theta.value)} sub={`theta, nothing else changing${leftOut(t.theta, "live theta")}`} />
-          <Tile label="IV one point higher" value={dash(t.vega.value)} sub={`vega, every expiry at once${leftOut(t.vega, "live vega")}`} />
-        </div>
-      )}
+      {positions && positions.groups.length > 0 && <PositionsSummary positions={positions} valuedAt={valued} />}
       {positions && positions.groups.length === 0 && positions.unanalysed.length === 0 && (
         <p data-testid="positions-empty" className="mt-6 text-sm text-strata-dim">No open positions.</p>
       )}
@@ -151,7 +104,7 @@ export default function PositionsPage() {
     if (!ownerKey) queryClient.removeQueries({ queryKey: ["owner-positions"] });
   }, [ownerKey, queryClient]);
   return (
-    <div className="mx-auto w-full max-w-screen-xl px-6 py-8 lg:px-8">
+    <div className="mx-auto w-full max-w-screen-xl px-3 py-6 sm:px-6 sm:py-8 lg:px-8">
       {ownerKey ? <Positions ownerKey={ownerKey} /> : <OwnerUnlock />}
     </div>
   );

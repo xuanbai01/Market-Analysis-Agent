@@ -30,7 +30,7 @@ from __future__ import annotations
 import math
 import os
 import sys
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -68,6 +68,25 @@ from app.services import tastytrade_client as tt  # noqa: E402
 ACCOUNT = "FAKE0001"
 
 
+def _third_friday(year: int, month: int) -> date:
+    first = date(year, month, 1)
+    return first + timedelta(days=(4 - first.weekday()) % 7 + 14)
+
+
+def _monthly_after(day: date, min_days: int) -> date:
+    """The first standard monthly expiry at least ``min_days`` after ``day``."""
+    year, month = day.year, day.month
+    while (_third_friday(year, month) - day).days < min_days:
+        year, month = (year + 1, 1) if month == 12 else (year, month + 1)
+    return _third_friday(year, month)
+
+
+# The held options expire at the next monthly three weeks out or more, so
+# Yahoo lists the expiry and every panel of a position card can draw.
+CHAIN_EXPIRY = _monthly_after(date.today(), 21)
+_HELD = f"{CHAIN_EXPIRY:%y%m%d}"
+
+
 def _quote(symbol: str, mark: float, **greeks: float) -> dict[str, Any]:
     return {
         "symbol": symbol, "bid": round(mark - 0.05, 2), "ask": round(mark + 0.05, 2), "mark": mark,
@@ -78,9 +97,9 @@ def _quote(symbol: str, mark: float, **greeks: float) -> dict[str, Any]:
 POSITIONS = [
     {"symbol": "NVDA", "instrument-type": "Equity", "underlying-symbol": "NVDA", "quantity": "100",
      "quantity-direction": "Long", "average-open-price": "150.00", "multiplier": 1},
-    {"symbol": "NVDA  261218C00175000", "instrument-type": "Equity Option", "underlying-symbol": "NVDA", "quantity": "1",
+    {"symbol": f"NVDA  {_HELD}C00175000", "instrument-type": "Equity Option", "underlying-symbol": "NVDA", "quantity": "1",
      "quantity-direction": "Short", "average-open-price": "4.80", "multiplier": 100},
-    {"symbol": "SPY   261218P00640000", "instrument-type": "Equity Option", "underlying-symbol": "SPY", "quantity": "2",
+    {"symbol": f"SPY   {_HELD}P00640000", "instrument-type": "Equity Option", "underlying-symbol": "SPY", "quantity": "2",
      "quantity-direction": "Long", "average-open-price": "6.10", "multiplier": 100},
     {"symbol": "/ESZ6", "instrument-type": "Future", "underlying-symbol": "/ES", "quantity": "1",
      "quantity-direction": "Long", "average-open-price": "6800", "multiplier": 50},
@@ -88,14 +107,13 @@ POSITIONS = [
 QUOTES = {
     "NVDA": _quote("NVDA", 162.85),
     "SPY": _quote("SPY", 671.0),
-    "NVDA  261218C00175000": _quote("NVDA  261218C00175000", 4.05, volatility=0.55, delta=0.33, gamma=0.016, theta=-0.11, vega=0.21),
-    "SPY   261218P00640000": _quote("SPY   261218P00640000", 5.2, volatility=0.17, delta=-0.24, gamma=0.006, theta=-0.13, vega=0.68),
+    f"NVDA  {_HELD}C00175000": _quote(f"NVDA  {_HELD}C00175000", 4.05, volatility=0.55, delta=0.33, gamma=0.016, theta=-0.11, vega=0.21),
+    f"SPY   {_HELD}P00640000": _quote(f"SPY   {_HELD}P00640000", 5.2, volatility=0.17, delta=-0.24, gamma=0.006, theta=-0.13, vega=0.68),
 }
 
 
 # A made-up NVDA chain for the options page's Live switch: one expiry, quotes
 # priced by Black-76 on a gently skewed smile around the fake price.
-CHAIN_EXPIRY = date(2026, 12, 18)
 CHAIN_STRIKES = [120.0 + 2.5 * i for i in range(41)]  # 120 to 220
 
 
@@ -104,7 +122,9 @@ def _occ(kind: str, strike: float, expiry: date = CHAIN_EXPIRY) -> str:
 
 
 # The whole chain (every expiry, live) reads these over a made-up DXLink.
-WHOLE_EXPIRIES = [date(2026, 11, 20), date(2026, 11, 27), CHAIN_EXPIRY, date(2027, 1, 15), date(2027, 2, 19)]
+_NEXT_MONTHLY = _monthly_after(CHAIN_EXPIRY, 1)
+WHOLE_EXPIRIES = [CHAIN_EXPIRY - timedelta(days=14), CHAIN_EXPIRY - timedelta(days=7), CHAIN_EXPIRY,
+                  _NEXT_MONTHLY, _monthly_after(_NEXT_MONTHLY, 1)]
 
 
 def _streamer(kind: str, strike: float, expiry: date) -> str:

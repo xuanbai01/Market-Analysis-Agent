@@ -114,3 +114,49 @@ export const HELD_TO_EXPIRY = {
   not_yet: [],
   left_out: [{ id: "order-5", underlying: "NVDA", expiry: null, reason: "its legs expire on different dates: the later legs' value would need a past IV" }],
 };
+
+const quote = (mark: number, greeks: object = {}) => ({
+  bid: mark - 0.05, ask: mark + 0.05, mark, iv: null, delta: null, gamma: null, theta: null, vega: null,
+  updated_at: "2026-11-16T15:00:00Z", ...greeks,
+});
+
+/** Made-up holdings: 100 NVDA shares with a short call against them, and a
+ *  long SPY put. The tests pin the clock to 2026-11-16, before the expiries. */
+export const OPEN_POSITIONS = {
+  as_of: "2026-11-16T15:00:05Z",
+  priced_at: "2026-11-16T15:00:05Z",
+  accounts: 1,
+  source: "tastytrade",
+  groups: [
+    {
+      underlying: "NVDA", symbol: "NVDA", quote: quote(163.2), expiries: ["2026-12-11"],
+      legs: [
+        { account: 1, kind: "stock", symbol: "NVDA", quantity: 100, multiplier: 1, average_open: 150, quote: quote(163.2) },
+        {
+          account: 1, kind: "call", symbol: "NVDA  261211C00175000", expiry: "2026-12-11", strike: 175, quantity: -1, multiplier: 100,
+          average_open: 4, expires_at: "2026-12-11T21:00:00Z", quote: quote(3.2, { iv: 0.58, delta: 0.3, gamma: 0.02, theta: -0.12, vega: 0.18 }),
+        },
+      ],
+    },
+    {
+      underlying: "SPY", symbol: "SPY", quote: quote(671), expiries: ["2026-12-18"],
+      legs: [
+        {
+          account: 1, kind: "put", symbol: "SPY   261218P00650000", expiry: "2026-12-18", strike: 650, quantity: 1, multiplier: 100,
+          average_open: 5, expires_at: "2026-12-18T21:00:00Z", quote: quote(4.1, { iv: 0.16, delta: -0.25, gamma: 0.01, theta: -0.15, vega: 0.6 }),
+        },
+      ],
+    },
+  ],
+  unanalysed: [],
+};
+
+/** The options page fixture's chain, with positioning, so max pain and the walls draw. */
+export const POSITIONS_CHAIN = {
+  ...RAW_OPTIONS_REPORT.chain,
+  positioning: {
+    call_open_interest: 1000, put_open_interest: 800, put_call: 0.8, max_pain: 160, call_gex: 1, put_gex: -1, net_gex: 0,
+    call_dex: 1, put_dex: -1, net_dex: 0, call_wall: 175, put_wall: 150, gamma_flip: null,
+    assumption: "Gamma exposure assumes dealers are long the calls and short the puts.",
+  },
+};

@@ -175,6 +175,7 @@ function NewsItemRow({ item }: { item: NewsItem }) {
     >
       <span
         data-testid="news-sentiment"
+        role="img"
         aria-label={`Sentiment: ${item.sentiment}`}
         className={`mt-1.5 inline-block h-1.5 w-1.5 rounded-full ${SENTIMENT_COLOR[item.sentiment]}`}
       />

@@ -8,6 +8,40 @@ import { expect, test } from "@playwright/test";
 
 import { DEMO_INDEX, HELD_TO_EXPIRY, OVERVIEW, RAW_OPTIONS_REPORT, TRADES } from "./fixtures";
 import { Fail, expectHealthy, mockApi, signIn } from "./mock-api";
+import { DISTRESSED_REPORT, REPORT, prices } from "./report";
+
+const range = (url: URL) => url.searchParams.get("range") ?? "60D";
+
+/** What the healthy report lights: one test id per card, or per part of one. */
+const DASHBOARD_PARTS = [
+  "header-pills",
+  "line-chart",
+  "analyst-view",
+  "key-figure",
+  "quality-stat",
+  "multi-line",
+  "next-print",
+  "recent-prints",
+  "cell-trailing_pe",
+  "cell-forward_pe",
+  "cell-p_s",
+  "cell-ev_ebitda",
+  "own-history-panel",
+  "per-share-panel-topline",
+  "cash-capital-tile",
+  "net-cash-highlight",
+  "cash-runway-tile",
+  "capital-returns-card",
+  "shareholder-yield",
+  "risk-category-bars",
+  "macro-panel",
+  "insider-card",
+  "insider-person",
+  "insider-holders",
+  "context-band",
+  "business-summary",
+  "business-peers",
+];
 
 test("the sign-in screen", async ({ page }) => {
   const watch = await mockApi(page, { "GET /v1/demo": DEMO_INDEX });
@@ -53,5 +87,37 @@ test("the options page", async ({ page }) => {
   await page.goto("/options/NVDA");
   await expect(page.getByRole("heading", { name: /NVDA/ }).first()).toBeVisible();
   await expect(page.locator("svg").first()).toBeVisible();
+  await expectHealthy(page, watch);
+});
+
+test("the dashboard, every card", async ({ page }) => {
+  await signIn(page);
+  const watch = await mockApi(page, {
+    "GET /v1/market/overview": OVERVIEW,
+    "POST /v1/research/ACME": REPORT,
+    "GET /v1/market/ACME/prices": (url: URL) => prices("ACME", range(url)),
+  });
+  await page.goto("/symbol/ACME");
+  await expect(page.getByText("Acme Devices Inc.", { exact: true })).toBeVisible();
+  for (const part of DASHBOARD_PARTS) {
+    await expect(page.getByTestId(part).first(), part).toBeVisible();
+  }
+  await expect(page.getByTestId("card-narrative")).toHaveCount(6);
+  await expect(page.locator('[data-row="dashboard-row-3"]')).toHaveAttribute("data-row-content", "valuation-growth");
+  await expectHealthy(page, watch);
+});
+
+test("the demo dashboard, for a distressed name", async ({ page }) => {
+  const watch = await mockApi(page, {
+    "GET /v1/demo": { symbols: [{ symbol: "ACME", name: "Acme Devices Inc.", generated_at: REPORT.generated_at }] },
+    "GET /v1/demo/research/ACME": DISTRESSED_REPORT,
+    "GET /v1/demo/market/ACME/prices": (url: URL) => prices("ACME", range(url)),
+  });
+  await page.goto("/demo/ACME");
+  await expect(page.getByText("Acme Devices Inc.", { exact: true })).toBeVisible();
+  // The survival story first, and the tool that found nothing named.
+  await expect(page.locator('[data-row="dashboard-row-3"]')).toHaveAttribute("data-row-content", "cash-risk-macro");
+  await expect(page.getByTestId("missing-data")).toBeVisible();
+  await expect(page.getByTestId("insider-card")).toHaveCount(0);
   await expectHealthy(page, watch);
 });

@@ -194,6 +194,7 @@ function PercentileBar({ cell }: { cell: ValuationCell }) {
       <div
         className="absolute top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-strata-valuation ring-2 ring-strata-canvas"
         style={{ left: `${pctOf(cell.subject).toFixed(2)}%` }}
+        role="img"
         aria-label={`Subject percentile ${cell.percentile !== null ? Math.round(cell.percentile * 100) : 0}%`}
       />
     </div>

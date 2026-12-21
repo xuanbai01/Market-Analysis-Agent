@@ -31,7 +31,7 @@ Step 6 of the plan below, picked together: the owner chose all four candidates, 
 
 #165 added Playwright and axe for the sign-in screen, the trades journal and the options page.
 
-- [ ] **A test for the dashboard** (`/symbol/:ticker`, the same page `/demo/:ticker` draws): the most-used page has none, and #165's review found two of its charts still drawing text at 3.2:1, which the tests couldn't see. Needs a made-up report fixture with every card.
+- [x] **A test for the dashboard** (`test/dashboard-e2e`): `/symbol/ACME` with every card and `/demo/ACME` as a distressed name, from a made-up report (`e2e/report.ts`). axe doesn't check chart text, which is why #165 couldn't see the two charts, so `expectHealthy` checks it now. It found the percentile and sentiment dots' labels unread by screen readers; fixed.
 - [ ] **Make `Frontend — Browser Tests (Playwright)` a required check** (the owner's call, in branch protection), once it has run green on a few PRs.
 - [ ] **Low, from #165's review (#16):** `scrollRegion` makes a box focusable whether or not it scrolls, so at a wide window each chart is a tab stop with nothing to scroll. Setting `tabIndex` only while the box overflows (a `ResizeObserver`) would drop them; axe asks only that a box that does scroll can be reached.
 

@@ -100,12 +100,16 @@ function chartTextBelowFloor(): string[] {
     const f = (v: number) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4);
     return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]);
   };
+  // The backgrounds from the text out to the first opaque one, laid over
+  // each other from the bottom: a translucent card shows what's under it.
   const behind = (el: Element): number[] => {
+    const layers: number[][] = [];
     for (let n: Element | null = el; n; n = n.parentElement) {
       const c = rgba(getComputedStyle(n).backgroundColor);
-      if (c && c[3] > 0) return c;
+      if (c && c[3] > 0) layers.push(c);
+      if (c && c[3] >= 1) break;
     }
-    return [255, 255, 255, 1];
+    return layers.reverse().reduce((under, c) => under.map((v, i) => c[i] * c[3] + v * (1 - c[3])), [255, 255, 255]);
   };
   const found = new Set<string>();
   for (const text of Array.from(document.querySelectorAll("svg text"))) {

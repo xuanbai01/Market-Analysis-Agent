@@ -15,7 +15,8 @@ type Unit =
   | "usd_per_share"
   | "ratio"
   | "count"
-  | "date";
+  | "date"
+  | "string";
 
 interface Point {
   period: string;
@@ -168,9 +169,9 @@ const RISK = [
 
 const MACRO = [
   claim("10Y Treasury yield (latest observation)", 4.18, "percent", months([4.4, 4.36, 4.31, 4.29, 4.33, 4.27, 4.24, 4.2, 4.22, 4.19, 4.18]), "fred.macro"),
-  claim("10Y Treasury yield observation date", "2026-11-30", "date", [], "fred.macro"),
+  claim("10Y Treasury yield observation date", "2026-11-30", undefined, [], "fred.macro"),
   claim("Unemployment rate (latest observation)", 4.3, "percent", months([4.0, 4.0, 4.1, 4.1, 4.2, 4.2, 4.2, 4.3, 4.3, 4.3, 4.3]), "fred.macro"),
-  claim("Unemployment rate observation date", "2026-11-30", "date", [], "fred.macro"),
+  claim("Unemployment rate observation date", "2026-11-30", undefined, [], "fred.macro"),
 ];
 
 const INSIDERS = [
@@ -198,11 +199,11 @@ const BUSINESS = [
       "warehouses and utilities. It sells through distributors and directly to large accounts, and earns a growing share " +
       "of revenue from subscriptions to its monitoring service. Manufacturing is outsourced to contract partners in three " +
       "countries, and the company holds patents on its low-power radio design.",
-    undefined,
+    "string",
     [],
     "sec.ten_k_business",
   ),
-  claim("Headquarters location", "Springfield, Ohio", undefined, [], "sec.ten_k_business"),
+  claim("Headquarters location", "Springfield, Ohio", "string", [], "sec.ten_k_business"),
   claim("Full-time employee count", 12_400, "count", [], "sec.ten_k_business"),
 ];
 
@@ -287,7 +288,8 @@ export const REPORT = {
 
 /**
  * The same company as a distressed name: unprofitable with a short runway,
- * so the page leads with cash and risk, and one tool that found nothing.
+ * so the page leads with cash and risk, and one tool that found nothing,
+ * whose section the backend keeps with no claims.
  */
 export const DISTRESSED_REPORT = {
   ...REPORT,
@@ -295,7 +297,9 @@ export const DISTRESSED_REPORT = {
   tool_calls_audit: REPORT.tool_calls_audit.map((line) =>
     line.startsWith("fetch_insider_activity") ? "fetch_insider_activity: empty" : line,
   ),
-  sections: REPORT.sections.filter((s) => s.title !== "Insider Activity"),
+  sections: REPORT.sections.map((s) =>
+    s.title === "Insider Activity" ? { ...s, confidence: "low", card_narrative: null, claims: [] } : s,
+  ),
   thesis: {
     ...REPORT.thesis,
     watch: [{ title: "Runway", text: "Cash covers about four quarters.", claim_refs: [] }],

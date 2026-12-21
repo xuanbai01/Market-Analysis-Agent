@@ -6,6 +6,7 @@
  * out in the page from the positions the server sends, never stored.
  */
 import { closedInFull } from "./journal-stats";
+import { isEarlyClose } from "./market-calendar";
 import type { JournalPosition } from "./owner-schemas";
 
 export type Dimension = "structure" | "underlying" | "dte" | "held" | "session" | "weekday";
@@ -44,7 +45,18 @@ export function dteAtOpen(p: JournalPosition): number | null {
   return Math.round((toUtcDay(nearest) - toUtcDay(opened)) / DAY_MS);
 }
 
-const NEW_YORK = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+const NEW_YORK = new Intl.DateTimeFormat("en-US", {
+  timeZone: "America/New_York",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
+const OPEN = 570; // 9:30, in minutes
+const CLOSE = 960; // 16:00
+const EARLY_CLOSE = 780; // 13:00, on NYSE's half days
 
 /** Where in New York's session the opening fill came. */
 export function openedSession(p: JournalPosition): string {
@@ -52,13 +64,15 @@ export function openedSession(p: JournalPosition): string {
   const when = new Date(p.opened_at);
   if (Number.isNaN(when.getTime())) return "unknown";
   const parts = NEW_YORK.formatToParts(when);
-  const minutes = Number(parts.find((x) => x.type === "hour")?.value) * 60 + Number(parts.find((x) => x.type === "minute")?.value);
-  if (minutes < 570 || minutes >= 960) return "outside regular hours"; // before 9:30, from 16:00
-  if (minutes < 600) return "first 30 minutes";
+  const part = (type: Intl.DateTimeFormatPartTypes) => Number(parts.find((x) => x.type === type)?.value);
+  const minutes = part("hour") * 60 + part("minute");
+  const close = isEarlyClose(part("year"), part("month"), part("day")) ? EARLY_CLOSE : CLOSE;
+  if (minutes < OPEN || minutes >= close) return "outside regular hours";
+  if (minutes >= close - 30) return "last 30 minutes";
+  if (minutes < OPEN + 30) return "first 30 minutes";
   if (minutes < 720) return "morning";
   if (minutes < 840) return "midday";
-  if (minutes < 930) return "afternoon";
-  return "last 30 minutes";
+  return "afternoon";
 }
 
 function dteBucket(p: JournalPosition): string {

@@ -36,6 +36,15 @@ describe("openedSession", () => {
     expect(openedSession(position("a", 1, { opened_at: "2026-07-15T12:00:00+00:00" }))).toBe("outside regular hours"); // 8:00
     expect(openedSession(position("a", 1, { opened_at: null }))).toBe("unknown");
   });
+
+  it("closes at 1 pm on NYSE's half days", () => {
+    // 27 Nov 2026, the day after Thanksgiving (EST).
+    expect(openedSession(position("a", 1, { opened_at: "2026-11-27T17:15:00+00:00" }))).toBe("midday"); // 12:15
+    expect(openedSession(position("a", 1, { opened_at: "2026-11-27T17:45:00+00:00" }))).toBe("last 30 minutes"); // 12:45
+    expect(openedSession(position("a", 1, { opened_at: "2026-11-27T18:30:00+00:00" }))).toBe("outside regular hours"); // 13:30
+    // The same hour on a full day is still midday.
+    expect(openedSession(position("a", 1, { opened_at: "2026-11-30T18:30:00+00:00" }))).toBe("midday"); // 13:30
+  });
 });
 
 describe("groupPositions", () => {

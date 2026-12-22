@@ -33,6 +33,7 @@ import { lazyWithReload } from "../lib/lazy-with-reload";
 import { removeFromWatchlist, useWatchlist } from "../lib/watchlist";
 import { ErrorBoundary } from "./ErrorBoundary";
 import { MarketStrip } from "./MarketStrip";
+import { PhoneNav } from "./PhoneNav";
 import { SidebarShell } from "./SidebarShell";
 
 const SearchModal = lazyWithReload(() => import("./search/SearchModal"));
@@ -114,7 +115,20 @@ export function AppShell() {
         onSignOut={handleSignOut}
         owner={ownerKey !== null}
       />
-      <main className="min-w-0 flex-1">
+      {/* Below md the sidebar is hidden and this bar takes its place. */}
+      <PhoneNav
+        pathname={location.pathname}
+        currentTicker={currentTicker}
+        compare={pair}
+        compareHref={compareHref(pair)}
+        watchlist={watchlist}
+        recent={sidebarRecent(recent, watchlist)}
+        onSearch={() => setSearchOpen(true)}
+        onSignOut={handleSignOut}
+        owner={ownerKey !== null}
+      />
+      {/* pb-16 below md: room for the phone bar, so it never covers a page's end. */}
+      <main className="min-w-0 flex-1 pb-16 md:pb-0">
         {/* A crash in the strip or the page stays there: the sidebar
             keeps working, and moving to another route retries. */}
         <ErrorBoundary label="Market strip" variant="silent">

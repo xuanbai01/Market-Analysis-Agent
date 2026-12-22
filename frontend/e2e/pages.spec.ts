@@ -86,7 +86,44 @@ test("the options page", async ({ page }) => {
   });
   await page.goto("/options/NVDA");
   await expect(page.getByRole("heading", { name: /NVDA/ }).first()).toBeVisible();
-  await expect(page.locator("svg").first()).toBeVisible();
+  // The page's own drawing: the first svg on a phone is the hidden sidebar's.
+  await expect(page.getByTestId("options-tiles")).toBeVisible();
+  await expect(page.locator("main svg[role='img']").first()).toBeVisible();
+  await expectHealthy(page, watch);
+});
+
+test("the navigation: the sidebar on a desktop, a bar and a More sheet on a phone", async ({ page }, info) => {
+  await signIn(page, { owner: true });
+  const watch = await mockApi(page, {
+    "GET /v1/market/overview": OVERVIEW,
+    "GET /v1/owner/trades": TRADES,
+    "GET /v1/owner/trades/held-to-expiry": HELD_TO_EXPIRY,
+  });
+  await page.goto("/trades");
+  await expect(page.getByTestId("journal-summary")).toBeVisible();
+  const bar = page.getByTestId("phone-nav");
+  if (info.project.name === "phone") {
+    // The rail took about 15% of a phone's width until 2026-12-22.
+    await expect(page.locator("#app-sidebar")).toBeHidden();
+    await expect(bar).toBeVisible();
+    await expect(bar.getByRole("link", { name: "Positions" })).toBeVisible();
+    // The page keeps room at its end, so the bar never covers it.
+    const [room, barHeight] = await page.evaluate(() => [
+      parseFloat(getComputedStyle(document.querySelector("main") as HTMLElement).paddingBottom),
+      (document.querySelector("[data-testid='phone-nav']") as HTMLElement).getBoundingClientRect().height,
+    ]);
+    expect(room).toBeGreaterThanOrEqual(barHeight);
+    await bar.getByRole("button", { name: "More" }).click();
+    const sheet = page.getByRole("dialog", { name: "More" });
+    await expect(sheet).toBeVisible();
+    await expect(sheet.getByRole("button", { name: "Sign out" })).toBeVisible();
+    await expectHealthy(page, watch);
+    await page.keyboard.press("Escape");
+    await expect(sheet).toBeHidden();
+  } else {
+    await expect(page.locator("#app-sidebar")).toBeVisible();
+    await expect(bar).toBeHidden();
+  }
   await expectHealthy(page, watch);
 });
 

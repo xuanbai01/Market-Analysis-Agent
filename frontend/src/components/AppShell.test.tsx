@@ -120,11 +120,18 @@ describe("AppShell — navigation", () => {
     expect(screen.getByRole("link", { name: "JPM" })).toHaveAttribute("aria-current", "page");
   });
 
+  // Both navigations are in the DOM here (no CSS hides either): the
+  // sidebar from md up, the phone bar below it.
+  const sidebar = () => within(document.getElementById("app-sidebar") as HTMLElement);
+  const phoneBar = () => within(screen.getByTestId("phone-nav"));
+
   it("offers the ticker on screen against the user's previous one", () => {
     pushRecent("JPM");
     pushRecent("KO");
     renderShell("/symbol/KO");
-    const compare = screen.getByRole("link", { name: "Compare KO vs JPM" });
+    // The phone bar offers the same pair.
+    expect(phoneBar().getByRole("link", { name: "Compare KO vs JPM" })).toBeInTheDocument();
+    const compare = sidebar().getByRole("link", { name: "Compare KO vs JPM" });
     fireEvent.click(compare);
     expect(screen.getByTestId("compare-page")).toHaveTextContent("?a=KO&b=JPM");
   });
@@ -132,18 +139,20 @@ describe("AppShell — navigation", () => {
   it("keeps the pair on screen while on the compare page", () => {
     pushRecent("NVDA");
     renderShell("/compare?a=AAPL&b=MSFT");
-    expect(screen.getByRole("link", { name: "Compare AAPL vs MSFT" })).toHaveAttribute(
+    expect(sidebar().getByRole("link", { name: "Compare AAPL vs MSFT" })).toHaveAttribute(
       "aria-current",
       "page",
     );
+    expect(phoneBar().getByRole("link", { name: "Compare AAPL vs MSFT" })).toHaveAttribute("aria-current", "page");
   });
 
   it("signs out: forgets the token and the owner key and goes to the login page", () => {
     setStoredToken("secret");
     setOwnerKey("k".repeat(40));
     renderShell("/");
-    expect(screen.getByRole("link", { name: "Positions" })).toHaveAttribute("href", "/positions");
-    fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
+    expect(sidebar().getByRole("link", { name: "Positions" })).toHaveAttribute("href", "/positions");
+    expect(phoneBar().getByRole("link", { name: "Positions" })).toHaveAttribute("href", "/positions");
+    fireEvent.click(sidebar().getByRole("button", { name: "Sign out" }));
     expect(getStoredToken()).toBeNull();
     expect(getOwnerKey()).toBeNull();
     expect(screen.getByTestId("login-page")).toBeInTheDocument();

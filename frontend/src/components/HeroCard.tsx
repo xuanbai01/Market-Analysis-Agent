@@ -91,6 +91,11 @@ function formatLargeNumber(n: number): string {
   return formatClaimValue(n);
 }
 
+/** "412B", "33M", "4.11T": the large-number form without a ".00" that adds nothing. */
+function shortLarge(n: number): string {
+  return formatLargeNumber(n).replace(/\.00(?=[KMBT]?$)/, "");
+}
+
 function logoLetter(symbol: string): string {
   return (symbol[0] ?? "?").toUpperCase();
 }
@@ -115,12 +120,13 @@ export function HeroCard({ report }: Props) {
   const deltaSign = isUp ? "+" : "";
 
   const meta: string[] = [];
-  if (hero?.marketCap) meta.push(`MCAP ${formatLargeNumber(hero.marketCap)}`);
+  // In words, not MCAP / VOL / 52W, and each item kept on one line.
+  if (hero?.marketCap) meta.push(`Market cap $${shortLarge(hero.marketCap)}`);
   if (latest)
-    meta.push(`VOL ${formatLargeNumber(pricesQuery.data?.prices.at(-1)?.volume ?? 0)}`);
+    meta.push(`Volume ${shortLarge(pricesQuery.data?.prices.at(-1)?.volume ?? 0)}`);
   if (hero?.fiftyTwoWeekHigh && hero?.fiftyTwoWeekLow) {
     meta.push(
-      `52W ${formatPrice(hero.fiftyTwoWeekLow)} — ${formatPrice(hero.fiftyTwoWeekHigh)}`,
+      `52-week range $${formatPrice(hero.fiftyTwoWeekLow)}–$${formatPrice(hero.fiftyTwoWeekHigh)}`,
     );
   }
 
@@ -185,8 +191,12 @@ export function HeroCard({ report }: Props) {
             )}
           </div>
           {meta.length > 0 && (
-            <div className="mt-3 text-label text-strata-dim">
-              {meta.join(" · ")}
+            <div className="mt-3 flex flex-wrap gap-x-3 gap-y-0.5 text-caption text-strata-dim">
+              {meta.map((item) => (
+                <span key={item} className="whitespace-nowrap">
+                  {item}
+                </span>
+              ))}
             </div>
           )}
         </div>

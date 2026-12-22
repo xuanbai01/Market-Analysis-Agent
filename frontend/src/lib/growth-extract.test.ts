@@ -242,7 +242,7 @@ describe("extractPerSharePanels", () => {
         claim("Free cash flow per share", 0.88, FCF_HIST),
       ]),
     );
-    expect(panels.income[0].shortLabel).toBe("Rev");
+    expect(panels.income[0].shortLabel).toBe("Revenue");
     expect(panels.cashFlow[0].shortLabel).toBe("FCF");
   });
 

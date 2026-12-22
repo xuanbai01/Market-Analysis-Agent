@@ -65,7 +65,7 @@ export function CapitalReturnsCard({ ticker, section }: Props) {
 
       {(r.marketCap || r.shortDays) && (
         <p className="mt-3 text-caption text-strata-dim">
-          {[r.marketCap && `Market cap ${r.marketCap}`, r.shortDays && `short interest ${r.shortDays} to cover`]
+          {[r.marketCap && `Market cap ${r.marketCap.replace(/\.00(?=[KMBT]$)/, "")}`, r.shortDays && `short interest ${r.shortDays} to cover`]
             .filter(Boolean)
             .join(" · ")}
         </p>

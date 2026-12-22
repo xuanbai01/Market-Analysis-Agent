@@ -14,7 +14,17 @@ import type { Insiders } from "../lib/insider-extract";
 import { formatClaimValue } from "../lib/format";
 import { NarrativeStrip } from "./NarrativeStrip";
 
-const usd = (v: number) => formatClaimValue(v, "usd").replace(/\.00(?=$|[KMBT])/, "");
+/** Dollars in the card's sentences and tiles: "$1.38B", "$4.1M", "$250K",
+ *  "$1.5K", "$900". The shared claim formatter writes anything under a
+ *  million in full ("$250000"), beside millions in short. */
+function usd(v: number): string {
+  const abs = Math.abs(v);
+  if (abs >= 1_000 && abs < 1_000_000) {
+    const thousands = (abs / 1_000).toFixed(abs < 10_000 ? 1 : 0).replace(/\.0$/, "");
+    return `${v < 0 ? "-" : ""}$${thousands}K`;
+  }
+  return formatClaimValue(v, "usd").replace(/\.00(?=$|[KMBT])/, "");
+}
 
 function pct(v: number): string {
   const p = v * 100;

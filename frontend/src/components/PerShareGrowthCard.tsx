@@ -57,9 +57,9 @@ const COLOR_EARN = "#d68dc6";
 const COLOR_DIM = "#8892a0";
 
 const PILL_SPEC: { key: GrowthKey; label: string; color: string }[] = [
-  { key: "rev", label: "Rev", color: COLOR_VAL },
+  { key: "rev", label: "Revenue", color: COLOR_VAL },
   { key: "gp", label: "GP", color: COLOR_QUAL },
-  { key: "opi", label: "OpI", color: COLOR_CASH },
+  { key: "opi", label: "Op income", color: COLOR_CASH },
   { key: "fcf", label: "FCF", color: COLOR_EARN },
   { key: "ocf", label: "OCF", color: COLOR_DIM },
 ];

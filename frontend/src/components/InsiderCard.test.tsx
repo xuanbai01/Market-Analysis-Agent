@@ -44,6 +44,15 @@ describe("InsiderCard", () => {
     );
   });
 
+  it("writes dollars under a million in thousands, as it writes millions", () => {
+    // ACME's made-up report: "bought $250000" beside "sold $4.10M" (2026-12-22).
+    const insiders = { ...BASE, bought: 250_000, buyers: 1, people: [{ name: "PLACEHOLDER SAM", role: "Director", net: 250_000 }] };
+    render(<InsiderCard ticker="ACME" insiders={insiders} />);
+    expect(screen.getByTestId("insider-headline")).toHaveTextContent("sold $1.38B and bought $250K.");
+    expect(screen.getAllByTestId("insider-tile")[0]).toHaveTextContent("$250K");
+    expect(screen.getByTestId("insider-person")).toHaveTextContent("bought $250K");
+  });
+
   it("shows bought, sold, plan share and routine filings as tiles", () => {
     render(<InsiderCard ticker="NVDA" insiders={BASE} />);
     const tiles = screen.getAllByTestId("insider-tile").map((t) => t.textContent);

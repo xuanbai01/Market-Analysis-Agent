@@ -249,13 +249,14 @@ describe("HeroCard", () => {
     ).not.toBeNull();
   });
 
-  it("renders meta line with MCAP, VOL, 52W band", async () => {
+  it("renders the meta line in words: market cap, volume, the 52-week range", async () => {
     vi.spyOn(api, "fetchMarketPrices").mockResolvedValue(fakePrices());
     renderHero(fakeReport());
     await waitFor(() =>
-      expect(screen.getByText(/MCAP/i)).toBeInTheDocument(),
+      expect(screen.getByText(/^Market cap \$/)).toBeInTheDocument(),
     );
-    expect(screen.getByText(/52W/i)).toBeInTheDocument();
+    expect(screen.getByText(/^52-week range \$[\d,.]+–\$[\d,.]+$/)).toBeInTheDocument();
+    expect(screen.queryByText(/MCAP|52W/)).toBeNull();
   });
 
   // Phase 4.3.X / cosmetic backlog from PR #50: design calls for an

@@ -29,13 +29,16 @@ export function NarrativeStrip({ text }: Props) {
   if (text === null || text === undefined) return null;
   if (!text.trim()) return null;
 
-  // ``mt-auto`` pins the strip to the bottom of a card stretched to its
-  // row's height (cards are flex columns); ``pt-4`` keeps the gap.
+  // Right under the data it reads, at the size of the page's other takeaway
+  // sentences. Until 2026-12-22 ``mt-auto`` pinned it to the foot of a card
+  // stretched to its row's height, which lined the strips up across a row
+  // but left a hole of 230-370 px between a short card's data and its
+  // sentence (Quality, Risk); the spare room now falls below it.
   return (
-    <div className="mt-auto pt-4">
+    <div className="pt-4">
       <p
         data-testid="card-narrative"
-        className="rounded-md bg-strata-raise px-3 py-2 text-xs leading-relaxed text-strata-fg"
+        className="rounded-md bg-strata-raise px-3 py-2 text-sm leading-relaxed text-strata-fg"
       >
         {text}
       </p>

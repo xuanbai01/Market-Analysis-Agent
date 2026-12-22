@@ -36,7 +36,7 @@ import type { ClaimHistoryPoint } from "../lib/schemas";
 
 export interface MultiLineSeries {
   label: string;
-  /** Short name for the end-of-line label, e.g. "Rev" for "Revenue". */
+  /** Short name for the end-of-line label, e.g. "GM" for "Gross margin". */
   shortLabel?: string;
   /** Hex/rgb color for the series stroke and markers. */
   color: string;

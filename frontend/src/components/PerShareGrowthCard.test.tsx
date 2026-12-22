@@ -98,7 +98,7 @@ describe("PerShareGrowthCard", () => {
         "[data-testid='multi-line-end-label']",
       ),
     ).map((l) => l.textContent);
-    expect(labels).toContain("Rev $62.00");
+    expect(labels).toContain("Revenue $62.00");
   });
 
   it("no longer describes the chart as rebased", () => {

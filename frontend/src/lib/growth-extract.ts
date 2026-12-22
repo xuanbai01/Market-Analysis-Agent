@@ -111,9 +111,9 @@ export interface PerSharePanels {
 }
 
 const SHORT_LABELS: Record<string, string> = {
-  [DESC_REVENUE]: "Rev",
+  [DESC_REVENUE]: "Revenue",
   [DESC_GP]: "GP",
-  [DESC_OPI]: "OpI",
+  [DESC_OPI]: "Op income",
   [DESC_OCF]: "OCF",
   [DESC_FCF]: "FCF",
 };
@@ -213,8 +213,8 @@ interface AnnualSpec {
 // Revenue, operating income and FCF keep their quarterly-view colours;
 // EPS (annual only) takes the slot gross profit has in the quarterly view.
 export const ANNUAL_SPEC: AnnualSpec[] = [
-  { key: "rev", description: DESC_REVENUE_ANNUAL, label: "Revenue", shortLabel: "Rev", color: COLOR_VAL },
-  { key: "opi", description: DESC_OPI_ANNUAL, label: "Op income", shortLabel: "OpI", color: COLOR_CASH },
+  { key: "rev", description: DESC_REVENUE_ANNUAL, label: "Revenue", shortLabel: "Revenue", color: COLOR_VAL },
+  { key: "opi", description: DESC_OPI_ANNUAL, label: "Op income", shortLabel: "Op income", color: COLOR_CASH },
   { key: "eps", description: DESC_EPS_ANNUAL, label: "Diluted EPS", shortLabel: "EPS", color: COLOR_QUAL },
   { key: "fcf", description: DESC_FCF_ANNUAL, label: "FCF", shortLabel: "FCF", color: COLOR_EARN },
 ];

@@ -45,9 +45,9 @@ The repo is public. Each item is a few clicks, or say the word and Claude runs i
 - [x] **Dependabot alerts:** *(done 2026-12-19 by Claude; no open alerts on the first read)* GitHub → the repo → Settings → Advanced Security → Dependabot alerts → Enable. Leave "Dependabot security updates" off for now: its PRs would fail CI until the Dockerfile's pin list follows them (`tests/test_dockerfile_deps.py`).
 - [x] **Branch protection on `main`:** *(done 2026-12-19 by Claude, as below: no bypass, branches needn't be up to date, the checks only count from GitHub Actions)* Settings → Branches → Add classic branch protection rule, pattern `main`:
   - Require a pull request before merging, with **0** required approvals (you can't approve your own PR).
-  - Require status checks to pass: `Backend — Unit Tests`, `Frontend — Lint, Typecheck, Tests, Build`, `Production Image — Build + Boot`, `Security — Secrets Scan (Gitleaks)`. Not the AI review: it's advisory.
+  - Require status checks to pass: `Backend — Unit Tests`, `Frontend — Lint, Typecheck, Tests, Build`, `Production Image — Build + Boot`, `Security — Secrets Scan (Gitleaks)`, and since 2026-12-21 `Frontend — Browser Tests (Playwright)`. Not the AI review: it's advisory.
   - Do not allow bypassing the above settings, so the rule holds for you too. A hotfix then goes through a PR (CI takes about two minutes).
-- [ ] **Delete the old IV Snapshot runs:** the 49 runs before #144 (2026-11-15 to 2026-12-18) have public logs that name the tickers you viewed. In PowerShell:
+- [x] **Delete the old IV Snapshot runs:** *(done 2026-12-21 by Claude: all 49 deleted, the 3 since #144 kept)* the 49 runs before #144 (2026-11-15 to 2026-12-18) have public logs that name the tickers you viewed. In PowerShell:
 
   ```powershell
   gh run list -R xuanbai01/Market-Analysis-Agent --workflow iv-snapshot.yml --limit 200 --json databaseId,createdAt --jq '.[] | select(.createdAt < "2026-12-19T00:15:00Z") | .databaseId' | ForEach-Object { gh run delete $_ -R xuanbai01/Market-Analysis-Agent }

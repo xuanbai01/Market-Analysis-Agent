@@ -51,7 +51,7 @@ The separation makes code review dramatically easier and gives you git history t
 
 - **Pre-commit:** tests for the layer you touched.
 - **Pre-push:** full suite + `ruff check app tests`.
-- **CI on PR:** backend `ruff` + `pytest`; frontend lint, typecheck, vitest and build; the browser tests (`Frontend — Browser Tests (Playwright)`, not yet a required check); a production-image job that builds the Dockerfile and boots it against Postgres (alembic upgrade + `/v1/health`); Gitleaks; and an AI review by DeepSeek in its own workflow (`ai-review.yml`, `scripts/ai_review.py`). It posts one PR comment: a full review in parts when the PR opens, then each push's changes.
+- **CI on PR:** backend `ruff` + `pytest`; frontend lint, typecheck, vitest and build; the browser tests (`Frontend — Browser Tests (Playwright)`, a required check since 2026-12-21); a production-image job that builds the Dockerfile and boots it against Postgres (alembic upgrade + `/v1/health`); Gitleaks; and an AI review by DeepSeek in its own workflow (`ai-review.yml`, `scripts/ai_review.py`). It posts one PR comment: a full review in parts when the PR opens, then each push's changes.
 - **Before merging a change to report content** (prompts, claims, tools, the thesis): the live golden eval, locally (`uv run pytest -m live_llm tests/evals -s`) or with the **Live Eval** workflow (`gh workflow run live-eval.yml -f provider=deepseek`). It is started by hand because it costs money and calls live providers.
 
 ## Fixtures and test data

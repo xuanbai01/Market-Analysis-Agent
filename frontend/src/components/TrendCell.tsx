@@ -53,7 +53,7 @@ export function TrendCell({ history, unit, label }: Props) {
       {drawLine && (
         <Sparkline history={sorted} width={64} height={22} ariaLabel={label ? `Trend for ${label}` : undefined} />
       )}
-      <div className="font-mono text-[10px] leading-tight">
+      <div className="font-mono text-xs leading-tight">
         <div data-testid="trend-delta" className="tabular text-strata-fg">
           {describeChange(first.value, last.value, unit)}
         </div>

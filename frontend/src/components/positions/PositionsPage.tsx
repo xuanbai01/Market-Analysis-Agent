@@ -55,13 +55,13 @@ function Positions({ ownerKey }: { ownerKey: string }) {
           type="button"
           onClick={() => void query.refetch()}
           disabled={query.isFetching}
-          className="rounded border border-strata-border px-2 py-1 font-mono text-[11px] text-strata-dim hover:text-strata-hi disabled:opacity-50"
+          className="rounded border border-strata-border px-2 py-1 text-caption text-strata-dim hover:text-strata-hi disabled:opacity-50"
         >
           {query.isFetching ? "Reading…" : "Refresh"}
         </button>
       </div>
       {positions && (
-        <p data-testid="positions-asof" className="mb-6 font-mono text-[11px] text-strata-muted">
+        <p data-testid="positions-asof" className="mb-6 text-caption text-strata-muted">
           Live · tastytrade · read {new Date(positions.as_of).toLocaleTimeString()} · {positions.accounts} account{positions.accounts === 1 ? "" : "s"}
           {positions.stale && <span className="ml-2 text-strata-neg">tastytrade isn&rsquo;t answering: this is the last copy read</span>}
           {positions.truncated && <span className="ml-2 text-strata-neg">more positions than one read takes: some are left out</span>}
@@ -78,7 +78,7 @@ function Positions({ ownerKey }: { ownerKey: string }) {
       ))}
       {positions && positions.unanalysed.length > 0 && (
         <section data-testid="positions-unanalysed" className="mb-6 rounded-md border border-strata-border bg-strata-surface p-5">
-          <h2 className="mb-2 font-mono text-[10px] uppercase tracking-kicker text-strata-muted">Listed, not analysed</h2>
+          <h2 className="mb-2 text-label text-strata-muted">Listed, not analysed</h2>
           <ul className="space-y-1 font-mono text-xs text-strata-fg">
             {positions.unanalysed.map((p, i) => (
               <li key={`${p.account}-${p.symbol}-${i}`}>

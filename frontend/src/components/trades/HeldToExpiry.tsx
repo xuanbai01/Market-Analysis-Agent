@@ -40,7 +40,7 @@ function Figure({ testId, label, value, valueClass = "text-strata-hi" }: { testI
   return (
     // A column, value at the foot: a label that wraps on a phone leaves the figures in line.
     <div data-testid={testId} className="flex flex-col justify-between">
-      <p className="font-mono text-[10px] uppercase tracking-kicker text-strata-muted">{label}</p>
+      <p className="text-label text-strata-muted">{label}</p>
       <p className={`mt-0.5 text-xl font-semibold leading-tight ${valueClass}`}>{value}</p>
     </div>
   );
@@ -75,7 +75,7 @@ function Pair({ p, name, lo, hi }: { p: HeldPosition; name: string; lo: number; 
     >
       <p className="col-span-4 flex flex-wrap items-baseline gap-x-2">
         <span className="text-strata-fg">{name}</span>
-        <span className="text-[10px] text-strata-dim">{sub}</span>
+        <span className="text-caption text-strata-dim">{sub}</span>
       </p>
       <div aria-hidden="true" className="relative h-4">
         <div className="absolute inset-y-0 w-px bg-strata-border" style={{ left: `${at(0)}%` }} />
@@ -130,8 +130,8 @@ export function HeldToExpiryView({ data, pending, error, positions, underlying }
 
   return (
     <section data-testid="held-to-expiry" aria-label="Held to expiry" className="mb-6 rounded-md border border-strata-border bg-strata-surface p-4">
-      <h2 className="font-mono text-[10px] uppercase tracking-kicker text-strata-muted">Held to expiry</h2>
-      <p className="mb-3 font-mono text-[11px] text-strata-dim">
+      <h2 className="text-label text-strata-muted">Held to expiry</h2>
+      <p className="mb-3 text-caption text-strata-dim">
         What the option positions closed early made, against holding them to expiry at the expiry day&rsquo;s close
       </p>
       {pending && <p className="text-sm text-strata-dim">Reading each expiry day&rsquo;s close from Yahoo…</p>}
@@ -155,7 +155,7 @@ export function HeldToExpiryView({ data, pending, error, positions, underlying }
           </div>
           <p className="text-[13px] leading-snug text-strata-fg">{heldSentence(summary)}</p>
           <p className="mb-3 text-[13px] leading-snug text-strata-fg">{heldCountSentence(summary)}</p>
-          <p data-testid="held-legend" className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[10px] text-strata-dim">
+          <p data-testid="held-legend" className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-caption text-strata-dim">
             <span>
               <Dot filled /> made, closing early
             </span>
@@ -166,7 +166,7 @@ export function HeldToExpiryView({ data, pending, error, positions, underlying }
           </p>
           <div className={`overflow-x-auto ${SCROLL_FOCUS}`} {...scrollRegion("Each position closed early")}>
             <div className="min-w-[480px] font-mono text-xs">
-              <div className={`grid ${COLUMNS} gap-3 px-2 pb-1 text-[10px] uppercase tracking-kicker text-strata-muted`}>
+              <div className={`grid ${COLUMNS} gap-3 px-2 pb-1 text-label text-strata-muted`}>
                 <span>Each position: made against held</span>
                 <span className="text-right">Made</span>
                 <span className="text-right">Held</span>
@@ -181,7 +181,7 @@ export function HeldToExpiryView({ data, pending, error, positions, underlying }
             <button
               type="button"
               onClick={() => setAll(!all)}
-              className="mt-2 font-mono text-[11px] text-strata-dim underline-offset-2 hover:text-strata-hi hover:underline"
+              className="mt-2 text-caption text-strata-dim underline-offset-2 hover:text-strata-hi hover:underline"
             >
               {all ? `Show the ${SHOWN_FIRST} newest` : `Show all ${scope.positions.length}`}
             </button>

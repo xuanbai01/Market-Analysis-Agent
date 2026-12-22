@@ -43,6 +43,8 @@ When a frontend lands in this repo:
 - **API calls:** all fetch logic in `lib/api/` (or equivalent). Components never call `fetch` directly.
 - **Types:** in `lib/types/`. No `any`, no implicit `any`.
 - **State:** prefer local state + context. No global store library unless simpler options are exhausted.
+- **Type:** nothing under 12 px, chart text included (the browser tests fail it). A tile's or panel's name is `text-label` (12 px Inter, weight 500, sentence case), the words under or beside a figure `text-caption` (13 px Inter), and JetBrains Mono (`font-mono`) is for figures, tables and contract symbols, not sentences. No spaced capitals: until 2026-12 labels were 10 px capitals in monospace, and most of the app's text was 10–11 px.
+- **Glance first:** a card leads with its figure or chart; the sentence that explains it is short, and the rest goes behind a toggle.
 
 ## Git
 

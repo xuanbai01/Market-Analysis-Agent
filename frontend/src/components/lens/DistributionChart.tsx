@@ -87,14 +87,14 @@ export function DistributionChart({ report, height = 300 }: Props) {
         {ticks.map((t) => (
           <g key={t}>
             <line x1={PAD.left} x2={W - PAD.right} y1={y(t)} y2={y(t)} stroke="#1f2630" strokeWidth={1} />
-            <text x={PAD.left - 8} y={y(t) + 4} textAnchor="end" fontSize={11} fill="#8892a0" fontFamily="JetBrains Mono, monospace">
+            <text x={PAD.left - 8} y={y(t) + 4} textAnchor="end" fontSize={12} fill="#8892a0" fontFamily="JetBrains Mono, monospace">
               {fractionPctTick(t)}
             </text>
           </g>
         ))}
         {years.map((year, i) =>
           everyOther && i % 2 === 1 && i !== last ? null : (
-            <text key={year} x={x(i)} y={height - 8} textAnchor="middle" fontSize={11} fill="#8892a0" fontFamily="JetBrains Mono, monospace">
+            <text key={year} x={x(i)} y={height - 8} textAnchor="middle" fontSize={12} fill="#8892a0" fontFamily="JetBrains Mono, monospace">
               {`'${String(year).slice(2)}`}
             </text>
           ),
@@ -150,7 +150,7 @@ export function DistributionChart({ report, height = 300 }: Props) {
         {labels.map((l) => (
           <g key={l.ticker} data-testid="lens-end-label">
             <circle cx={W - PAD.right + 10} cy={l.y} r={3} fill={l.color} />
-            <text x={W - PAD.right + 17} y={l.y + 4} fontSize={11} fill="#e6e9ef" fontFamily="JetBrains Mono, monospace">
+            <text x={W - PAD.right + 17} y={l.y + 4} fontSize={12} fill="#e6e9ef" fontFamily="JetBrains Mono, monospace">
               {l.ticker}
             </text>
           </g>
@@ -173,7 +173,7 @@ export function DistributionChart({ report, height = 300 }: Props) {
       {hover !== null && (
         <div
           data-testid="lens-tooltip"
-          className="pointer-events-none absolute top-2 z-10 w-48 rounded-md border border-strata-border bg-strata-surface/95 p-2.5 font-mono text-[11px] shadow-lg"
+          className="pointer-events-none absolute top-2 z-10 w-48 rounded-md border border-strata-border bg-strata-surface/95 p-2.5 font-mono text-xs shadow-lg"
           style={{ left: Math.min(Math.max(0, x(hover) + 12), W - 200) }}
         >
           <p className="mb-1 text-strata-hi">CY{hoverYear}</p>

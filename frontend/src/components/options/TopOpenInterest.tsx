@@ -10,7 +10,7 @@ export function TopOpenInterest({ expiry, top }: { expiry: string; top: TopContr
   if (top.length === 0) return null;
   const most = Math.max(...top.map((c) => c.open_interest), 1);
   return (
-    <ol data-testid="options-top-oi" className="space-y-1.5 font-mono text-[11px]">
+    <ol data-testid="options-top-oi" className="space-y-1.5 font-mono text-xs">
       {top.map((c) => (
         <li key={`${c.side}-${c.strike}`} data-testid="options-top-oi-row" className="grid grid-cols-[9.5rem_1fr_4rem] items-center gap-2">
           <span className="truncate text-strata-dim">{contractLabel(expiry, c)}</span>

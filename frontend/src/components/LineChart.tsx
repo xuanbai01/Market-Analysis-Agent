@@ -58,14 +58,16 @@ const DEFAULT_WIDTH = 560;
 const DEFAULT_HEIGHT = 140;
 const PADDING = 4;
 // Reserve a column on the left for "$X.XX" labels and a row on the
-// bottom for date text when ``showAxes`` is true.
+// bottom for date text when ``showAxes`` is true. The column grows with the
+// labels: a 12 px mono glyph is CHAR_W wide.
 const AXIS_LEFT_W = 52;
+const CHAR_W = 7.2;
 const AXIS_BOTTOM_H = 18;
 const LONG_SPAN_DAYS = 183;
 /** "2024-04": a monthly observation, so the tooltip names no day. */
 const MONTHLY_PERIOD = /^\d{4}-\d{2}$/;
 const DAY_MS = 86_400_000;
-const LABEL_STYLE = { fontSize: 11, fontFamily: "var(--font-mono, monospace)" };
+const LABEL_STYLE = { fontSize: 12, fontFamily: "var(--font-mono, monospace)" };
 
 const AXIS_LABEL_COLOR = "#7a8494"; // strata-muted
 const HOVER_GUIDE_COLOR = "rgb(122, 132, 148)"; // strata-dim
@@ -142,7 +144,8 @@ export function LineChart({
   const range = max - min;
 
   // Reserve space for axis labels when enabled.
-  const leftP = showAxes ? AXIS_LEFT_W : PADDING;
+  const labelW = Math.max(formatValue(max).length, formatValue(min).length) * CHAR_W;
+  const leftP = showAxes ? Math.max(AXIS_LEFT_W, Math.ceil(labelW) + 10) : PADDING;
   const bottomP = showAxes ? AXIS_BOTTOM_H : PADDING;
   const innerW = width - leftP - PADDING;
   const innerH = height - PADDING - bottomP;
@@ -205,7 +208,7 @@ export function LineChart({
   // Position the tooltip to the right of the cursor by default; if too
   // close to the right edge, flip it to the left so it stays in-frame.
   const TOOLTIP_W = 112;
-  const TOOLTIP_H = 36;
+  const TOOLTIP_H = 40;
   const TOOLTIP_GAP = 8;
   const hoverPoint = hoverIdx !== null ? points[hoverIdx] : null;
   const hoverData = hoverIdx !== null ? data[hoverIdx] : null;
@@ -340,20 +343,18 @@ export function LineChart({
             />
             <text
               x={8}
-              y={14}
+              y={16}
               fill="rgb(170, 180, 196)"
               style={{
-                fontSize: 10,
+                fontSize: 12,
                 fontFamily: "var(--font-mono, monospace)",
-                textTransform: "uppercase",
-                letterSpacing: "0.04em",
               }}
             >
               {formatDate(hoverData.ts, MONTHLY_PERIOD.test(hoverData.ts) ? "month" : "full")}
             </text>
             <text
               x={8}
-              y={29}
+              y={32}
               fill="rgb(245, 247, 251)"
               style={{
                 fontSize: 12,

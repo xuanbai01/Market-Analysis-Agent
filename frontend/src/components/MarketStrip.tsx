@@ -167,12 +167,12 @@ function QuoteChip({ quote }: { quote: MarketQuote }) {
       title={`${quote.label} · as of ${formatSessionDate(quote.as_of)}`}
       className="flex h-[52px] flex-shrink-0 flex-col justify-center whitespace-nowrap px-3"
     >
-      <span className="font-mono text-[10px] uppercase tracking-kicker text-strata-muted">
+      <span className="text-label text-strata-muted">
         {quote.label}
       </span>
       <span className="flex items-baseline gap-2 font-mono tabular">
         <span className="text-[13px] text-strata-hi">{formatQuotePrice(quote)}</span>
-        <span className={`text-[11px] ${DIRECTION_CLASS[change.direction]}`}>
+        <span className={`text-xs ${DIRECTION_CLASS[change.direction]}`}>
           <span aria-hidden="true">{DIRECTION_GLYPH[change.direction]} </span>
           {change.text}
         </span>
@@ -205,15 +205,15 @@ function SentimentChip({ sentiment, expanded, onToggle }: SentimentChipProps) {
           expanded ? "bg-strata-raise" : "hover:bg-strata-raise",
         ].join(" ")}
       >
-        <span className="flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-kicker text-strata-muted">
+        <span className="flex items-center gap-1.5 text-label text-strata-muted">
           Fear &amp; Greed
-          <span className="rounded border border-strata-border px-1 text-[9px] normal-case tracking-normal">
+          <span className="rounded border border-strata-border px-1 text-xs normal-case tracking-normal">
             est.
           </span>
         </span>
         <span className="flex items-center gap-2 font-mono tabular">
           <span className="text-[13px] text-strata-hi">{score}</span>
-          <span className="text-[11px] text-strata-dim">{rating}</span>
+          <span className="text-caption text-strata-dim">{rating}</span>
           <Meter score={sentiment.score} className="w-12" />
         </span>
       </button>
@@ -254,10 +254,10 @@ function SentimentPanel({ sentiment, left }: { sentiment: SentimentEstimate; lef
       className="absolute top-full z-30 mt-1 max-w-[calc(100vw-6rem)] rounded-lg border border-strata-border bg-strata-surface p-4 shadow-[0_24px_48px_-16px_rgba(0,0,0,0.7)]"
     >
       <div className="flex items-baseline justify-between gap-3">
-        <p className="font-mono text-[10px] uppercase tracking-kicker text-strata-muted">
+        <p className="text-label text-strata-muted">
           Fear &amp; Greed · our estimate
         </p>
-        <p className="font-mono text-[10px] text-strata-muted">
+        <p className="text-caption text-strata-muted">
           as of {formatSessionDate(sentiment.as_of)}
         </p>
       </div>
@@ -266,7 +266,7 @@ function SentimentPanel({ sentiment, left }: { sentiment: SentimentEstimate; lef
         <span className="text-sm text-strata-fg">{RATING_LABEL[sentiment.rating]}</span>
       </p>
       <Meter score={sentiment.score} className="mt-2 w-full" />
-      <div className="mt-1 flex justify-between font-mono text-[9px] text-strata-muted">
+      <div className="mt-1 flex justify-between text-caption text-strata-muted">
         <span>Extreme fear</span>
         <span>Neutral</span>
         <span>Extreme greed</span>
@@ -280,12 +280,12 @@ function SentimentPanel({ sentiment, left }: { sentiment: SentimentEstimate; lef
               <span className="font-mono text-strata-hi tabular">{Math.round(c.score)}</span>
             </div>
             <Meter score={c.score} className="mt-1 w-full" />
-            <p className="mt-1 text-[11px] leading-snug text-strata-dim">{c.description}</p>
+            <p className="mt-1 text-caption leading-snug text-strata-dim">{c.description}</p>
           </li>
         ))}
       </ul>
 
-      <p className="mt-4 border-t border-strata-line pt-3 text-[11px] leading-snug text-strata-muted">
+      <p className="mt-4 border-t border-strata-line pt-3 text-caption leading-snug text-strata-muted">
         {sentiment.methodology}{" "}
         <a
           href={CNN_INDEX_URL}

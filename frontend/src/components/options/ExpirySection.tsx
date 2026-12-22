@@ -123,7 +123,7 @@ export function ExpirySection({ symbol, listed, initial, spot, quotedAt, skew25 
     <>
       <Panel title="One expiry" info="Pick an expiry to see its smile, its open interest by strike and the chain near the money.">
         <div data-testid="options-expiry-section">
-          <label className="mb-4 flex items-center gap-2 font-mono text-[11px] text-strata-dim">
+          <label className="mb-4 flex items-center gap-2 text-caption text-strata-dim">
             Expiry
             <select
               data-testid="options-expiry-select"
@@ -151,7 +151,7 @@ export function ExpirySection({ symbol, listed, initial, spot, quotedAt, skew25 
             )}
           </label>
           {liveOn && (
-            <p data-testid="options-live-status" className="mb-2 font-mono text-[11px] text-strata-muted">
+            <p data-testid="options-live-status" className="mb-2 text-caption text-strata-muted">
               {liveChain ? (
                 <>Live · tastytrade · {liveChain.updated_at ? `quotes ${quoteAge(liveChain.updated_at, now)} old` : "quote time unknown"} · shown to you only</>
               ) : liveQuery.error && !liveRefused && !liveUnauthorized ? (
@@ -163,7 +163,7 @@ export function ExpirySection({ symbol, listed, initial, spot, quotedAt, skew25 
               )}
             </p>
           )}
-          {query.isFetching && <p className="font-mono text-[11px] text-strata-muted">Reading {shortDate(expiry, true)}…</p>}
+          {query.isFetching && <p className="text-caption text-strata-muted">Reading {shortDate(expiry, true)}…</p>}
           {failed && <ErrorBanner error={failed} />}
           {chain && (
             <>
@@ -222,7 +222,7 @@ function ChartBlock({
 }) {
   return (
     <div className="min-w-0" data-testid={testId}>
-      <h3 className="mb-1 font-mono text-[10px] uppercase tracking-kicker text-strata-muted">
+      <h3 className="mb-1 text-label text-strata-muted">
         {title}
         <InfoTip label={title} text={info} />
       </h3>
@@ -295,7 +295,7 @@ function PositioningBlock({ expiry, p, price }: { expiry: string; p: Positioning
         >
           <ExposureChart positioning={p} field="dex" price={price} testId="options-dex" />
         </ChartBlock>
-        <p data-testid="options-positioning-assumption" className="self-end font-mono text-[10px] leading-relaxed text-strata-muted">
+        <p data-testid="options-positioning-assumption" className="self-end text-caption leading-relaxed text-strata-muted">
           {p.assumption} Exposures are in dollars per 1% move of the stock, from open interest and our own IVs.
         </p>
       </div>
@@ -326,7 +326,7 @@ function ChainTable({ chain }: { chain: ExpiryChain }) {
   const heads = ["Bid", "Ask", "IV", "Δ", "OI", "Vol"];
   return (
     <div className={`mt-6 overflow-x-auto ${SCROLL_FOCUS}`} {...scrollRegion("Option chain")}>
-      <table data-testid="options-chain-table" className="w-full font-mono text-[11px] tabular-nums">
+      <table data-testid="options-chain-table" className="w-full font-mono text-xs tabular-nums">
         <thead className="text-strata-muted">
           <tr>
             <th colSpan={6} className="pb-1 text-center">Calls</th>
@@ -356,7 +356,7 @@ function ChainTable({ chain }: { chain: ExpiryChain }) {
           ))}
         </tbody>
       </table>
-      <p className="mt-2 font-mono text-[10px] text-strata-muted">
+      <p className="mt-2 text-caption text-strata-muted">
         Grey: no two-sided quote within the spread rule, so no IV. Δ is forward delta from the smile.
       </p>
     </div>

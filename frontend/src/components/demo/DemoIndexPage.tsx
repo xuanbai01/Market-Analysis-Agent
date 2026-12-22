@@ -49,7 +49,7 @@ export default function DemoIndexPage() {
               >
                 <div className="font-mono text-sm font-medium text-strata-hi">{entry.symbol}</div>
                 {entry.name && <div className="mt-0.5 text-sm text-strata-fg">{entry.name}</div>}
-                <div className="mt-2 font-mono text-[11px] text-strata-muted">
+                <div className="mt-2 text-caption text-strata-muted">
                   Report built {formatAge(entry.generated_at)}
                 </div>
               </Link>

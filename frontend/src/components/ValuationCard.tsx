@@ -70,7 +70,7 @@ export function ValuationCard({ report }: Props) {
     // No mb-6 — vertical spacing comes from the parent grid's gap-6.
     <section className="flex h-full flex-col rounded-md border border-strata-border bg-strata-surface p-5">
       <header className="mb-4 flex items-start justify-between gap-3">
-        <div className="font-mono text-[10px] uppercase tracking-kicker text-strata-valuation">
+        <div className="text-label text-strata-valuation">
           Valuation · {report.symbol}
         </div>
         <ConfidenceBadge confidence={confidence} size="sm" />
@@ -98,7 +98,7 @@ export function ValuationCard({ report }: Props) {
           {peers && peers.claims.length > 0 && (
             <div
               data-testid="valuation-peer-count"
-              className="mb-3 font-mono text-[10px] uppercase tracking-kicker text-strata-dim"
+              className="mb-3 text-label text-strata-dim"
             >
               n = {countPeers(peers.claims)} peers · sector medians
             </div>
@@ -137,14 +137,14 @@ function MetricCell({ cell }: { cell: ValuationCell }) {
       data-testid={`cell-${cell.metric}`}
       className="rounded-md bg-strata-raise p-3"
     >
-      <div className="font-mono text-[10px] uppercase tracking-kicker text-strata-valuation">
+      <div className="text-label text-strata-valuation">
         {cell.label}
       </div>
       <div className="mt-1 font-mono tabular text-xl font-medium text-strata-hi">
         {subjectStr}
       </div>
       {medianStr && (
-        <div className="mt-0.5 font-mono text-[11px] text-strata-dim">
+        <div className="mt-0.5 text-caption text-strata-dim">
           peer median {medianStr}
         </div>
       )}

@@ -213,11 +213,12 @@ describe("LineChart", () => {
       // Rendered at its drawing width: 1 CSS px = 1 viewBox unit.
       svg.getBoundingClientRect = () =>
         ({ left: 0, top: 0, right: 560, bottom: 140, width: 560, height: 140, x: 0, y: 0, toJSON: () => ({}) }) as DOMRect;
-      // Points sit at x = 52, 178, 304, 430, 556. x = 230 is nearest the
-      // second point (Apr 2); the old mapping read it as x ≈ 259 → Apr 3.
+      // The left margin fits "$105.00" at 12 px (61 px), so the points sit at
+      // x = 61, 184.75, 308.5, 432.25, 556. x = 230 is nearest the second
+      // point (Apr 2); the old mapping read it as x ≈ 259 → Apr 3.
       fireEvent.mouseMove(svg, { clientX: 230, clientY: 50 });
       const dot = container.querySelector("[data-testid='line-chart-hover-dot']");
-      expect(Number(dot?.getAttribute("cx"))).toBeCloseTo(178, 0);
+      expect(Number(dot?.getAttribute("cx"))).toBeCloseTo(184.75, 0);
       expect(container.querySelector("[data-testid='line-chart-hover-tooltip']")?.textContent).toContain("Apr 2");
     });
 

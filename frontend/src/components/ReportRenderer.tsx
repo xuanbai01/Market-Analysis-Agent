@@ -53,7 +53,7 @@ export function ReportRenderer({ report, excludeSections = [] }: Props) {
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <span className="text-xs uppercase tracking-wide text-strata-muted">
+          <span className="text-label text-strata-muted">
             Overall
           </span>
           <ConfidenceBadge confidence={report.overall_confidence} />
@@ -99,7 +99,7 @@ function ClaimsTable({ claims }: { claims: Claim[] }) {
   return (
     <div className="overflow-hidden rounded-md border border-strata-line">
       <table className="w-full text-sm">
-        <thead className="bg-strata-raise text-left text-xs uppercase tracking-wide text-strata-muted">
+        <thead className="bg-strata-raise text-left text-label text-strata-muted">
           <tr>
             <th className="px-3 py-2 font-medium">Metric</th>
             <th className="px-3 py-2 font-medium text-right">Value</th>

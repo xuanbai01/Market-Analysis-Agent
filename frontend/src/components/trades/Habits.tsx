@@ -28,7 +28,7 @@ interface Row {
 function Bars({ rows, diverging = false }: { rows: Row[]; diverging?: boolean }) {
   const largest = Math.max(...rows.map((r) => Math.abs(r.value)), 0);
   return (
-    <div className="mb-2 space-y-1.5 font-mono text-[11px]">
+    <div className="mb-2 space-y-1.5 text-xs">
       {rows.map((r) => {
         const share = largest > 0 ? Math.abs(r.value) / largest : 0;
         const positive = r.value >= 0;
@@ -49,7 +49,7 @@ function Bars({ rows, diverging = false }: { rows: Row[]; diverging?: boolean })
                 }}
               />
             </div>
-            <span className="text-right text-strata-hi">{r.text}</span>
+            <span className="text-right font-mono text-strata-hi">{r.text}</span>
           </div>
         );
       })}
@@ -60,7 +60,7 @@ function Bars({ rows, diverging = false }: { rows: Row[]; diverging?: boolean })
 function Card({ testId, title, children }: { testId: string; title: string; children: ReactNode }) {
   return (
     <div data-testid={testId} className="rounded-md border border-strata-line bg-strata-canvas/40 p-3">
-      <h3 className="mb-2 font-mono text-[10px] uppercase tracking-kicker text-strata-muted">{title}</h3>
+      <h3 className="mb-2 text-label text-strata-muted">{title}</h3>
       {children}
     </div>
   );
@@ -99,8 +99,8 @@ export function Habits({ positions }: { positions: JournalPosition[] }) {
 
   return (
     <section data-testid="habits" aria-label="Habits" className="mb-6 rounded-md border border-strata-border bg-strata-surface p-4">
-      <h2 className="font-mono text-[10px] uppercase tracking-kicker text-strata-muted">Habits</h2>
-      <p className="mb-3 font-mono text-[11px] text-strata-dim">How the positions closed in full were traded</p>
+      <h2 className="text-label text-strata-muted">Habits</h2>
+      <p className="mb-3 text-caption text-strata-dim">How the positions closed in full were traded</p>
       <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
         <Card testId="habit-holding" title="Holding">
           {heldRows.length > 0 && <Bars rows={heldRows} />}

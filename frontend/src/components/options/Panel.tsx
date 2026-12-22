@@ -22,7 +22,7 @@ export function Panel({ title, children, testId, info, summary, stats }: Props) 
     // min-w-0: a grid item otherwise grows to its chart's first (fallback)
     // width, and the chart then measures that instead of the page.
     <section data-testid={testId} className="mb-6 min-w-0 rounded-md border border-strata-border bg-strata-surface p-5">
-      <h2 className="mb-2 font-mono text-[10px] uppercase tracking-kicker text-strata-muted">
+      <h2 className="mb-2 text-label text-strata-muted">
         {title}
         {info && <InfoTip label={title} text={info} />}
       </h2>

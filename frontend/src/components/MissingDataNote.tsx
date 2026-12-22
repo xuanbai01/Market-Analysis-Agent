@@ -26,7 +26,7 @@ export function MissingDataNote({ audit }: Props) {
   const missing = missingFromAudit(audit);
   if (missing.length === 0) return null;
   return (
-    <p data-testid="missing-data" className="mb-3 font-mono text-[11px] text-strata-muted">
+    <p data-testid="missing-data" className="mb-3 text-caption text-strata-muted">
       Not in this report:{" "}
       {missing.map((item, i) => (
         <span key={item.label} title={REASON_HINT[item.reason]}>

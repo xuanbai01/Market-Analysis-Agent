@@ -75,7 +75,7 @@ export function RiskDiffCard({ section }: Props) {
 
   return (
     <section className="flex h-full flex-col rounded-md border border-strata-border bg-strata-surface p-5">
-      <div className="mb-3 font-mono text-[10px] uppercase tracking-kicker text-strata-risk">
+      <div className="mb-3 text-label text-strata-risk">
         10-K risk factors · vs prior year
       </div>
 
@@ -115,7 +115,7 @@ export function CategoryBars({ deltas, scale: sharedScale }: { deltas: RiskCateg
   const scale = sharedScale ?? riskCategoryScale(deltas);
   return (
     <div>
-      <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-3 font-mono text-[10px] uppercase tracking-kicker text-strata-muted">
+      <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-3 text-label text-strata-muted">
         <span>Net paragraphs by topic</span>
         <span className="whitespace-nowrap normal-case tracking-normal">◀ dropped · added ▶</span>
       </div>

@@ -152,7 +152,7 @@ export function HeroCard({ report }: Props) {
               */}
               <div
                 data-testid="hero-exchange-chip"
-                className="inline-flex items-center gap-1.5 font-mono text-xs uppercase tracking-kicker"
+                className="inline-flex items-center gap-1.5 text-label"
               >
                 <span className="text-strata-highlight">{symbol}</span>
                 {hero?.sector && (
@@ -185,7 +185,7 @@ export function HeroCard({ report }: Props) {
             )}
           </div>
           {meta.length > 0 && (
-            <div className="mt-3 font-mono text-xs uppercase tracking-wide text-strata-dim">
+            <div className="mt-3 text-label text-strata-dim">
               {meta.join(" · ")}
             </div>
           )}
@@ -196,7 +196,7 @@ export function HeroCard({ report }: Props) {
           <div className="mb-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
             <span
               data-testid="hero-range-label"
-              className="whitespace-nowrap font-mono text-[10px] uppercase tracking-kicker text-strata-highlight"
+              className="whitespace-nowrap text-label text-strata-highlight"
             >
               Price · {RANGE_LABEL[range]}
               {change !== null && (
@@ -225,7 +225,7 @@ export function HeroCard({ report }: Props) {
           {pricesQuery.isPending ? (
             <div
               data-testid="line-chart-loading"
-              className="flex h-[140px] w-full items-center justify-center rounded-md border border-strata-line bg-strata-canvas/40 font-mono text-[10px] uppercase tracking-kicker text-strata-muted"
+              className="flex h-[140px] w-full items-center justify-center rounded-md border border-strata-line bg-strata-canvas/40 text-label text-strata-muted"
             >
               Loading chart…
             </div>
@@ -238,7 +238,7 @@ export function HeroCard({ report }: Props) {
               ariaLabel={`${symbol} price chart, ${range}`}
             />
           ) : (
-            <div className="flex h-[140px] w-full items-center justify-center font-mono text-[10px] uppercase tracking-kicker text-strata-muted">
+            <div className="flex h-[140px] w-full items-center justify-center text-label text-strata-muted">
               No price data available
             </div>
           )}
@@ -373,7 +373,7 @@ function FeaturedStat({
   return (
     <div data-stat={statId}>
       <div
-        className={`font-mono text-[10px] uppercase tracking-kicker ${accentClass}`}
+        className={`text-label ${accentClass}`}
       >
         {label}
       </div>

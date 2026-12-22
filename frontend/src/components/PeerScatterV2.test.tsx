@@ -143,4 +143,15 @@ describe("PeerScatterV2", () => {
       render(<PeerScatterV2 peerClaims={PEER_CLAIMS} subject={undefined} />),
     ).not.toThrow();
   });
+
+  it("puts the right-most peer's name left of its dot on a narrow chart", () => {
+    // GOOGL has the highest P/E: on the narrowest chart (320 px) its 12 px name would run past the edge.
+    const claims = [...PEER_CLAIMS, claim("GOOGL: " + PE, 30.1), claim("GOOGL: " + GM, 0.58)];
+    const { container } = render(<PeerScatterV2 peerClaims={claims} subject={undefined} width={300} />);
+    const googl = container.querySelector("[data-symbol='GOOGL']")?.nextElementSibling;
+    const intc = container.querySelector("[data-symbol='INTC']")?.nextElementSibling;
+    expect(googl?.getAttribute("text-anchor")).toBe("end");
+    expect(Number(googl?.getAttribute("x"))).toBeLessThan(320);
+    expect(intc?.getAttribute("text-anchor")).toBe("start");
+  });
 });

@@ -148,7 +148,33 @@ export async function expectHealthy(page: Page, watch: Watch): Promise<void> {
     .map((v) => `${v.id} (${v.nodes.length}): ${v.help} — ${v.nodes.slice(0, 3).map((n) => n.target.join(" ")).join(" | ")}`);
   expect(serious, "serious accessibility problems").toEqual([]);
   expect(await page.evaluate(chartTextBelowFloor), "chart text under 4.5:1").toEqual([]);
+  expect(await page.evaluate(textUnderSize, MIN_TEXT_PX), `text under ${MIN_TEXT_PX} px`).toEqual([]);
   expect(await page.evaluate(scrollStopsOutOfStep), "scroll boxes focusable exactly when they scroll").toEqual([]);
+}
+
+/** The smallest text a page may show, in CSS pixels, chart text included.
+ *  Until 2026-12 most labels and captions were 10–11 px (docs/changelog.md). */
+const MIN_TEXT_PX = 12;
+
+/** Shown text smaller than `min` px, HTML and SVG alike: each as its size
+ *  and its first words, at most 12. Text in a closed `<details>` isn't shown,
+ *  so it isn't counted until it opens. Runs in the page, so it's
+ *  self-contained. */
+function textUnderSize(min: number): string[] {
+  const found = new Set<string>();
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    const text = node.textContent?.trim() ?? "";
+    const el = node.parentElement;
+    if (!text || !el) continue;
+    const style = getComputedStyle(el);
+    const box = el.getBoundingClientRect();
+    if (style.visibility === "hidden" || box.width === 0 || box.height === 0) continue;
+    if (el.closest("details:not([open])") && !el.closest("summary")) continue;
+    const px = parseFloat(style.fontSize);
+    if (px < min) found.add(`${px}px "${text.slice(0, 32)}"`);
+  }
+  return Array.from(found).slice(0, 12);
 }
 
 /** Each shown scroll region whose tab stop doesn't match whether it scrolls

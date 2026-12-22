@@ -27,7 +27,7 @@ export function OpenInterestHistory({ history }: { history: OpenInterestTotal[] 
         ariaLabel={`Open interest across all expiries, ${whole.length} sessions, calls and puts.`}
       />
       {short > 0 && (
-        <p className="mt-2 font-mono text-[10px] text-strata-muted">
+        <p className="mt-2 text-caption text-strata-muted">
           {short === 1 ? "1 session read short is" : `${short} sessions read short are`} left out of the lines.
         </p>
       )}

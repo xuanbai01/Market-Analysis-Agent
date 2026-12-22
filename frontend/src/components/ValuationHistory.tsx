@@ -87,8 +87,8 @@ function Panel({ panel }: { panel: OwnHistoryPanel }) {
   if (panel.today !== null) axis.push(TODAY);
   return (
     <div data-testid="own-history-panel" data-multiple={panel.key}>
-      <div className="font-mono text-[10px] uppercase tracking-kicker text-strata-valuation">{panel.label}</div>
-      <div data-testid="own-history-read" className="mb-1 mt-0.5 font-mono text-[11px] text-strata-dim">
+      <div className="text-label text-strata-valuation">{panel.label}</div>
+      <div data-testid="own-history-read" className="mb-1 mt-0.5 text-caption text-strata-dim">
         {readText(panel)}
         {offScale.length > 0 && (
           <span data-testid="own-history-off-scale">
@@ -123,7 +123,7 @@ export function ValuationHistory({ panels }: Props) {
   const hasMedian = panels.some((p) => p.median !== null);
   return (
     <div data-testid="own-history" className="mt-6 border-t border-strata-line pt-5">
-      <div className="mb-3 font-mono text-[10px] uppercase tracking-kicker text-strata-muted">
+      <div className="mb-3 text-label text-strata-muted">
         Against its own history
       </div>
       <div className="grid grid-cols-1 gap-x-8 gap-y-5 md:grid-cols-2 xl:grid-cols-3">
@@ -131,7 +131,7 @@ export function ValuationHistory({ panels }: Props) {
           <Panel key={panel.key} panel={panel} />
         ))}
       </div>
-      <p data-testid="own-history-note" className="mt-3 font-mono text-[10px] text-strata-muted">
+      <p data-testid="own-history-note" className="mt-3 text-caption text-strata-muted">
         {hasMedian && (
           <>
             <span aria-hidden="true" className="mr-1.5 inline-block h-px w-4 bg-strata-muted align-middle" />

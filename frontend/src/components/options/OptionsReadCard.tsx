@@ -43,7 +43,7 @@ export function OptionsReadCard({ symbol, quotedAt }: { symbol: string; quotedAt
   if (query.isPending) {
     return (
       <Shell testId="options-read-loading">
-        <p className="font-mono text-[11px] text-strata-muted">Writing a read of these figures…</p>
+        <p className="text-caption text-strata-muted">Writing a read of these figures…</p>
       </Shell>
     );
   }
@@ -53,7 +53,7 @@ export function OptionsReadCard({ symbol, quotedAt }: { symbol: string; quotedAt
     const minutes = error?.retryAfterSeconds ? Math.max(1, Math.ceil(error.retryAfterSeconds / MINUTE)) : null;
     return (
       <Shell testId="options-read-unavailable">
-        <p className="font-mono text-[11px] text-strata-muted">
+        <p className="text-caption text-strata-muted">
           {error?.status === 429
             ? `An hourly limit on option lookups or written reads is reached; try again ${minutes ? `in about ${minutes} minutes` : "later"}.`
             : "No read could be written just now; the figures below stand on their own."}
@@ -66,15 +66,15 @@ export function OptionsReadCard({ symbol, quotedAt }: { symbol: string; quotedAt
   return (
     <Shell testId="options-read">
       <header className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
-        <p className="font-mono text-[10px] uppercase tracking-kicker text-strata-highlight">What the prices say</p>
-        <p className="font-mono text-[10px] text-strata-muted">
+        <p className="text-label text-strata-highlight">What the prices say</p>
+        <p className="text-caption text-strata-muted">
           AI-written from the figures on this page · each point lists its sources · not advice
         </p>
       </header>
       <p className="text-lg font-medium leading-snug text-strata-hi">{read.headline}</p>
       <CitedPoints points={read.points} facts={read.claims} evidenceTestId="options-read-evidence" collapsed />
       {read.quoted_at !== quotedAt && (
-        <p data-testid="options-read-stale" className="mt-3 font-mono text-[10px] text-strata-muted">
+        <p data-testid="options-read-stale" className="mt-3 text-caption text-strata-muted">
           Read of the quotes from {quotesOf(read)}.
         </p>
       )}

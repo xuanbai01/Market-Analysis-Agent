@@ -65,7 +65,7 @@ export class ErrorBoundary extends Component<Props, State> {
         data-testid="card-error"
         className="rounded-md border border-dashed border-strata-border bg-strata-surface px-5 py-6 text-center"
       >
-        <p className="font-mono text-[10px] uppercase tracking-kicker text-strata-muted">{label}</p>
+        <p className="text-label text-strata-muted">{label}</p>
         <p className="mt-2 text-xs text-strata-dim">
           This card couldn&apos;t be displayed. The rest of the report is unaffected.
         </p>

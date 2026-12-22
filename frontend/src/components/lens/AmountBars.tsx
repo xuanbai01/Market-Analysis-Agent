@@ -55,7 +55,7 @@ export function AmountBars({ report, height = 240 }: Props) {
         {ticks.map((t) => (
           <g key={t}>
             <line x1={PAD.left} x2={W - PAD.right} y1={y(t)} y2={y(t)} stroke="#1f2630" strokeWidth={1} />
-            <text x={PAD.left - 8} y={y(t) + 4} textAnchor="end" fontSize={11} fill="#8892a0" fontFamily="JetBrains Mono, monospace">
+            <text x={PAD.left - 8} y={y(t) + 4} textAnchor="end" fontSize={12} fill="#8892a0" fontFamily="JetBrains Mono, monospace">
               {usdBillionsTick(t)}
             </text>
           </g>
@@ -93,14 +93,14 @@ export function AmountBars({ report, height = 240 }: Props) {
                   x={xCenter(i)}
                   y={y(totals[i]) - 5}
                   textAnchor="middle"
-                  fontSize={10}
+                  fontSize={12}
                   fill="#8892a0"
                   fontFamily="JetBrains Mono, monospace"
                 >
                   {`$${Math.round(totals[i] / 1e9)}B`}
                 </text>
               )}
-              <text x={xCenter(i)} y={height - 8} textAnchor="middle" fontSize={11} fill="#8892a0" fontFamily="JetBrains Mono, monospace">
+              <text x={xCenter(i)} y={height - 8} textAnchor="middle" fontSize={12} fill="#8892a0" fontFamily="JetBrains Mono, monospace">
                 {`'${String(year).slice(2)}`}
               </text>
               <rect
@@ -120,7 +120,7 @@ export function AmountBars({ report, height = 240 }: Props) {
       {hover !== null && (
         <div
           data-testid="lens-bars-tooltip"
-          className="pointer-events-none absolute top-2 z-10 w-44 rounded-md border border-strata-border bg-strata-surface/95 p-2.5 font-mono text-[11px] shadow-lg"
+          className="pointer-events-none absolute top-2 z-10 w-44 rounded-md border border-strata-border bg-strata-surface/95 p-2.5 font-mono text-xs shadow-lg"
           style={{ left: Math.min(Math.max(0, xCenter(hover) + barW), W - 184) }}
         >
           <p className="mb-1 flex justify-between text-strata-hi">

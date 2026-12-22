@@ -40,7 +40,7 @@ function Panel({
 }) {
   return (
     <div data-testid="compare-growth-panel">
-      <div className="mb-1 font-mono text-[10px] uppercase tracking-kicker text-strata-muted">{title}</div>
+      <div className="mb-1 text-label text-strata-muted">{title}</div>
       {series.length > 0 ? (
         <MultiLine
           series={series}
@@ -51,11 +51,11 @@ function Panel({
           ariaLabel={`${title}, indexed`}
         />
       ) : (
-        <div className="flex h-[170px] items-center justify-center font-mono text-[10px] uppercase tracking-kicker text-strata-muted">
+        <div className="flex h-[170px] items-center justify-center text-label text-strata-muted">
           Not comparable (no positive starting value)
         </div>
       )}
-      <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 font-mono text-[11px]">
+      <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 font-mono text-xs">
         {changes.map((c) => (
           <span key={c.symbol} className="inline-flex items-center gap-1.5">
             <span aria-hidden="true" className="inline-block h-2 w-2 rounded-sm" style={{ backgroundColor: c.color }} />
@@ -82,7 +82,7 @@ export function CompareGrowthOverlay({ a, b }: Props) {
 
   return (
     <section className="rounded-md border border-strata-border bg-strata-surface p-5">
-      <div className="mb-3 font-mono text-[10px] uppercase tracking-kicker text-strata-growth">
+      <div className="mb-3 text-label text-strata-growth">
         Per-share growth · {quarters} quarters · first quarter = 100
       </div>
       <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">

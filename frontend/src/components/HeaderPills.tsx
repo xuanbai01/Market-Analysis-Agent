@@ -99,7 +99,7 @@ export function HeaderPills({ signals }: Props) {
         <span
           key={pill.label}
           data-pill="header-pill"
-          className="inline-flex items-center gap-1.5 rounded-md bg-strata-raise px-2.5 py-1 font-mono text-[10px] uppercase tracking-kicker"
+          className="inline-flex items-center gap-1.5 rounded-md bg-strata-raise px-2.5 py-1 text-label"
         >
           <span className={pill.glyphClass}>{pill.glyph}</span>
           <span className={pill.accentClass}>{pill.label}</span>

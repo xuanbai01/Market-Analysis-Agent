@@ -33,7 +33,7 @@ const DEFAULT_HEIGHT = 190;
 const PAD_TOP = 10;
 const PAD_BOTTOM = 22;
 const PAD_RIGHT = 12;
-const CHAR_W = 6.7; // ~11 px mono glyph in px
+const CHAR_W = 7.2; // a 12 px JetBrains Mono glyph (0.6 em), in px
 const DOT_R = 4.5;
 
 const POS = "#5fbf8a"; // strata-pos
@@ -45,7 +45,7 @@ const GRID = "#1f2630"; // strata-line
 const CONNECTOR = "#3a4452";
 const AXIS_TEXT = "#7a8494"; // strata-muted
 const ZERO_LINE = "#5e6878"; // a line: 3:1 or more on canvas, surface and raise
-const LABEL_STYLE = { fontSize: 11, fontFamily: "var(--font-mono, monospace)" };
+const LABEL_STYLE = { fontSize: 12, fontFamily: "var(--font-mono, monospace)" };
 
 function surprisePct(actual: number, estimate: number): number | null {
   if (estimate === 0) return null;
@@ -199,7 +199,7 @@ export function EpsChart({ actual, estimate, width = DEFAULT_WIDTH, height = DEF
         {hovered && (
           <div
             data-testid="eps-tooltip"
-            className="pointer-events-none absolute top-0 z-10 rounded-md border border-strata-border bg-strata-raise px-2.5 py-1.5 font-mono text-[11px] text-strata-fg shadow-sm"
+            className="pointer-events-none absolute top-0 z-10 rounded-md border border-strata-border bg-strata-raise px-2.5 py-1.5 font-mono text-xs text-strata-fg shadow-sm"
             style={{
               left: `${hoverLeftPct}%`,
               transform: hoverLeftPct > 55 ? "translateX(calc(-100% - 10px))" : "translateX(10px)",
@@ -233,7 +233,7 @@ export function EpsChart({ actual, estimate, width = DEFAULT_WIDTH, height = DEF
         )}
       </div>
 
-      <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 font-mono text-[11px] text-strata-dim">
+      <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-caption text-strata-dim">
         {hasEstimates ? (
           <>
             <LegendDot color={POS} label="Beat" />

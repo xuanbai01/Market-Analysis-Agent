@@ -65,7 +65,7 @@ export function QualityCard({ ticker, section }: Props) {
     // No mb-6 — vertical spacing comes from the parent grid's gap-6.
     <section className="flex h-full flex-col rounded-md border border-strata-border bg-strata-surface p-5">
       <header className="mb-4 flex items-start justify-between gap-3">
-        <div className="font-mono text-[10px] uppercase tracking-kicker text-strata-quality">
+        <div className="text-label text-strata-quality">
           Quality · {ticker}
         </div>
         <ConfidenceBadge confidence={section.confidence} size="sm" />
@@ -105,7 +105,7 @@ export function QualityCard({ ticker, section }: Props) {
                   (63.2%) — two "GM" numbers on one card. */}
               <div
                 data-testid="quality-margins-subkicker"
-                className="mb-2 font-mono text-[10px] uppercase tracking-kicker text-strata-quality"
+                className="mb-2 text-label text-strata-quality"
               >
                 Margins by quarter · {marginPeriods}Q
               </div>
@@ -124,7 +124,7 @@ export function QualityCard({ ticker, section }: Props) {
           {visibleClaims.length > 0 && (
             <div className="overflow-hidden rounded-md border border-strata-line">
               <table className="w-full text-sm">
-                <thead className="bg-strata-raise text-left text-xs uppercase tracking-wide text-strata-muted">
+                <thead className="bg-strata-raise text-left text-label text-strata-muted">
                   <tr>
                     <th className="px-3 py-2 font-medium">Metric</th>
                     <th className="px-3 py-2 font-medium text-right">Value</th>
@@ -150,7 +150,7 @@ export function QualityCard({ ticker, section }: Props) {
               <button
                 type="button"
                 onClick={() => setExpanded((x) => !x)}
-                className="font-mono text-[11px] uppercase tracking-kicker text-strata-dim transition hover:text-strata-fg"
+                className="text-label text-strata-dim transition hover:text-strata-fg"
                 aria-expanded={expanded}
               >
                 {expanded
@@ -197,11 +197,11 @@ function HeadlineStat({
   const negative = value !== null && value < 0;
   return (
     <div data-testid="quality-stat" data-negative={negative ? "true" : "false"}>
-      <div className="font-mono text-[10px] uppercase tracking-kicker text-strata-muted">{label}</div>
+      <div className="text-label text-strata-muted">{label}</div>
       <div className={`mt-1 font-mono text-2xl font-medium ${negative ? "text-strata-neg" : "text-strata-hi"}`}>
         {value !== null ? formatClaimValue(value, "fraction") : "—"}
       </div>
-      <div className="mt-0.5 text-[11px] text-strata-dim">{basis}</div>
+      <div className="mt-0.5 text-caption text-strata-dim">{basis}</div>
     </div>
   );
 }

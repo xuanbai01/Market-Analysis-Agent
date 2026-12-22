@@ -21,11 +21,11 @@ function Tile({ testId, label, total, format, sub, span, signed = true }: {
 }) {
   return (
     <div data-testid={testId} className={`${SPAN[span]} min-w-0 rounded-md border border-strata-border bg-strata-surface p-3 sm:p-4`}>
-      <p className="font-mono text-[10px] uppercase tracking-kicker text-strata-muted">{label}</p>
+      <p className="text-label text-strata-muted">{label}</p>
       <p data-testid="summary-value" className={`mt-1 text-xl font-semibold leading-tight sm:text-2xl ${signed ? SIGN_CLASS(total.value) : "text-strata-hi"}`}>
         {total.value === null ? "—" : format(total.value)}
       </p>
-      <p className="mt-1.5 font-mono text-[11px] text-strata-dim">
+      <p className="mt-1.5 text-caption text-strata-dim">
         {sub}
         {total.without.length > 0 && <span className="text-strata-neg"> · without {total.without.join(", ")}</span>}
       </p>
@@ -52,7 +52,7 @@ function Row({ group, pnl, scale, valuedAt }: { group: PositionGroup; pnl: numbe
       </a>
       {pnl === null ? (
         // No bar to draw: the reason sits in the bar's place, in the row's own flow.
-        <p role="img" aria-label={`${group.underlying}: no P&L (${gap ?? "unknown"})`} className="text-center font-mono text-[10px] text-strata-dim">
+        <p role="img" aria-label={`${group.underlying}: no P&L (${gap ?? "unknown"})`} className="text-center text-caption text-strata-dim">
           {gap ?? "no P&L"}
         </p>
       ) : (
@@ -67,7 +67,7 @@ function Row({ group, pnl, scale, valuedAt }: { group: PositionGroup; pnl: numbe
         </div>
       )}
       <span className={`text-right font-mono text-sm ${SIGN_CLASS(pnl)}`}>{pnl === null ? "—" : signedUsd(pnl)}</span>
-      <span className="hidden text-right font-mono text-[11px] text-strata-dim sm:block">
+      <span className="hidden text-right text-caption text-strata-dim sm:block">
         {expiry && days !== null ? `${dateLabel(expiry)} · ${daysLeftLabel(days)}` : "shares"}
       </span>
     </li>
@@ -89,7 +89,7 @@ export function PositionsSummary({ positions, valuedAt }: { positions: OwnerPosi
       </div>
       {rows.length > 1 && (
         <div className="mt-3 rounded-md border border-strata-border bg-strata-surface px-4 py-2">
-          <p className="font-mono text-[10px] uppercase tracking-kicker text-strata-muted">Each position · P&amp;L since opened</p>
+          <p className="text-label text-strata-muted">Each position · P&amp;L since opened</p>
           <ul data-testid="positions-overview" className="mt-1">
             {rows.map(({ group, pnl }) => (
               <Row key={group.underlying} group={group} pnl={pnl} scale={scale} valuedAt={valuedAt} />

@@ -31,7 +31,7 @@ export function ReportFreshness({ ticker, generatedAt, readOnly = false }: Props
   });
 
   return (
-    <div data-testid="report-freshness" className="mr-auto flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-[11px] text-strata-muted">
+    <div data-testid="report-freshness" className="mr-auto flex flex-wrap items-center gap-x-2 gap-y-1 text-caption text-strata-muted">
       <span title={formatTimestamp(generatedAt)}>Generated {formatAge(generatedAt)}</span>
       {!readOnly && (
         <>

@@ -21,7 +21,7 @@ export const COLOR = {
   put: "#d95926",
 };
 export const FONT = "JetBrains Mono, monospace";
-export const PAD = { top: 14, right: 20, bottom: 28, left: 56 };
+export const PAD = { top: 14, right: 20, bottom: 28, left: 68 };
 const FALLBACK_WIDTH = 640;
 // Below this the scales would squeeze; the chart scrolls sideways instead.
 const MIN_WIDTH = 320;
@@ -90,7 +90,7 @@ export function markerText(x: number, width: number): { x: number; anchor: "star
 
 export function AxisText({ x, y, anchor = "end", children }: { x: number; y: number; anchor?: "start" | "middle" | "end"; children: ReactNode }) {
   return (
-    <text x={x} y={y} textAnchor={anchor} fontSize={11} fill={COLOR.axis} fontFamily={FONT}>
+    <text x={x} y={y} textAnchor={anchor} fontSize={12} fill={COLOR.axis} fontFamily={FONT}>
       {children}
     </text>
   );
@@ -115,7 +115,7 @@ export function Tooltip({ testId, left, width, children }: { testId: string; lef
   return (
     <div
       data-testid={testId}
-      className="pointer-events-none absolute top-2 z-10 w-56 rounded-md border border-strata-border bg-strata-surface/95 p-2.5 font-mono text-[11px] text-strata-fg shadow-lg"
+      className="pointer-events-none absolute top-2 z-10 w-56 rounded-md border border-strata-border bg-strata-surface/95 p-2.5 font-mono text-xs text-strata-fg shadow-lg"
       style={{ left: Math.min(Math.max(0, left + 12), width - 230) }}
     >
       {children}
@@ -154,14 +154,14 @@ export function InfoTip({ label, text, testId }: { label: string; text: string; 
         onKeyDown={(e) => {
           if (e.key === "Escape") setOpen(false);
         }}
-        className="ml-1 rounded-full px-0.5 font-mono text-[10px] leading-none text-strata-muted hover:text-strata-hi focus:text-strata-hi focus:outline-none"
+        className="ml-1 rounded-full px-0.5 text-caption leading-none text-strata-muted hover:text-strata-hi focus:text-strata-hi focus:outline-none"
       >
         ⓘ
       </button>
       {open && (
         <span
           role="tooltip"
-          className={`absolute ${leftward ? "right-0" : "left-0"} top-5 z-20 w-64 max-w-[calc(100vw-2rem)] rounded-md border border-strata-border bg-strata-surface p-2.5 text-left font-sans text-[11px] normal-case leading-snug tracking-normal text-strata-fg shadow-lg`}
+          className={`absolute ${leftward ? "right-0" : "left-0"} top-5 z-20 w-64 max-w-[calc(100vw-2rem)] rounded-md border border-strata-border bg-strata-surface p-2.5 text-left font-sans text-xs normal-case leading-snug tracking-normal text-strata-fg shadow-lg`}
         >
           {text}
         </span>
@@ -185,7 +185,7 @@ export function SentenceText({ sentence }: { sentence: Sentence }) {
 export function StatsTable({ rows, testId }: { rows: { label: string; value: string }[]; testId?: string }) {
   if (rows.length === 0) return null;
   return (
-    <dl data-testid={testId} className="mt-3 grid grid-cols-1 gap-x-6 font-mono text-[11px] sm:grid-cols-2">
+    <dl data-testid={testId} className="mt-3 grid grid-cols-1 gap-x-6 font-mono text-xs sm:grid-cols-2">
       {rows.map((r) => (
         <div key={r.label} className="flex justify-between gap-3 border-b border-strata-border/40 py-1">
           <dt className="text-strata-muted">{r.label}</dt>
@@ -198,7 +198,7 @@ export function StatsTable({ rows, testId }: { rows: { label: string; value: str
 
 export function Legend({ items }: { items: { label: string; color: string }[] }) {
   return (
-    <div className="mb-2 flex gap-4 font-mono text-[11px] text-strata-dim">
+    <div className="mb-2 flex gap-4 text-caption text-strata-dim">
       {items.map((item) => (
         <span key={item.label} className="flex items-center gap-1.5">
           <span className="h-2 w-2 rounded-full" style={{ background: item.color }} aria-hidden="true" />

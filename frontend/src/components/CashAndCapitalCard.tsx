@@ -66,14 +66,14 @@ function MetricTile({ series }: { series: MultiLineSeries }) {
       data-metric={series.label}
       className="flex flex-col rounded-md bg-strata-raise px-3 py-2"
     >
-      <div className="flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-kicker text-strata-dim">
+      <div className="flex items-center gap-1.5 text-label text-strata-dim">
         <span aria-hidden="true" className="inline-block h-1.5 w-1.5 rounded-sm" style={{ backgroundColor: series.color }} />
         {series.label} / share
       </div>
       <div className="mt-1 font-mono text-base font-medium text-strata-hi">
         {usdPerShare(last.value)}
       </div>
-      <div className="font-mono text-[10px] text-strata-dim">
+      <div className="text-caption text-strata-dim">
         {changeSinceFirst(first.value, last.value)} vs {first.period}
       </div>
       <div ref={sparkRef} data-testid="cash-capital-spark" className="mt-1 flex min-h-[26px] flex-1 items-end overflow-hidden">
@@ -115,7 +115,7 @@ export function CashAndCapitalCard({
 
   return (
     <section className="flex h-full flex-col rounded-md border border-strata-border bg-strata-surface p-5">
-      <div className="mb-3 font-mono text-[10px] uppercase tracking-kicker text-strata-cashflow">
+      <div className="mb-3 text-label text-strata-cashflow">
         Cash &amp; capital · / share
       </div>
 
@@ -134,7 +134,7 @@ export function CashAndCapitalCard({
         data-sign={sign}
         className="flex items-baseline justify-between rounded-md bg-strata-raise px-3 py-2"
       >
-        <span className="font-mono text-[10px] uppercase tracking-kicker text-strata-muted">
+        <span className="text-label text-strata-muted">
           Net cash / share
         </span>
         <span
@@ -154,7 +154,7 @@ export function CashAndCapitalCard({
           className="mt-2 flex items-baseline justify-between rounded-md bg-strata-raise px-3 py-2"
         >
           <div className="flex flex-col">
-            <span className="font-mono text-[10px] uppercase tracking-kicker text-strata-risk">
+            <span className="text-label text-strata-risk">
               Cash runway
             </span>
             {runwayQuarters < RUNWAY_RAISE_THRESHOLD && (

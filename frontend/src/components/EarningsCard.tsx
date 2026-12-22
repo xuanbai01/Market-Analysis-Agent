@@ -123,7 +123,7 @@ export function EarningsCard({ section, distressed }: Props) {
     <section className="flex h-full flex-col rounded-md border border-strata-border bg-strata-surface p-5">
       <header className="mb-4 flex items-start justify-between gap-3">
         <div>
-          <div className="font-mono text-[10px] uppercase tracking-kicker text-strata-earnings">
+          <div className="text-label text-strata-earnings">
             Earnings · {totalQuarters} quarters
           </div>
           {beatCount !== null && (
@@ -134,7 +134,7 @@ export function EarningsCard({ section, distressed }: Props) {
               {distressed?.beat_rate_below_30pct && (
                 <span
                   data-testid="earnings-low-beat-rate"
-                  className="inline-flex items-center gap-1 rounded-md bg-strata-raise px-2 py-0.5 font-mono text-[10px] uppercase tracking-kicker"
+                  className="inline-flex items-center gap-1 rounded-md bg-strata-raise px-2 py-0.5 text-label"
                 >
                   <span className="text-strata-neg">●</span>
                   <span className="text-strata-fg">Beats under 30%</span>
@@ -145,14 +145,14 @@ export function EarningsCard({ section, distressed }: Props) {
         </div>
         {nextReportValue && (
           <div data-testid="next-print" className="text-right">
-            <div className="font-mono text-[10px] uppercase tracking-kicker text-strata-muted">
+            <div className="text-label text-strata-muted">
               Next print
             </div>
             <div className="mt-1 font-mono text-base font-medium text-strata-highlight">
               {formatReportDate(nextReportValue)}
             </div>
             {nextEps !== null && (
-              <div className="font-mono text-[11px] text-strata-dim">
+              <div className="text-caption text-strata-dim">
                 consensus {usdPerShare(nextEps)}
               </div>
             )}
@@ -167,7 +167,7 @@ export function EarningsCard({ section, distressed }: Props) {
           {actualHistory.length > 0 ? (
             <EpsChart actual={actualHistory} estimate={estimateHistory} height={240} />
           ) : (
-            <div className="flex h-[120px] items-center justify-center font-mono text-[10px] uppercase tracking-kicker text-strata-muted">
+            <div className="flex h-[120px] items-center justify-center text-label text-strata-muted">
               No earnings history available
             </div>
           )}
@@ -242,11 +242,11 @@ function RecentPrints({
       className="mt-4 overflow-hidden rounded-md border border-strata-line"
     >
       <table className="w-full text-sm">
-        <caption className="bg-strata-raise px-3 py-2 text-left font-mono text-[10px] uppercase tracking-kicker text-strata-earnings">
+        <caption className="bg-strata-raise px-3 py-2 text-left text-label text-strata-earnings">
           Recent prints
         </caption>
         <thead>
-          <tr className="border-b border-strata-line font-mono text-[10px] uppercase tracking-kicker text-strata-muted">
+          <tr className="border-b border-strata-line text-label text-strata-muted">
             <th scope="col" className="px-3 py-1.5 text-left font-normal">Quarter</th>
             <th scope="col" className="px-3 py-1.5 text-right font-normal">Actual</th>
             <th scope="col" className="px-3 py-1.5 text-right font-normal">Consensus</th>
@@ -310,7 +310,7 @@ function StatTile({
 }) {
   return (
     <div className="rounded-md bg-strata-raise p-3">
-      <div className="font-mono text-[10px] uppercase tracking-kicker text-strata-muted">
+      <div className="text-label text-strata-muted">
         {label}
       </div>
       <div

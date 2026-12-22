@@ -105,7 +105,7 @@ function Chart({ history, range, onRange }: { history: IvHistory; range: IvRange
         formatPeriod={(p) => dateLabel(p, true)}
         ariaLabel={`IV and 20-session realized volatility, ${shown.length} sessions, from tastytrade.`}
       />
-      <p data-testid="options-iv-history-source" className="mt-2 font-mono text-[10px] text-strata-muted">
+      <p data-testid="options-iv-history-source" className="mt-2 text-caption text-strata-muted">
         Live · tastytrade · read {new Date(history.as_of).toLocaleTimeString()} · shown to you only, never stored
         {!history.complete && " · tastytrade sent less history than asked"}
       </p>

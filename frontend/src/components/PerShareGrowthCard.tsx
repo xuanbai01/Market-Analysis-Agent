@@ -106,7 +106,7 @@ function Panel({
 }) {
   return (
     <div data-testid={testId}>
-      <div className="mb-1 font-mono text-[10px] uppercase tracking-kicker text-strata-muted">
+      <div className="mb-1 text-label text-strata-muted">
         {title}
       </div>
       <MultiLine
@@ -164,7 +164,7 @@ function AnnualPill({ label, color, g }: { label: string; color: string; g: Long
   const shrinking = g.multiple !== null ? g.multiple < 1 : g.change < 0;
   return (
     <div data-pill="growth-annual" className="min-w-[6rem] flex-1 rounded-md bg-strata-raise px-3 py-2">
-      <div className="flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-kicker text-strata-dim">
+      <div className="flex items-center gap-1.5 text-label text-strata-dim">
         <span aria-hidden="true" className="inline-block h-1.5 w-1.5 rounded-sm" style={{ backgroundColor: color }} />
         {label}
       </div>
@@ -173,10 +173,10 @@ function AnnualPill({ label, color, g }: { label: string; color: string; g: Long
       </div>
       {/* A rate of a loss misleads: with a non-positive end the pill
           shows the two ends instead. */}
-      <div className="mt-0.5 font-mono text-[11px] text-strata-fg">
+      <div className="mt-0.5 font-mono text-xs text-strata-fg">
         {g.cagr !== null ? formatRate(g.cagr) : `${usdPerShare(g.firstValue)} → ${usdPerShare(g.lastValue)}`}
       </div>
-      <div data-testid="growth-basis" className="mt-0.5 font-mono text-[10px] text-strata-dim">
+      <div data-testid="growth-basis" className="mt-0.5 text-caption text-strata-dim">
         {g.firstPeriod} → {g.lastPeriod}
       </div>
     </div>
@@ -210,7 +210,7 @@ export function PerShareGrowthCard({ ticker, section }: Props) {
     // No mb-6 — vertical spacing comes from the parent grid's gap-6.
     <section className="flex h-full flex-col rounded-md border border-strata-border bg-strata-surface p-5">
       <header className="mb-4 flex items-start justify-between gap-3">
-        <div className="font-mono text-[10px] uppercase tracking-kicker text-strata-growth">
+        <div className="text-label text-strata-growth">
           Per-share growth · {ticker} · $ / share
         </div>
         <div className="flex items-center gap-3">
@@ -218,7 +218,7 @@ export function PerShareGrowthCard({ ticker, section }: Props) {
             <ViewToggle view={view} onChange={setChosen} annualLabel={annualLabel} quarterlyLabel={quarterlyLabel} />
           ) : (
             (hasAnnual || quarters > 0) && (
-              <span className="font-mono text-[10px] uppercase tracking-kicker text-strata-dim">
+              <span className="text-label text-strata-dim">
                 {hasAnnual ? annualLabel : quarterlyLabel}
               </span>
             )
@@ -253,7 +253,7 @@ export function PerShareGrowthCard({ ticker, section }: Props) {
               return g ? <AnnualPill key={spec.key} label={spec.shortLabel} color={spec.color} g={g} /> : null;
             })}
           </div>
-          <p className="mt-2 font-mono text-[10px] text-strata-muted">
+          <p className="mt-2 text-caption text-strata-muted">
             Annual 10-K figures from SEC filings · calendar years · split-adjusted
           </p>
         </>
@@ -281,7 +281,7 @@ export function PerShareGrowthCard({ ticker, section }: Props) {
               )}
             </div>
           ) : (
-            <div className="flex h-[120px] items-center justify-center font-mono text-[10px] uppercase tracking-kicker text-strata-muted">
+            <div className="flex h-[120px] items-center justify-center text-label text-strata-muted">
               Per-share growth history unavailable
             </div>
           )}
@@ -291,7 +291,7 @@ export function PerShareGrowthCard({ ticker, section }: Props) {
               const c = changes[spec.key];
               return (
                 <div key={spec.key} data-pill="growth-change" className="rounded-md bg-strata-raise px-3 py-2">
-                  <div className="flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-kicker text-strata-dim">
+                  <div className="flex items-center gap-1.5 text-label text-strata-dim">
                     <span aria-hidden="true" className="inline-block h-1.5 w-1.5 rounded-sm" style={{ backgroundColor: spec.color }} />
                     {spec.label}
                   </div>
@@ -302,7 +302,7 @@ export function PerShareGrowthCard({ ticker, section }: Props) {
                   >
                     {formatChange(c)}
                   </div>
-                  <div data-testid="growth-basis" className="mt-0.5 font-mono text-[10px] text-strata-dim">
+                  <div data-testid="growth-basis" className="mt-0.5 text-caption text-strata-dim">
                     {c ? (c.yearOverYear ? "YoY" : c.basis) : "—"}
                   </div>
                 </div>
@@ -310,7 +310,7 @@ export function PerShareGrowthCard({ ticker, section }: Props) {
             })}
           </div>
           {Object.values(changes).some((c) => c?.yearOverYear) && (
-            <p className="mt-2 font-mono text-[10px] text-strata-muted">
+            <p className="mt-2 text-caption text-strata-muted">
               YoY: {Object.values(changes).find((c) => c?.yearOverYear)?.basis}
             </p>
           )}

@@ -194,10 +194,10 @@ export function PeerScatterV2({
     <div ref={measureRef} className={`hidden overflow-x-auto sm:block ${SCROLL_FOCUS}`} {...scrollRegion("Peers")}>
       {/* Preset pills. */}
       <div className="mb-2 flex flex-wrap items-center gap-2">
-        <span className="font-mono text-[10px] uppercase tracking-kicker text-strata-peers">
+        <span className="text-label text-strata-peers">
           Peer scatter
         </span>
-        <div className="flex gap-1 font-mono text-xs">
+        <div className="flex gap-1 text-xs">
           {PRESETS.map((p) => (
             <button
               key={p.id}
@@ -260,7 +260,7 @@ export function PeerScatterV2({
               x={xOf(r.x) + 6}
               y={yOf(r.y) + 3}
               fill={AXIS_LABEL_COLOR}
-              style={{ fontSize: 9, fontFamily: "var(--font-mono, monospace)" }}
+              style={{ fontSize: 12, fontFamily: "var(--font-mono, monospace)" }}
             >
               {r.symbol}
             </text>
@@ -305,7 +305,7 @@ export function PeerScatterV2({
               y={yOf(subjectPoint.y) + 4}
               fill="rgb(245, 247, 251)"
               style={{
-                fontSize: 11,
+                fontSize: 12,
                 fontFamily: "var(--font-mono, monospace)",
                 fontWeight: 500,
               }}
@@ -320,7 +320,7 @@ export function PeerScatterV2({
           x={PADDING_LEFT}
           y={height - 8}
           fill={AXIS_LABEL_COLOR}
-          style={{ fontSize: 10, fontFamily: "var(--font-mono, monospace)" }}
+          style={{ fontSize: 12, fontFamily: "var(--font-mono, monospace)" }}
         >
           {formatClaimValue(xLo)}
         </text>
@@ -329,7 +329,7 @@ export function PeerScatterV2({
           y={height - 8}
           fill={AXIS_LABEL_COLOR}
           textAnchor="end"
-          style={{ fontSize: 10, fontFamily: "var(--font-mono, monospace)" }}
+          style={{ fontSize: 12, fontFamily: "var(--font-mono, monospace)" }}
         >
           {formatClaimValue(xHi)}
         </text>
@@ -340,7 +340,7 @@ export function PeerScatterV2({
           y={height - PADDING_BOTTOM}
           fill={AXIS_LABEL_COLOR}
           textAnchor="end"
-          style={{ fontSize: 10, fontFamily: "var(--font-mono, monospace)" }}
+          style={{ fontSize: 12, fontFamily: "var(--font-mono, monospace)" }}
         >
           {formatClaimValue(yLo)}
         </text>
@@ -349,7 +349,7 @@ export function PeerScatterV2({
           y={PADDING_TOP + 8}
           fill={AXIS_LABEL_COLOR}
           textAnchor="end"
-          style={{ fontSize: 10, fontFamily: "var(--font-mono, monospace)" }}
+          style={{ fontSize: 12, fontFamily: "var(--font-mono, monospace)" }}
         >
           {formatClaimValue(yHi)}
         </text>
@@ -361,10 +361,7 @@ export function PeerScatterV2({
           fill={AXIS_LABEL_COLOR}
           textAnchor="middle"
           style={{
-            fontSize: 10,
-            fontFamily: "var(--font-mono, monospace)",
-            letterSpacing: "0.18em",
-            textTransform: "uppercase",
+            fontSize: 12,
           }}
         >
           {preset.xShort}
@@ -376,10 +373,7 @@ export function PeerScatterV2({
           textAnchor="middle"
           transform={`rotate(-90 10 ${(height - PADDING_BOTTOM + PADDING_TOP) / 2})`}
           style={{
-            fontSize: 10,
-            fontFamily: "var(--font-mono, monospace)",
-            letterSpacing: "0.18em",
-            textTransform: "uppercase",
+            fontSize: 12,
           }}
         >
           {preset.yShort}

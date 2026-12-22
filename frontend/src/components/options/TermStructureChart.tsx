@@ -47,7 +47,7 @@ export function TermStructureChart({ expiries, rv20 }: { expiries: ExpirySummary
         {rv20 !== null && (
           <g data-testid="options-term-rv">
             <line x1={PAD.left} x2={W - PAD.right - 60} y1={y(rv20)} y2={y(rv20)} stroke={COLOR.axis} strokeDasharray="4 3" />
-            <text x={W - PAD.right - 56} y={y(rv20) + 4} fontSize={11} fill={COLOR.ink} fontFamily={FONT}>
+            <text x={W - PAD.right - 56} y={y(rv20) + 4} fontSize={12} fill={COLOR.ink} fontFamily={FONT}>
               {`RV20 ${pct(rv20)}`}
             </text>
           </g>
@@ -80,7 +80,7 @@ export function TermStructureChart({ expiries, rv20 }: { expiries: ExpirySummary
         ))}
       </svg>
       {hasEarnings && (
-        <p className="mt-1 font-mono text-[10px] text-strata-muted">Hollow: the expiry includes the next earnings report.</p>
+        <p className="mt-1 text-caption text-strata-muted">Hollow: the expiry includes the next earnings report.</p>
       )}
       {shown && hover !== null && (
         <Tooltip testId="options-term-tooltip" left={x(shown.days)} width={W}>

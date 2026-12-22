@@ -54,12 +54,12 @@ function daysBetween(fromIso: string, toIso: string): number {
 function Tile({ label, value, sub, info }: { label: string; value: string; sub?: string; info: string }) {
   return (
     <div className="rounded-md border border-strata-border bg-strata-surface p-4">
-      <p className="font-mono text-[10px] uppercase tracking-kicker text-strata-muted">
+      <p className="text-label text-strata-muted">
         {label}
         <InfoTip label={label} text={info} />
       </p>
       <p className="mt-1 font-mono text-lg text-strata-hi">{value}</p>
-      {sub && <p className="mt-0.5 font-mono text-[11px] text-strata-dim">{sub}</p>}
+      {sub && <p className="mt-0.5 text-caption text-strata-dim">{sub}</p>}
     </div>
   );
 }
@@ -178,7 +178,7 @@ export default function OptionsPage() {
 
   return (
     <div className="mx-auto w-full max-w-screen-2xl px-6 py-8 lg:px-8 xl:px-10">
-      <Link to={ROUTES.symbol(symbol)} className="font-mono text-[11px] text-strata-dim hover:text-strata-hi">
+      <Link to={ROUTES.symbol(symbol)} className="text-caption text-strata-dim hover:text-strata-hi">
         ← {symbol} dashboard
       </Link>
       <h1 data-testid="options-title" className="mt-2 font-mono text-xl text-strata-hi">
@@ -186,7 +186,7 @@ export default function OptionsPage() {
       </h1>
       {report?.name && <p className="text-sm text-strata-dim">{report.name}</p>}
       {report && (
-        <p data-testid="options-asof" className="mb-6 font-mono text-[11px] text-strata-muted">
+        <p data-testid="options-asof" className="mb-6 text-caption text-strata-muted">
           {asOf(report)}
         </p>
       )}
@@ -284,7 +284,7 @@ export default function OptionsPage() {
       )}
 
       {report && (
-        <p data-testid="options-disclaimer" className="mt-4 font-mono text-[10px] text-strata-muted">
+        <p data-testid="options-disclaimer" className="mt-4 text-caption text-strata-muted">
           Figures come from option prices about 15 minutes delayed (the last close outside market hours); IVs are ours
           (Black-76 on the forward), and any probability is risk-neutral. Analysis, not advice.
         </p>

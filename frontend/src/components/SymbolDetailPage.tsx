@@ -163,7 +163,7 @@ export function SymbolDetailPage() {
               pills, watchlist star. */}
           <div className="mb-3 flex items-center justify-end gap-2">
             <ReportFreshness ticker={upperTicker} generatedAt={report.generated_at} readOnly={demo} />
-            <span className="flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-kicker text-strata-muted">
+            <span className="flex items-center gap-1.5 text-label text-strata-muted">
               Confidence
               <ConfidenceBadge confidence={report.overall_confidence} size="sm" />
             </span>
@@ -171,7 +171,7 @@ export function SymbolDetailPage() {
             {!demo && (
               <Link
                 to={ROUTES.options(upperTicker)}
-                className="rounded-md border border-strata-border px-2 py-1 font-mono text-[10px] uppercase tracking-kicker text-strata-dim hover:border-strata-highlight hover:text-strata-hi"
+                className="rounded-md border border-strata-border px-2 py-1 text-label text-strata-dim hover:border-strata-highlight hover:text-strata-hi"
               >
                 Options
               </Link>

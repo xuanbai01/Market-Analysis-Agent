@@ -117,7 +117,7 @@ export function RealizedByMonth({ months, width = DEFAULT_WIDTH, height = DEFAUL
       {hovered && (
         <div
           data-testid="realized-tooltip"
-          className="pointer-events-none absolute top-0 z-10 rounded-md border border-strata-border bg-strata-raise px-2.5 py-1.5 font-mono text-[11px] text-strata-fg shadow-sm"
+          className="pointer-events-none absolute top-0 z-10 rounded-md border border-strata-border bg-strata-raise px-2.5 py-1.5 font-mono text-xs text-strata-fg shadow-sm"
           style={{ left: `${hoverLeftPct}%`, transform: hoverLeftPct > 55 ? "translateX(calc(-100% - 10px))" : "translateX(10px)" }}
         >
           <div className="mb-0.5 text-strata-dim">{monthLabel(hovered.month)}</div>

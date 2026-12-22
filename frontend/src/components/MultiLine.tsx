@@ -90,7 +90,7 @@ const BASELINE_COLOR = "#5e6878"; // a line, which needs 3:1 (not text's 4.5:1) 
 const AXIS_LABEL_COLOR = "#7a8494"; // strata-muted
 const END_LABEL_COLOR = "#8892a0"; // strata-dim
 const MARKER_RING = "#0e1116"; // strata-surface
-const LABEL_STYLE = { fontSize: 11, fontFamily: "var(--font-mono, monospace)" };
+const LABEL_STYLE = { fontSize: 12, fontFamily: "var(--font-mono, monospace)" };
 
 function defaultFormat(v: number): string {
   const abs = Math.abs(v);
@@ -444,7 +444,7 @@ export function MultiLine({
         {hoverPeriod !== null && hoverRows.length > 0 && (
           <div
             data-testid="multi-line-tooltip"
-            className="pointer-events-none absolute top-0 z-10 rounded-md border border-strata-border bg-strata-raise px-2.5 py-1.5 font-mono text-[10px] text-strata-fg shadow-sm"
+            className="pointer-events-none absolute top-0 z-10 rounded-md border border-strata-border bg-strata-raise px-2.5 py-1.5 font-mono text-xs text-strata-fg shadow-sm"
             style={{
               left: `${hoverLeftPct}%`,
               transform: hoverLeftPct > 55 ? "translateX(calc(-100% - 8px))" : "translateX(8px)",
@@ -468,7 +468,7 @@ export function MultiLine({
           {drawable.map((s) => (
             <div
               key={s.label}
-              className="flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-kicker text-strata-dim"
+              className="flex items-center gap-1.5 text-label text-strata-dim"
             >
               <span aria-hidden="true" className="inline-block h-1.5 w-3 rounded-sm" style={{ backgroundColor: s.color }} />
               {s.label}

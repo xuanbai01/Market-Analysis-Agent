@@ -58,12 +58,12 @@ function Tile({
 }) {
   return (
     <div data-testid={testId} className="rounded-md border border-strata-border bg-strata-surface p-4">
-      <p className="font-mono text-[10px] uppercase tracking-kicker text-strata-muted">{label}</p>
+      <p className="text-label text-strata-muted">{label}</p>
       <p data-testid="summary-value" className={`mt-1 text-2xl font-semibold leading-tight ${valueClass}`}>
         {value}
       </p>
       {children}
-      <p className="mt-1.5 font-mono text-[11px] text-strata-dim">{sub}</p>
+      <p className="mt-1.5 text-caption text-strata-dim">{sub}</p>
     </div>
   );
 }

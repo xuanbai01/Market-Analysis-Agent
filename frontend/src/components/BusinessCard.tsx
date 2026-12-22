@@ -52,7 +52,7 @@ export function BusinessCard({ ticker, section, sector = null, peers = [] }: Pro
   return (
     <section className="flex h-full flex-col rounded-md border border-strata-border bg-strata-surface p-5">
       <header className="mb-3 flex items-center justify-between">
-        <div className="font-mono text-[10px] uppercase tracking-kicker text-strata-balance">
+        <div className="text-label text-strata-balance">
           Business · {ticker}
         </div>
       </header>
@@ -69,7 +69,7 @@ export function BusinessCard({ ticker, section, sector = null, peers = [] }: Pro
           aria-expanded={expanded}
           aria-controls={`business-summary-${ticker}`}
           onClick={() => setExpanded((v) => !v)}
-          className="mt-1 self-start font-mono text-[11px] text-strata-highlight hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-strata-highlight"
+          className="mt-1 self-start text-xs text-strata-highlight hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-strata-highlight"
         >
           {expanded ? "Show less" : "Show more"}
         </button>
@@ -80,7 +80,7 @@ export function BusinessCard({ ticker, section, sector = null, peers = [] }: Pro
       {metaParts.length > 0 && (
         <div
           data-testid="business-meta"
-          className="mt-3 font-mono text-[11px] text-strata-dim"
+          className="mt-3 text-caption text-strata-dim"
         >
           {metaParts.join(" · ")}
         </div>
@@ -89,13 +89,13 @@ export function BusinessCard({ ticker, section, sector = null, peers = [] }: Pro
         <dl data-testid="business-peers" className="mt-4 space-y-2 border-t border-strata-line pt-3 text-xs">
           {sector && (
             <div className="flex gap-2">
-              <dt className="font-mono text-[10px] uppercase tracking-kicker text-strata-muted">Sector</dt>
+              <dt className="text-label text-strata-muted">Sector</dt>
               <dd className="text-strata-fg">{sectorLabel(sector)}</dd>
             </div>
           )}
           {peers.length > 0 && (
             <div>
-              <dt className="mb-1.5 font-mono text-[10px] uppercase tracking-kicker text-strata-muted">
+              <dt className="mb-1.5 text-label text-strata-muted">
                 Compared with
               </dt>
               <dd className="flex flex-wrap gap-1.5">
@@ -104,7 +104,7 @@ export function BusinessCard({ ticker, section, sector = null, peers = [] }: Pro
                     // The demo can't open an arbitrary ticker.
                     <span
                       key={peer}
-                      className="rounded border border-strata-border bg-strata-raise px-2 py-0.5 font-mono text-[11px] text-strata-fg"
+                      className="rounded border border-strata-border bg-strata-raise px-2 py-0.5 font-mono text-xs text-strata-fg"
                     >
                       {peer}
                     </span>
@@ -113,7 +113,7 @@ export function BusinessCard({ ticker, section, sector = null, peers = [] }: Pro
                     key={peer}
                     to={ROUTES.symbol(peer)}
                     title={`Open ${peer}`}
-                    className="rounded border border-strata-border bg-strata-raise px-2 py-0.5 font-mono text-[11px] text-strata-fg transition hover:border-strata-highlight/60 hover:text-strata-hi focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-strata-highlight"
+                    className="rounded border border-strata-border bg-strata-raise px-2 py-0.5 font-mono text-xs text-strata-fg transition hover:border-strata-highlight/60 hover:text-strata-hi focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-strata-highlight"
                   >
                     {peer}
                   </Link>

@@ -95,7 +95,7 @@ function Panel({ panel }: { panel: MacroPanelSpec }) {
         <span className="text-xs text-strata-fg">{panel.label}</span>
         <span className="font-mono text-base font-medium text-strata-hi">{formatMacroValue(panel.latest, unit)}</span>
       </div>
-      {change && <div className="mb-1 text-right font-mono text-[11px] text-strata-dim">{change}</div>}
+      {change && <div className="mb-1 text-right text-caption text-strata-dim">{change}</div>}
       <LineChart
         data={toChartData(panel.history)}
         width={280}
@@ -120,7 +120,7 @@ export function MacroPanel({ section }: Props) {
 
   return (
     <section className="flex h-full flex-col rounded-md border border-strata-border bg-strata-surface p-5">
-      <div className="mb-3 font-mono text-[10px] uppercase tracking-kicker text-strata-macro">
+      <div className="mb-3 text-label text-strata-macro">
         Macro · FRED
       </div>
 

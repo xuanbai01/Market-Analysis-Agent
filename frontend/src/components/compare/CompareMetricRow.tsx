@@ -84,7 +84,7 @@ function CellRow({ cell }: { cell: CompareMetricCell }) {
           style={{ width: `${widthA}%` }}
         />
       </div>
-      <div className="text-center font-mono text-[10px] uppercase tracking-kicker text-strata-dim">
+      <div className="text-center text-label text-strata-dim">
         {cell.label}
       </div>
       <div className="flex justify-start">
@@ -109,10 +109,10 @@ export function CompareMetricRow({ title, cells }: Props) {
   return (
     <section className="rounded-md border border-strata-border bg-strata-surface p-5">
       <div className="mb-4 flex items-center justify-between">
-        <div className="font-mono text-[10px] uppercase tracking-kicker text-strata-highlight">
+        <div className="text-label text-strata-highlight">
           {title}
         </div>
-        <div className="font-mono text-[10px] uppercase tracking-kicker text-strata-muted">
+        <div className="text-label text-strata-muted">
           {hint}
         </div>
       </div>

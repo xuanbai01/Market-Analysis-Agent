@@ -57,7 +57,7 @@ export function AnalystViewCard({ report }: Props) {
         data-testid="analyst-view-missing"
         className="mb-6 rounded-md border border-dashed border-strata-border px-5 py-3 text-xs text-strata-muted"
       >
-        <span className="font-mono uppercase tracking-kicker">Analyst view</span> · not in this
+        <span className="text-label">Analyst view</span> · not in this
         report yet. Use Regenerate above to add it.
       </section>
     );
@@ -97,17 +97,17 @@ export function AnalystViewCard({ report }: Props) {
       className="mb-6 rounded-md border border-strata-border bg-strata-surface p-5"
     >
       <header className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
-        <p className="font-mono text-[10px] uppercase tracking-kicker text-strata-highlight">
+        <p className="text-label text-strata-highlight">
           Analyst view · {report.symbol}
         </p>
         <div className="flex items-baseline gap-3">
-          <p className="hidden font-mono text-[10px] text-strata-muted sm:block">
+          <p className="hidden text-caption text-strata-muted sm:block">
             AI-written from this report&apos;s data · every point cites it
           </p>
           <button
             type="button"
             onClick={() => setOpen(allOpen ? new Set() : new Set(allKeys))}
-            className="font-mono text-[11px] text-strata-highlight hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-strata-highlight"
+            className="text-xs text-strata-highlight hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-strata-highlight"
           >
             {allOpen ? "Hide details" : "Show all details"}
           </button>
@@ -145,7 +145,7 @@ function PointList({ listKey, title, marker, points, report, open, onToggle }: P
   if (points.length === 0) return null;
   return (
     <div data-testid="analyst-view-list" data-list={title}>
-      <h3 className="mb-1 flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-kicker text-strata-muted">
+      <h3 className="mb-1 flex items-center gap-1.5 text-label text-strata-muted">
         <span aria-hidden="true">{marker}</span>
         {title}
       </h3>
@@ -215,7 +215,7 @@ function PointRow({
             </span>
             <span
               data-testid="key-figure-label"
-              className="max-w-[12rem] truncate font-mono text-[10px] leading-tight text-strata-muted"
+              className="max-w-[12rem] truncate text-caption leading-tight text-strata-muted"
             >
               {shortClaimName(key.claim.description)}
             </span>

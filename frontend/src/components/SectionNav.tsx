@@ -70,7 +70,7 @@ export function SectionNav({ refreshKey }: Props) {
                 aria-current={current ? "location" : undefined}
                 onClick={() => scrollToSection(item.anchor)}
                 className={[
-                  "whitespace-nowrap rounded-md px-2.5 py-1 font-mono text-[11px] transition-colors",
+                  "whitespace-nowrap rounded-md px-2.5 py-1 text-xs transition-colors",
                   "focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-strata-highlight",
                   current
                     ? "bg-strata-raise text-strata-hi"

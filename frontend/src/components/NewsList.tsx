@@ -73,10 +73,10 @@ export function NewsList({ section }: Props) {
   if (items.length === 0) {
     return (
       <section className="flex h-full flex-col rounded-md border border-strata-border bg-strata-surface p-5">
-        <div className="mb-3 font-mono text-[10px] uppercase tracking-kicker text-strata-earnings">
+        <div className="mb-3 text-label text-strata-earnings">
           News · last 7 days
         </div>
-        <div className="flex h-[120px] items-center justify-center font-mono text-[10px] uppercase tracking-kicker text-strata-muted">
+        <div className="flex h-[120px] items-center justify-center text-label text-strata-muted">
           No recent news
         </div>
       </section>
@@ -89,7 +89,7 @@ export function NewsList({ section }: Props) {
         data-testid="news-header"
         className="mb-3 flex items-center justify-between"
       >
-        <div className="font-mono text-[10px] uppercase tracking-kicker text-strata-earnings">
+        <div className="text-label text-strata-earnings">
           News · last 7 days · {items.length} item{items.length === 1 ? "" : "s"}
         </div>
       </header>
@@ -121,7 +121,7 @@ export function NewsList({ section }: Props) {
           <button
             type="button"
             onClick={() => setExpanded(true)}
-            className="font-mono text-[11px] uppercase tracking-kicker text-strata-dim transition hover:text-strata-fg"
+            className="text-label text-strata-dim transition hover:text-strata-fg"
           >
             View {hiddenCount} more
           </button>
@@ -132,7 +132,7 @@ export function NewsList({ section }: Props) {
           <button
             type="button"
             onClick={() => setExpanded(false)}
-            className="font-mono text-[11px] uppercase tracking-kicker text-strata-dim transition hover:text-strata-fg"
+            className="text-label text-strata-dim transition hover:text-strata-fg"
           >
             Show fewer
           </button>
@@ -156,7 +156,7 @@ function FilterPill({
       type="button"
       data-pill="news-filter"
       onClick={onClick}
-      className={`rounded-full px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-kicker transition ${
+      className={`rounded-full px-2.5 py-0.5 text-label transition ${
         active
           ? "bg-strata-highlight text-strata-canvas"
           : "bg-strata-raise text-strata-dim hover:text-strata-fg"
@@ -188,7 +188,7 @@ function NewsItemRow({ item }: { item: NewsItem }) {
         >
           {item.title}
         </a>
-        <div className="mt-0.5 flex items-center gap-2 font-mono text-[10px] uppercase tracking-kicker text-strata-muted">
+        <div className="mt-0.5 flex items-center gap-2 text-label text-strata-muted">
           <span>{item.sourceLabel}</span>
           <span aria-hidden>·</span>
           <span>{formatPublishedAt(item.publishedAt)}</span>

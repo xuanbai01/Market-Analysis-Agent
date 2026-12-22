@@ -43,7 +43,7 @@ export function LandingPage() {
   return (
     <div className="mx-auto max-w-4xl px-8 py-16">
       <header className="mb-12 text-center">
-        <p className="font-mono text-xs uppercase tracking-kicker text-strata-muted">
+        <p className="text-label text-strata-muted">
           Market Analysis Agent
         </p>
         <h1 className="mt-3 text-3xl font-semibold tracking-tight text-strata-hi">
@@ -70,9 +70,9 @@ export function LandingPage() {
             placeholder="NVDA · try AAPL, MSFT, JPM"
             value={symbol}
             onChange={(e) => setSymbol(e.target.value)}
-            className="flex-1 bg-transparent font-mono text-sm uppercase tracking-wide text-strata-hi placeholder-strata-muted focus:outline-none"
+            className="flex-1 bg-transparent text-label text-strata-hi placeholder-strata-muted focus:outline-none"
           />
-          <kbd className="rounded border border-strata-border px-1.5 py-0.5 font-mono text-[10px] text-strata-muted">
+          <kbd className="rounded border border-strata-border px-1.5 py-0.5 text-caption text-strata-muted">
             ⏎
           </kbd>
         </div>

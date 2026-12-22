@@ -69,7 +69,7 @@ export function ComparePriceChart({ a, b }: Props) {
 
   return (
     <section data-testid="compare-price-chart" className="rounded-md border border-strata-border bg-strata-surface p-5">
-      <div className="mb-3 font-mono text-[10px] uppercase tracking-kicker text-strata-highlight">
+      <div className="mb-3 text-label text-strata-highlight">
         Price · 3 months · % change from the first close
       </div>
       {series.length > 0 ? (
@@ -83,7 +83,7 @@ export function ComparePriceChart({ a, b }: Props) {
           ariaLabel={`${a} and ${b} price, % change over 3 months`}
         />
       ) : (
-        <div className="flex h-[200px] items-center justify-center font-mono text-[10px] uppercase tracking-kicker text-strata-muted">
+        <div className="flex h-[200px] items-center justify-center text-label text-strata-muted">
           {qa.isPending || qb.isPending ? "Loading…" : "No price data"}
         </div>
       )}

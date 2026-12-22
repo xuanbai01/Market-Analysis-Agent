@@ -21,21 +21,21 @@ const SMALL_SAMPLE = 10;
 function Stat({ testId, label, value, sub }: { testId: string; label: string; value: string; sub?: string }) {
   return (
     <div data-testid={testId}>
-      <dt className="font-mono text-[10px] uppercase tracking-kicker text-strata-muted">{label}</dt>
+      <dt className="text-label text-strata-muted">{label}</dt>
       <dd className="mt-0.5 text-lg font-semibold text-strata-hi">{value}</dd>
-      {sub && <dd className="font-mono text-[11px] text-strata-dim">{sub}</dd>}
+      {sub && <dd className="text-caption text-strata-dim">{sub}</dd>}
     </div>
   );
 }
 
 function Bar({ part, label, amount, share, color }: { part: "win" | "loss"; label: string; amount: string; share: number; color: string }) {
   return (
-    <div className="grid grid-cols-[6.5rem_1fr_4rem] items-center gap-2 font-mono text-[11px]">
+    <div className="grid grid-cols-[6.5rem_1fr_4rem] items-center gap-2 text-xs">
       <span className="text-strata-dim">{label}</span>
       <div className="h-2.5">
         <div data-testid="scorecard-bar" data-part={part} className="h-full rounded-r-full" style={{ width: `${share * 100}%`, background: color }} />
       </div>
-      <span className="text-right text-strata-hi">{amount}</span>
+      <span className="text-right font-mono text-strata-hi">{amount}</span>
     </div>
   );
 }
@@ -49,7 +49,7 @@ function Meter({ winRate, breakeven }: { winRate: number; breakeven: number }) {
   // and inside the panel at either end.
   const labelSide = markPct > 50 ? { right: `${100 - markPct}%` } : { left: `${markPct}%` };
   return (
-    <div className="font-mono text-[11px]">
+    <div className="text-xs">
       <div className="relative mb-1 h-4 text-strata-dim">
         <span data-testid="scorecard-breakeven-label" className="absolute whitespace-nowrap" style={labelSide}>
           break-even {Math.round(breakeven * 100)}%
@@ -88,8 +88,8 @@ export function Scorecard({ positions }: { positions: JournalPosition[] }) {
   const scale = sizes ? Math.max(averageWin, averageLoss) : 1;
   return (
     <section data-testid="scorecard" aria-label="Scorecard" className="mb-6 rounded-md border border-strata-border bg-strata-surface p-4">
-      <h2 className="font-mono text-[10px] uppercase tracking-kicker text-strata-muted">Scorecard</h2>
-      <p className="mb-3 font-mono text-[11px] text-strata-dim">
+      <h2 className="text-label text-strata-muted">Scorecard</h2>
+      <p className="mb-3 text-caption text-strata-dim">
         {card.count} position{card.count === 1 ? "" : "s"} closed in full
         {card.count < SMALL_SAMPLE ? ": few enough that one position moves these figures" : ""}
       </p>

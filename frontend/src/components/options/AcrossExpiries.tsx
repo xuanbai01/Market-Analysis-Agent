@@ -18,7 +18,7 @@ export function AcrossExpiries({ expiries, price }: { expiries: ExpirySummary[];
   const cell = "px-2 py-1 text-right";
   return (
     <div className={`overflow-x-auto ${SCROLL_FOCUS}`} {...scrollRegion("Each expiry")}>
-      <table data-testid="options-across" className="w-full font-mono text-[11px] tabular-nums">
+      <table data-testid="options-across" className="w-full font-mono text-xs tabular-nums">
         <thead className="text-strata-muted">
           <tr className="border-b border-strata-border">
             <th className="px-2 py-1 text-left">Expiry</th>

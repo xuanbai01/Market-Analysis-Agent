@@ -25,7 +25,7 @@ export function CompareMarginOverlay({ a, b }: Props) {
   return (
     <section className="rounded-md border border-strata-border bg-strata-surface p-5">
       <div className="mb-3 flex items-center justify-between">
-        <div className="font-mono text-[10px] uppercase tracking-kicker text-strata-quality">
+        <div className="text-label text-strata-quality">
           Operating margin by quarter · {quarters}Q
         </div>
       </div>

@@ -76,7 +76,7 @@ export function StrategyBuilder({ chain }: { chain: ExpiryChain }) {
             type="button"
             aria-pressed={t === template}
             onClick={() => pick(t)}
-            className={`rounded-md border px-2.5 py-1 font-mono text-[11px] ${
+            className={`rounded-md border px-2.5 py-1 text-caption ${
               t === template ? "border-strata-hi text-strata-hi" : "border-strata-border text-strata-dim hover:text-strata-hi"
             }`}
           >
@@ -103,7 +103,7 @@ export function StrategyBuilder({ chain }: { chain: ExpiryChain }) {
               <div>
                 <Summary mid={mid} natural={natural} />
                 {shown.pop === null && (
-                  <p data-testid="strategy-no-smile" className="mt-2 font-mono text-[10px] text-strata-muted">
+                  <p data-testid="strategy-no-smile" className="mt-2 text-caption text-strata-muted">
                     {chain.days <= 0 ? "This expiry has no time left, so no probability." : "No smile at this expiry, so no probability."}
                   </p>
                 )}
@@ -116,7 +116,7 @@ export function StrategyBuilder({ chain }: { chain: ExpiryChain }) {
         </>
       )}
 
-      <p data-testid="strategy-disclaimer" className="mt-4 font-mono text-[10px] text-strata-muted">
+      <p data-testid="strategy-disclaimer" className="mt-4 text-caption text-strata-muted">
         Per contract of {CONTRACT_SIZE} shares, before commissions. The probability is risk-neutral, from this expiry&apos;s
         smile, and counts only the price at expiry: what the market prices, not a forecast or an edge. Strikes start from
         a fixed rule (at the money, half a sigma and a sigma out); a template, not a recommendation. These are American
@@ -140,7 +140,7 @@ function LegsTable({
   const cell = "px-2 py-1 text-right";
   return (
     <div className={`overflow-x-auto ${SCROLL_FOCUS}`} {...scrollRegion("Strategy legs")}>
-      <table className="w-full font-mono text-[11px] tabular-nums">
+      <table className="w-full font-mono text-xs tabular-nums">
         <thead className="text-strata-muted">
           <tr className="border-b border-strata-border">
             <th className="px-2 py-1 text-left">Leg</th>
@@ -202,7 +202,7 @@ function Summary({ mid, natural }: { mid: Analysis | null; natural: Analysis | n
     ["Probability of profit", (a) => (a.pop === null ? dash : pct(a.pop, 0))],
   ];
   return (
-    <table data-testid="strategy-summary" className="w-full self-start font-mono text-[11px] tabular-nums">
+    <table data-testid="strategy-summary" className="w-full self-start font-mono text-xs tabular-nums">
       <thead className="text-strata-muted">
         <tr className="border-b border-strata-border">
           <th />

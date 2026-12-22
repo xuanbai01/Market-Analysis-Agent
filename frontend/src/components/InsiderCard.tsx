@@ -72,9 +72,9 @@ function people(count: number | null): string {
 function Tile({ label, value, sub }: { label: string; value: string; sub?: string }) {
   return (
     <div data-testid="insider-tile" className="rounded-md bg-strata-raise px-3 py-2">
-      <div className="font-mono text-[9px] uppercase tracking-kicker text-strata-muted">{label}</div>
+      <div className="text-label text-strata-muted">{label}</div>
       <div className="mt-0.5 font-mono text-lg text-strata-hi tabular">{value}</div>
-      {sub && <div className="font-mono text-[10px] text-strata-dim">{sub}</div>}
+      {sub && <div className="text-caption text-strata-dim">{sub}</div>}
     </div>
   );
 }
@@ -101,7 +101,7 @@ export function InsiderCard({ ticker, insiders: x }: Props) {
       data-testid="insider-card"
       className="flex h-full flex-col rounded-md border border-strata-border bg-strata-surface p-5"
     >
-      <header className="mb-4 font-mono text-[10px] uppercase tracking-kicker text-strata-peers">
+      <header className="mb-4 text-label text-strata-peers">
         Insider activity · {ticker} · last 6 months
       </header>
 
@@ -134,7 +134,7 @@ export function InsiderCard({ ticker, insiders: x }: Props) {
 
         {x.people.length > 0 && (
           <div>
-            <div className="mb-2 font-mono text-[10px] uppercase tracking-kicker text-strata-muted">Largest traders</div>
+            <div className="mb-2 text-label text-strata-muted">Largest traders</div>
             <ul className="space-y-2.5">
               {x.people.map((p) => (
                 <li key={`${p.name}-${p.role}`} data-testid="insider-person">
@@ -163,7 +163,7 @@ export function InsiderCard({ ticker, insiders: x }: Props) {
         )}
       </div>
 
-      <p data-testid="insider-note" className="mt-4 font-mono text-[10px] text-strata-muted">
+      <p data-testid="insider-note" className="mt-4 text-caption text-strata-muted">
         {x.filingCount > 0 && span ? `${x.filingCount} Form 4 filings, ${span}. ` : ""}
         Officers and directors, purchases and sales only; 10% holders shown apart.
       </p>

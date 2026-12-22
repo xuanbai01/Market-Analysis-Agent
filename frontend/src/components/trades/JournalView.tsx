@@ -58,7 +58,7 @@ function Detail({ position, byId, fills }: { position: JournalPosition; byId: Ma
       {to && <p className="text-strata-dim">Rolled into {positionName(to)}.</p>}
       {position.note && <p className="text-strata-dim">{position.note}</p>}
       {fills.length > 0 && (
-        <table className="w-full text-[11px]">
+        <table className="w-full text-xs">
           <tbody>
             {fills.map((t) => (
               <tr key={t.id} className="border-t border-strata-line">
@@ -112,13 +112,13 @@ export function JournalView({ journal, trades, underlying }: { journal: TradeJou
         <div className={`mb-6 grid gap-3 ${hasClosed && hasMonths ? "lg:grid-cols-3" : ""}`}>
           {hasClosed && (
             <div className={`rounded-md border border-strata-border bg-strata-surface p-4 ${hasMonths ? "lg:col-span-2" : ""}`}>
-              <h2 className="mb-2 font-mono text-[10px] uppercase tracking-kicker text-strata-muted">Each closed position and the running total</h2>
+              <h2 className="mb-2 text-label text-strata-muted">Each closed position and the running total</h2>
               <ClosedPositionsChart positions={scoped} />
             </div>
           )}
           {hasMonths && (
             <div className="rounded-md border border-strata-border bg-strata-surface p-4">
-              <h2 className="mb-2 font-mono text-[10px] uppercase tracking-kicker text-strata-muted">Realized P&amp;L by month closed</h2>
+              <h2 className="mb-2 text-label text-strata-muted">Realized P&amp;L by month closed</h2>
               <RealizedByMonth months={scope.months} />
             </div>
           )}
@@ -127,7 +127,7 @@ export function JournalView({ journal, trades, underlying }: { journal: TradeJou
       <WhatWorks positions={scoped} />
       <Habits positions={scoped} />
       <HeldToExpiry positions={journal.positions} underlying={underlying} />
-      <label className="mb-3 flex items-center gap-2 font-mono text-[11px] text-strata-dim">
+      <label className="mb-3 flex items-center gap-2 text-caption text-strata-dim">
         Show
         <select
           data-testid="journal-status-filter"
@@ -145,7 +145,7 @@ export function JournalView({ journal, trades, underlying }: { journal: TradeJou
       ) : (
         <div className={`overflow-x-auto rounded-md border border-strata-border bg-strata-surface ${SCROLL_FOCUS}`} {...scrollRegion("Positions")}>
           <table className="w-full min-w-[640px] font-mono text-xs">
-            <thead className="text-left text-[10px] uppercase tracking-kicker text-strata-muted">
+            <thead className="text-left text-label text-strata-muted">
               <tr>
                 <th className="px-3 py-2 font-normal">Opened</th>
                 <th className="px-3 py-2 font-normal">Position</th>

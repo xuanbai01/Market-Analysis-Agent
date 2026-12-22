@@ -52,7 +52,7 @@ function LensBody({ report }: { report: LensReport }) {
   return (
     <>
       <header className="mb-6">
-        <p className="font-mono text-[10px] uppercase tracking-kicker text-strata-highlight">
+        <p className="text-label text-strata-highlight">
           Lens · {report.companies.length} companies · CY{first}–CY{last}
         </p>
         <h1 className="mt-2 text-2xl font-semibold tracking-tight text-strata-hi">{report.title}</h1>
@@ -92,8 +92,8 @@ function Narrative({ report }: { report: LensReport }) {
   return (
     <section data-testid="lens-narrative" className="mb-6 rounded-md border border-strata-border bg-strata-surface p-5">
       <header className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
-        <p className="font-mono text-[10px] uppercase tracking-kicker text-strata-highlight">What the distribution shows</p>
-        <p className="font-mono text-[10px] text-strata-muted">AI-written from the computed figures · every point cites them</p>
+        <p className="text-label text-strata-highlight">What the distribution shows</p>
+        <p className="text-caption text-strata-muted">AI-written from the computed figures · every point cites them</p>
       </header>
       <p className="text-lg font-medium leading-snug text-strata-hi">{narrative.headline}</p>
       <CitedPoints points={narrative.points} facts={report.facts} evidenceTestId="lens-evidence" />
@@ -104,7 +104,7 @@ function Narrative({ report }: { report: LensReport }) {
 function Panel({ title, legend, children }: { title: string; legend: ReactNode; children: ReactNode }) {
   return (
     <section className="mb-6 rounded-md border border-strata-border bg-strata-surface p-5">
-      <h2 className="mb-2 font-mono text-[10px] uppercase tracking-kicker text-strata-muted">{title}</h2>
+      <h2 className="mb-2 text-label text-strata-muted">{title}</h2>
       {legend}
       <div className="mt-3">{children}</div>
     </section>
@@ -113,7 +113,7 @@ function Panel({ title, legend, children }: { title: string; legend: ReactNode; 
 
 function Legend({ report, withSummary = false }: { report: LensReport; withSummary?: boolean }) {
   return (
-    <ul className="flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-[10px] text-strata-dim" aria-label="Legend">
+    <ul className="flex flex-wrap items-center gap-x-4 gap-y-1 text-caption text-strata-dim" aria-label="Legend">
       {report.companies.map((c, index) => (
         <li key={c.ticker} className="flex items-center gap-1.5">
           <span className="h-2 w-2 rounded-full" style={{ background: companyColor(index) }} aria-hidden="true" />
@@ -142,13 +142,13 @@ function LatestTable({ report }: { report: LensReport }) {
   const byTicker = new Map(report.companies.map((c) => [c.ticker, c]));
   return (
     <section className="rounded-md border border-strata-border bg-strata-surface p-5">
-      <h2 className="mb-3 font-mono text-[10px] uppercase tracking-kicker text-strata-muted">
+      <h2 className="mb-3 text-label text-strata-muted">
         CY{last}, company by company
       </h2>
       <div className={`overflow-x-auto ${SCROLL_FOCUS}`} {...scrollRegion("Latest year by company")}>
         <table className="w-full min-w-[34rem] text-sm" data-testid="lens-table">
           <thead>
-            <tr className="text-left font-mono text-[10px] uppercase tracking-kicker text-strata-muted">
+            <tr className="text-left text-label text-strata-muted">
               <th className="pb-2 font-normal">Company</th>
               <th className="pb-2 text-right font-normal">{report.metric.label}</th>
               <th className="pb-2 text-right font-normal">{report.metric.label} ÷ revenue</th>

@@ -127,7 +127,7 @@ export function SidebarShell(props: SidebarShellProps) {
           {layout.label && (
             <>
               <span className={`${layout.label} flex-1 text-left`}>Search</span>
-              <kbd className={`${layout.label} rounded border border-strata-border px-1.5 font-mono text-[10px] leading-4 text-strata-muted`}>
+              <kbd className={`${layout.label} rounded border border-strata-border px-1.5 text-caption leading-4 text-strata-muted`}>
                 {searchShortcut}
               </kbd>
             </>
@@ -209,7 +209,7 @@ export function SidebarShell(props: SidebarShellProps) {
                 type="button"
                 onClick={onClearRecent}
                 aria-label="Clear recent tickers"
-                className="rounded px-1 font-mono text-[10px] uppercase tracking-kicker text-strata-muted transition hover:text-strata-fg focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-strata-highlight"
+                className="rounded px-1 text-label text-strata-muted transition hover:text-strata-fg focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-strata-highlight"
               >
                 Clear
               </button>
@@ -309,7 +309,7 @@ function NavItem({ to, label, ariaLabel, detail, icon, active, collapsed }: NavI
         <span className={`${layout.labelRow} min-w-0 flex-1 items-baseline justify-between gap-2`}>
           <span>{label}</span>
           {detail && (
-            <span className="truncate font-mono text-[10px] text-strata-muted">{detail}</span>
+            <span className="truncate text-xs text-strata-muted">{detail}</span>
           )}
         </span>
       )}
@@ -359,7 +359,7 @@ function TickerSection({
         </span>
         {layout.label && (
           <>
-            <h2 className="hidden flex-1 font-mono text-[10px] uppercase tracking-kicker text-strata-muted md:block">
+            <h2 className="hidden flex-1 text-label text-strata-muted md:block">
               {title}
             </h2>
             {headerAction && <span className="hidden md:block">{headerAction}</span>}
@@ -380,7 +380,7 @@ function TickerSection({
                   className={[
                     "flex h-8 w-full items-center rounded-md px-2.5 font-mono transition-colors",
                     "focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-strata-highlight",
-                    collapsed ? "justify-center text-[11px]" : "justify-center text-[11px] md:justify-start md:text-[13px]",
+                    collapsed ? "justify-center text-xs" : "justify-center text-xs md:justify-start md:text-[13px]",
                     active
                       ? "bg-strata-raise text-strata-hi"
                       : "text-strata-dim hover:bg-strata-raise hover:text-strata-fg",

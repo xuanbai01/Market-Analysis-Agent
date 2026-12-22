@@ -61,12 +61,12 @@ function Loaded({ symbol, ownerKey }: { symbol: string; ownerKey: string }) {
           data-testid="options-whole-chain-read"
           onClick={() => (asked ? void query.refetch() : setAsked(true))}
           disabled={query.isFetching}
-          className="rounded border border-strata-border px-2 py-1 font-mono text-[11px] text-strata-dim hover:text-strata-hi disabled:opacity-50"
+          className="rounded border border-strata-border px-2 py-1 text-caption text-strata-dim hover:text-strata-hi disabled:opacity-50"
         >
           {query.isFetching ? "Reading every expiry…" : whole ? "Read again" : "Read every expiry from tastytrade"}
         </button>
         {!asked && (
-          <span className="font-mono text-[10px] text-strata-muted">
+          <span className="text-caption text-strata-muted">
             Four months of expiries, strikes within 15% of the price, at live quotes: a few seconds.
           </span>
         )}
@@ -94,14 +94,14 @@ function Body({ whole }: { whole: WholeChain }) {
         </p>
       )}
       <ExposureChart positioning={whole.positioning} field="gex" price={whole.spot} testId="options-whole-chain-gex" />
-      <p className="mt-1 mb-4 font-mono text-[10px] text-strata-muted">{whole.positioning.assumption}</p>
+      <p className="mt-1 mb-4 text-caption text-strata-muted">{whole.positioning.assumption}</p>
       <AcrossExpiries expiries={whole.expiries} price={whole.spot} />
       {notes.map((note) => (
-        <p key={note} className="mt-2 font-mono text-[10px] text-strata-muted">
+        <p key={note} className="mt-2 text-caption text-strata-muted">
           {note}
         </p>
       ))}
-      <p data-testid="options-whole-chain-source" className="mt-2 font-mono text-[10px] text-strata-muted">
+      <p data-testid="options-whole-chain-source" className="mt-2 text-caption text-strata-muted">
         Live · tastytrade · read {new Date(whole.as_of).toLocaleTimeString()} · {whole.options_quoted.toLocaleString("en-US")}{" "}
         contracts · shown to you only, never stored
       </p>

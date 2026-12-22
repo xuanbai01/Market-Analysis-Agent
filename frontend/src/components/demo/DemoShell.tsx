@@ -25,7 +25,7 @@ export default function DemoShell() {
           <Link to={ROUTES.demo} className="text-sm font-semibold text-strata-hi">
             Market Analysis Agent
           </Link>
-          <span className="rounded border border-strata-border px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-kicker text-strata-dim">
+          <span className="rounded border border-strata-border px-1.5 py-0.5 text-label text-strata-dim">
             Read-only demo
           </span>
           <nav aria-label="Demo tickers" className="flex flex-wrap items-center gap-1.5">
@@ -34,7 +34,7 @@ export default function DemoShell() {
                 key={symbol}
                 to={ROUTES.demoSymbol(symbol)}
                 className={({ isActive }) =>
-                  `rounded px-2 py-0.5 font-mono text-[11px] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-strata-highlight ${
+                  `rounded px-2 py-0.5 font-mono text-xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-strata-highlight ${
                     isActive ? "bg-strata-raise text-strata-hi" : "text-strata-dim hover:text-strata-hi"
                   }`
                 }
@@ -45,7 +45,7 @@ export default function DemoShell() {
           </nav>
           <Link
             to={ROUTES.login}
-            className="ml-auto font-mono text-[11px] text-strata-highlight hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-strata-highlight"
+            className="ml-auto text-xs text-strata-highlight hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-strata-highlight"
           >
             Sign in
           </Link>

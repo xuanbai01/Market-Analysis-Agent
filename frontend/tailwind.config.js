@@ -50,9 +50,14 @@ export default {
         sans: ['Inter', 'system-ui', 'sans-serif'],
         mono: ['"JetBrains Mono"', 'ui-monospace', 'monospace'],
       },
-      letterSpacing: {
-        // Used for category labels (eyebrows) per the design system.
-        kicker: "0.18em",
+      // The small end of the type scale. Nothing is drawn under 12 px, chart
+      // text included (the browser tests check it). Until 2026-12 labels were
+      // 10 px spaced capitals in JetBrains Mono and captions 10-11 px mono.
+      fontSize: {
+        // A tile's or panel's name, in sentence case.
+        label: ["12px", { lineHeight: "16px", fontWeight: "500" }],
+        // The words under or beside a figure, in Inter.
+        caption: ["13px", { lineHeight: "18px" }],
       },
     },
   },

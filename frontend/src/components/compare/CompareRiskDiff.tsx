@@ -46,7 +46,7 @@ function Side({ payload, scale, side }: { payload: SidePayload; scale: number; s
         <AggregateBars bars={payload.aggregates} />
       ) : null}
       {payload.aggregates && (
-        <p className="mt-2 font-mono text-[11px] text-strata-dim">
+        <p className="mt-2 text-caption text-strata-dim">
           {payload.aggregates.added} added · {payload.aggregates.removed} dropped · {payload.aggregates.kept} kept
         </p>
       )}
@@ -63,7 +63,7 @@ export function CompareRiskDiff({ a, b }: Props) {
 
   return (
     <section className="rounded-md border border-strata-border bg-strata-surface p-5">
-      <div className="mb-3 font-mono text-[10px] uppercase tracking-kicker text-strata-risk">
+      <div className="mb-3 text-label text-strata-risk">
         10-K risk factors · vs prior year · one scale for both
       </div>
       <div className="grid grid-cols-1 gap-8 md:grid-cols-2">

@@ -44,9 +44,9 @@ export function WhatWorks({ positions }: { positions: JournalPosition[] }) {
   const largest = Math.max(...groups.map((g) => Math.abs(g.total)));
   return (
     <section data-testid="what-works" aria-label="What works" className="mb-6 rounded-md border border-strata-border bg-strata-surface p-4">
-      <h2 className="font-mono text-[10px] uppercase tracking-kicker text-strata-muted">What works</h2>
-      <p className="mb-3 font-mono text-[11px] text-strata-dim">Positions closed in full, grouped one way at a time</p>
-      <div role="tablist" aria-label="Group by" className="mb-3 flex flex-wrap gap-1 font-mono text-[11px]">
+      <h2 className="text-label text-strata-muted">What works</h2>
+      <p className="mb-3 text-caption text-strata-dim">Positions closed in full, grouped one way at a time</p>
+      <div role="tablist" aria-label="Group by" className="mb-3 flex flex-wrap gap-1 text-xs">
         {dimensions.map((d) => (
           <button
             key={d.id}
@@ -65,7 +65,7 @@ export function WhatWorks({ positions }: { positions: JournalPosition[] }) {
       </p>
       <div className={`overflow-x-auto ${SCROLL_FOCUS}`} {...scrollRegion("What works, by group")}>
         <table className="w-full min-w-[560px] font-mono text-xs">
-          <thead className="text-left text-[10px] uppercase tracking-kicker text-strata-muted">
+          <thead className="text-left text-label text-strata-muted">
             <tr>
               <th className="py-1.5 pr-3 font-normal">Group</th>
               <th className="py-1.5 pr-3 text-right font-normal">Positions</th>
@@ -82,7 +82,7 @@ export function WhatWorks({ positions }: { positions: JournalPosition[] }) {
               <tr key={g.label} data-testid="group-row" className={`border-t border-strata-line ${g.small ? "text-strata-dim" : "text-strata-fg"}`}>
                 <td className="py-1.5 pr-3">
                   <span data-testid="group-label">{g.label}</span>
-                  {g.small && <span className="ml-2 text-[10px] text-strata-muted">small sample</span>}
+                  {g.small && <span className="ml-2 text-caption text-strata-muted">small sample</span>}
                 </td>
                 <td className="py-1.5 pr-3 text-right">{g.count}</td>
                 <td className="py-1.5 pr-3 text-right">{Math.round(g.winRate * 100)}%</td>

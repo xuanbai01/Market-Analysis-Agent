@@ -88,14 +88,14 @@ function Trades({ ownerKey }: { ownerKey: string }) {
             type="button"
             onClick={() => void download()}
             disabled={downloading}
-            className="rounded border border-strata-border px-2 py-1 font-mono text-[11px] text-strata-dim hover:text-strata-hi disabled:opacity-50"
+            className="rounded border border-strata-border px-2 py-1 text-caption text-strata-dim hover:text-strata-hi disabled:opacity-50"
           >
             {downloading ? "Preparing…" : "Download CSV"}
           </button>
         )}
       </div>
       {query.data && (
-        <p data-testid="trades-status" className="mb-4 font-mono text-[11px] text-strata-muted">
+        <p data-testid="trades-status" className="mb-4 text-caption text-strata-muted">
           {query.data.trades.length} trades · a copy stored encrypted, read from tastytrade
           {!query.data.synced && (
             <span className="ml-2 text-strata-neg">not updated this visit: {query.data.reason ?? "tastytrade didn't answer"}</span>
@@ -121,7 +121,7 @@ function Trades({ ownerKey }: { ownerKey: string }) {
         </p>
       )}
       {trades.length > 0 && (
-        <div role="tablist" className="mb-4 flex gap-1 border-b border-strata-border font-mono text-[11px]">
+        <div role="tablist" className="mb-4 flex gap-1 border-b border-strata-border font-mono text-xs">
           {TABS.map((t) => (
             <button
               key={t.id}
@@ -138,7 +138,7 @@ function Trades({ ownerKey }: { ownerKey: string }) {
         </div>
       )}
       {underlyings.length > 1 && (
-        <label className="mb-3 flex items-center gap-2 font-mono text-[11px] text-strata-dim">
+        <label className="mb-3 flex items-center gap-2 text-caption text-strata-dim">
           Underlying
           <select
             data-testid="trades-underlying-filter"
@@ -159,7 +159,7 @@ function Trades({ ownerKey }: { ownerKey: string }) {
       {tab === "transactions" && shown.length > 0 && (
         <div className={`overflow-x-auto rounded-md border border-strata-border bg-strata-surface ${SCROLL_FOCUS}`} {...scrollRegion("Transactions")}>
           <table className="w-full min-w-[720px] font-mono text-xs" data-testid="trades-table">
-            <thead className="text-left text-[10px] uppercase tracking-kicker text-strata-muted">
+            <thead className="text-left text-label text-strata-muted">
               <tr>
                 <th className="px-3 py-2 font-normal">When</th>
                 <th className="px-3 py-2 font-normal">Action</th>

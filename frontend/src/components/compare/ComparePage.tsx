@@ -146,7 +146,7 @@ function ComparePageBody({ reportA, reportB, onSwap }: BodyProps) {
     >
       <div className="mb-6 flex items-center justify-between">
         <div>
-          <div className="font-mono text-[10px] uppercase tracking-kicker text-strata-muted">
+          <div className="text-label text-strata-muted">
             Compare
           </div>
           <div className="text-xs text-strata-dim">two tickers, side by side</div>

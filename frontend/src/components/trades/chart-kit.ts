@@ -17,7 +17,7 @@ export const AXIS_TEXT = "#7a8494"; // strata-muted
 export const ZERO_LINE = "#5e6878"; // a line: 3:1 or more on canvas, surface and raise
 export const SURFACE = "#0e1116"; // strata-surface: the ring around a marker
 export const INK = "#e6e9ef"; // strata-fg: a direct label
-export const LABEL_STYLE = { fontSize: 11, fontFamily: "var(--font-mono, monospace)" };
+export const LABEL_STYLE = { fontSize: 12, fontFamily: "var(--font-mono, monospace)" };
 export const CHAR_W = 6.7; // ~11 px mono glyph
 const RADIUS = 4;
 

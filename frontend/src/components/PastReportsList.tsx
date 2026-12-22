@@ -29,7 +29,7 @@ export function PastReportsList({
 }: Props) {
   return (
     <aside className="space-y-2">
-      <h3 className="px-1 text-xs font-medium uppercase tracking-kicker text-strata-muted">
+      <h3 className="px-1 text-label text-strata-muted">
         Recent reports
       </h3>
 

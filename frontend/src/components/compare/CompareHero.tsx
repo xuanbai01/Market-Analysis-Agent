@@ -70,7 +70,7 @@ function CompareHeroColumn({ side, hero, signals }: CompareHeroColumnProps) {
     >
       <div className="mb-2 flex items-start justify-between">
         <div>
-          <div className="flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-kicker text-strata-highlight">
+          <div className="flex items-center gap-1.5 text-label text-strata-highlight">
             <span aria-hidden="true" className="inline-block h-2 w-2 rounded-sm" style={{ backgroundColor: accent }} />
             {hero.symbol}
             {hero.sector && (
@@ -108,7 +108,7 @@ function CompareHeroColumn({ side, hero, signals }: CompareHeroColumnProps) {
       </div>
 
       {hero.marketCap && (
-        <div className="mt-1 font-mono text-xs uppercase tracking-wide text-strata-dim">
+        <div className="mt-1 text-label text-strata-dim">
           MCAP {formatClaimValue(hero.marketCap)}
         </div>
       )}
@@ -126,7 +126,7 @@ export function CompareHero({ a, b, signalsA, signalsB }: Props) {
           stacked mobile to avoid a floating glyph mid-page. */}
       <div
         aria-hidden
-        className="pointer-events-none absolute left-1/2 top-1/2 hidden -translate-x-1/2 -translate-y-1/2 rounded-full border border-strata-border bg-strata-surface px-2 py-1 font-mono text-[10px] uppercase tracking-kicker text-strata-dim lg:block"
+        className="pointer-events-none absolute left-1/2 top-1/2 hidden -translate-x-1/2 -translate-y-1/2 rounded-full border border-strata-border bg-strata-surface px-2 py-1 text-label text-strata-dim lg:block"
       >
         vs
       </div>

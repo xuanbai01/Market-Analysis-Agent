@@ -59,7 +59,7 @@ function LegsTable({ legs, now }: { legs: PositionLeg[]; now: Date }) {
   return (
     <div className={`overflow-x-auto ${SCROLL_FOCUS}`} {...scrollRegion("Legs")}>
       <table className="mb-3 w-full min-w-[520px] font-mono text-xs" data-testid="position-legs">
-        <thead className="text-left text-[10px] uppercase tracking-kicker text-strata-muted">
+        <thead className="text-left text-label text-strata-muted">
           <tr>
             <th className="py-1 pr-3 font-normal">Position</th>
             <th className="py-1 pr-3 text-right font-normal">Opened at</th>
@@ -94,7 +94,7 @@ function Slider({ label, value, min, max, step, onChange, format }: {
   label: string; value: number; min: number; max: number; step: number; onChange: (v: number) => void; format: (v: number) => string;
 }) {
   return (
-    <label className="flex min-w-[9rem] flex-1 flex-col gap-1 font-mono text-[11px] text-strata-dim">
+    <label className="flex min-w-[9rem] flex-1 flex-col gap-1 text-caption text-strata-dim">
       <span>
         {label}: <span className="text-strata-hi">{format(value)}</span>
       </span>
@@ -230,7 +230,7 @@ export function PositionGroupCard({
               {quotes.missing ? `${quotes.label} · a leg has none` : quotes.label}
             </Badge>
             {hasOptions && (
-              <Link to={ROUTES.options(group.symbol)} className="ml-1 font-mono text-[11px] text-strata-highlight hover:underline">
+              <Link to={ROUTES.options(group.symbol)} className="ml-1 text-xs text-strata-highlight hover:underline">
                 {group.symbol} options →
               </Link>
             )}
@@ -246,7 +246,7 @@ export function PositionGroupCard({
             <>
               <PositionPayoffChart group={group} market={market} scenario={scenario} sigma={sigma} marks={marks} />
               {marks.length > 0 && positioning && (
-                <p className="mt-1 font-mono text-[10px] text-strata-dim" data-testid="position-marks-note">
+                <p className="mt-1 text-caption text-strata-dim" data-testid="position-marks-note">
                   Max pain and the gamma walls come from open interest
                   <InfoTip label="the walls" text={positioning.assumption} testId="position-walls-info" />
                 </p>
@@ -285,7 +285,7 @@ export function PositionGroupCard({
       </div>
 
       <details className="mt-4 border-t border-strata-line pt-3" data-testid="position-details">
-        <summary className="cursor-pointer font-mono text-[11px] text-strata-dim hover:text-strata-hi">Legs, quotes and the figures in words</summary>
+        <summary className="cursor-pointer text-caption text-strata-dim hover:text-strata-hi">Legs, quotes and the figures in words</summary>
         <div className="mt-3 space-y-2">
           <LegsTable legs={group.legs} now={now} />
           <p className="text-sm leading-relaxed text-strata-fg" data-testid="position-group-summary">

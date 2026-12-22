@@ -65,7 +65,7 @@ const LONG_SPAN_DAYS = 183;
 /** "2024-04": a monthly observation, so the tooltip names no day. */
 const MONTHLY_PERIOD = /^\d{4}-\d{2}$/;
 const DAY_MS = 86_400_000;
-const LABEL_STYLE = { fontSize: 11, fontFamily: "var(--font-mono, monospace)" };
+const LABEL_STYLE = { fontSize: 12, fontFamily: "var(--font-mono, monospace)" };
 
 const AXIS_LABEL_COLOR = "#7a8494"; // strata-muted
 const HOVER_GUIDE_COLOR = "rgb(122, 132, 148)"; // strata-dim
@@ -343,10 +343,8 @@ export function LineChart({
               y={14}
               fill="rgb(170, 180, 196)"
               style={{
-                fontSize: 10,
+                fontSize: 12,
                 fontFamily: "var(--font-mono, monospace)",
-                textTransform: "uppercase",
-                letterSpacing: "0.04em",
               }}
             >
               {formatDate(hoverData.ts, MONTHLY_PERIOD.test(hoverData.ts) ? "month" : "full")}

@@ -19,9 +19,12 @@ import { NarrativeStrip } from "./NarrativeStrip";
  *  million in full ("$250000"), beside millions in short. */
 function usd(v: number): string {
   const abs = Math.abs(v);
-  if (abs >= 1_000 && abs < 1_000_000) {
+  const sign = v < 0 ? "-" : "";
+  // From $999,500 the thousands would round to "1000K": millions instead.
+  if (abs >= 999_500 && abs < 1_000_000) return `${sign}$${(abs / 1_000_000).toFixed(2).replace(/\.00$/, "")}M`;
+  if (abs >= 1_000 && abs < 999_500) {
     const thousands = (abs / 1_000).toFixed(abs < 10_000 ? 1 : 0).replace(/\.0$/, "");
-    return `${v < 0 ? "-" : ""}$${thousands}K`;
+    return `${sign}$${thousands}K`;
   }
   return formatClaimValue(v, "usd").replace(/\.00(?=$|[KMBT])/, "");
 }

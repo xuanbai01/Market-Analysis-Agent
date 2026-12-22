@@ -53,6 +53,19 @@ describe("InsiderCard", () => {
     expect(screen.getByTestId("insider-person")).toHaveTextContent("bought $250K");
   });
 
+  it("rolls a figure that rounds to a thousand thousands over into millions", () => {
+    const at = (bought: number) => {
+      const { unmount } = render(<InsiderCard ticker="ACME" insiders={{ ...BASE, bought, buyers: 1 }} />);
+      const shown = screen.getAllByTestId("insider-tile")[0].textContent ?? "";
+      unmount();
+      return shown;
+    };
+    expect(at(999_950)).toContain("$1M");
+    expect(at(999_950)).not.toContain("1000K");
+    expect(at(1_500)).toContain("$1.5K");
+    expect(at(900)).toContain("$900");
+  });
+
   it("shows bought, sold, plan share and routine filings as tiles", () => {
     render(<InsiderCard ticker="NVDA" insiders={BASE} />);
     const tiles = screen.getAllByTestId("insider-tile").map((t) => t.textContent);

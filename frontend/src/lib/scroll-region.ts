@@ -18,7 +18,10 @@ export function scrollRegion(label: string) {
   return { role: "group", "aria-label": label, tabIndex: 0, [MARK]: "" } as const;
 }
 
-export const SCROLL_FOCUS = "focus:outline-none focus-visible:ring-1 focus-visible:ring-strata-highlight";
+// `relative` too: a box positioned absolutely inside (a screen-reader-only
+// label, say) is clipped by the scroll box only when the box is its containing
+// block. Until 2026-12-22 one in the journal's table widened a phone's page to 601 px.
+export const SCROLL_FOCUS = "relative focus:outline-none focus-visible:ring-1 focus-visible:ring-strata-highlight";
 
 /** More to show than fits, sideways or down; a pixel of rounding isn't. */
 function scrolls(box: Element): boolean {

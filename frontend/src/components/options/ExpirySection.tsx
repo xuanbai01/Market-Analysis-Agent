@@ -123,13 +123,13 @@ export function ExpirySection({ symbol, listed, initial, spot, quotedAt, skew25 
     <>
       <Panel title="One expiry" info="Pick an expiry to see its smile, its open interest by strike and the chain near the money.">
         <div data-testid="options-expiry-section">
-          <label className="mb-4 flex items-center gap-2 text-caption text-strata-dim">
+          <label className="mb-4 flex flex-wrap items-center gap-2 text-caption text-strata-dim">
             Expiry
             <select
               data-testid="options-expiry-select"
               value={expiry}
               onChange={(e) => setPicked(e.target.value)}
-              className="rounded-md border border-strata-border bg-strata-canvas px-2 py-1 text-strata-fg"
+              className="max-w-full rounded-md border border-strata-border bg-strata-canvas px-2 py-1 text-strata-fg"
             >
               {listed.map((d) => (
                 <option key={d} value={d}>

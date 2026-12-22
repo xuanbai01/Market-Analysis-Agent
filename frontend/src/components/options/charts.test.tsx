@@ -123,7 +123,8 @@ describe("EarningsMoves", () => {
     render(<EarningsMoves earnings={EARNINGS} />);
     const values = screen.getAllByTestId("options-earnings-value");
     expect(values).toHaveLength(8);
-    expect(values[0].textContent).toMatch(/^[+−-]?\d+\.\d%$/);
+    // Signed both ways: a gain with "+", a drop with "-".
+    EARNINGS.past.forEach((m, i) => expect(values[i].textContent).toMatch(m.move > 0 ? /^\+\d+\.\d%$/ : /^-\d+\.\d%$/));
   });
 
   it("says why there's no implied move, and still shows the past ones", () => {

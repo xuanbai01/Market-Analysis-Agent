@@ -140,7 +140,11 @@ export async function expectHealthy(page: Page, watch: Watch): Promise<void> {
   await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
   expect(watch.unmocked, "calls no fixture answered").toEqual([]);
   expect(watch.errors, "uncaught errors and console errors").toEqual([]);
-  const width = await page.evaluate(() => [document.documentElement.scrollWidth, window.innerWidth]);
+  // The layout width, not window.innerWidth: on an emulated phone Chrome zooms
+  // out to fit a page that overflows, and innerWidth grows with it, so until
+  // 2026-12-22 this compared the page with itself and passed (the options page
+  // was 459 px wide on a 412 px phone).
+  const width = await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]);
   expect(width[0], "the page is wider than the screen").toBeLessThanOrEqual(width[1]);
   const axe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
   const serious = axe.violations

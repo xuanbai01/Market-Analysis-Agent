@@ -81,7 +81,7 @@ const MAX_ALL_X_LABELS = 8;
 const THINNED_X_LABELS = 5;
 const MAX_MARKED_PERIODS = 12;
 const END_LABEL_GAP = 13;
-const CHAR_W = 6.7; // ~11 px mono glyph width in viewBox units
+const CHAR_W = 7.2; // a 12 px JetBrains Mono glyph (0.6 em), in viewBox units
 const PAD_TOP = 10;
 const PAD_BOTTOM = 22;
 

@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
+import { CHAR_W } from "./chart-kit";
 import { RealizedByMonth } from "./RealizedByMonth";
 
 const MONTHS = [
@@ -26,14 +27,14 @@ describe("RealizedByMonth", () => {
   });
 
   it("keeps the end months' names inside a narrow chart", () => {
-    render(<RealizedByMonth months={MONTHS} width={160} />);
+    render(<RealizedByMonth months={MONTHS} width={200} />);
     const labels = screen.getAllByTestId("realized-month");
     expect(labels.map((t) => t.textContent)).toEqual(["Sep 2026", "Nov 2026"]);
     for (const t of labels) {
-      const half = ((t.textContent ?? "").length * 6.7) / 2;
+      const half = ((t.textContent ?? "").length * CHAR_W) / 2;
       const x = Number(t.getAttribute("x"));
       expect(x - half).toBeGreaterThanOrEqual(0);
-      expect(x + half).toBeLessThanOrEqual(160);
+      expect(x + half).toBeLessThanOrEqual(200);
     }
   });
 

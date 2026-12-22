@@ -127,7 +127,7 @@ export function SidebarShell(props: SidebarShellProps) {
           {layout.label && (
             <>
               <span className={`${layout.label} flex-1 text-left`}>Search</span>
-              <kbd className={`${layout.label} rounded border border-strata-border px-1.5 text-caption leading-4 text-strata-muted`}>
+              <kbd className={`${layout.label} rounded border border-strata-border px-1.5 font-mono text-xs leading-4 text-strata-muted`}>
                 {searchShortcut}
               </kbd>
             </>

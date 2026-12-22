@@ -110,7 +110,7 @@ const DEFAULT_WIDTH = 500;
 const DEFAULT_HEIGHT = 300;
 const PADDING_TOP = 8;
 const PADDING_BOTTOM = 28;
-const PADDING_LEFT = 48;
+const PADDING_LEFT = 56;
 const PADDING_RIGHT = 16;
 
 const PEER_FILL = "rgb(105, 113, 130)"; // strata-muted-ish

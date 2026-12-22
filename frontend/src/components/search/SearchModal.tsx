@@ -136,9 +136,9 @@ export function SearchModal({ isOpen, onClose, onSelect }: Props) {
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={handleKeyDown}
             aria-label="Ticker search input"
-            className="flex-1 bg-transparent text-label text-strata-hi placeholder-strata-muted focus:outline-none"
+            className="flex-1 bg-transparent font-mono text-sm uppercase tracking-wide text-strata-hi placeholder-strata-muted focus:outline-none"
           />
-          <kbd className="rounded border border-strata-border px-1.5 py-0.5 text-caption text-strata-muted">
+          <kbd className="rounded border border-strata-border px-1.5 py-0.5 font-mono text-xs text-strata-muted">
             Esc
           </kbd>
         </div>

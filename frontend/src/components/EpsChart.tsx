@@ -33,7 +33,7 @@ const DEFAULT_HEIGHT = 190;
 const PAD_TOP = 10;
 const PAD_BOTTOM = 22;
 const PAD_RIGHT = 12;
-const CHAR_W = 6.7; // ~11 px mono glyph in px
+const CHAR_W = 7.2; // a 12 px JetBrains Mono glyph (0.6 em), in px
 const DOT_R = 4.5;
 
 const POS = "#5fbf8a"; // strata-pos

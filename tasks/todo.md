@@ -8,6 +8,19 @@ Active sprint for the Market Analysis Agent.
 >
 > **Surface shape:** [ADR 0005](../docs/adr/0005-symbol-centric-dashboard.md) — pivot from "click Generate → static report" to **symbol-centric dashboard** (`/symbol/:ticker`) with adaptive layouts. Same backend; new frontend architecture.
 
+## In progress: readability (2026-12-22)
+
+The owner: "the overall picture of the dashboard is good, but the detail and the readability is not as good as I thought it would be". Screenshots of every page (made-up data) put most of the text at 10–11 px, in spaced monospace capitals. The plan: the type system once, then each page, then phones.
+
+1. [x] **The type scale** (`feature/readable-type`): `text-label` and `text-caption`, nothing under 12 px (the browser tests check it), monospace for figures and tables.
+2. [ ] **A pass per page**, starting with the one the owner uses most:
+   - **Options:** plain names first for 25Δ skew, IV30 against RV20 and put/call OI (the jargon in the ⓘ); the cone's table wraps each date and range onto two lines; the earnings bars are grey on a grey band with no values.
+   - **Positions:** the legs table and the payoff chart's marks are still monospace words.
+   - **Journal:** the tables (what works, held to expiry, the positions) set their row labels in monospace.
+   - **Dashboard:** the peer scatter spends a large box on four points with small labels.
+3. [ ] **Phones:** the 64 px icon rail takes about 15% of a phone's width on every page; a bottom bar or a menu button instead.
+4. [ ] **ADR 0010** (the trading loop at the center): drafted as `docs/adr/0010-trading-loop-center.md`, not yet committed, waiting on the owner. Whether readability work on the research dashboard counts as upkeep goes into it.
+
 ## In progress: four features from the owner's trading (2026-12-20)
 
 Step 6 of the plan below, picked together: the owner chose all four candidates, one for each stage of a trade. The order follows the plan's rule that nothing is built on figures nobody has checked: the journal matched tastytrade to the cent, while the live pages wait on the owner's checks (step 4). Each is two PRs, backend then page. Nothing here is stored or sent to a model; the owner's trades stay out of prompts.

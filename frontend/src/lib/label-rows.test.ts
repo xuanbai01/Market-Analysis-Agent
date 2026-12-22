@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { placeLabels } from "./label-rows";
+import { CHAR_WIDTH, placeLabels } from "./label-rows";
 
 describe("placeLabels", () => {
   it("keeps labels far apart on the first row, to the right of their line", () => {
@@ -30,6 +30,6 @@ describe("placeLabels", () => {
     const [p] = placeLabels([{ key: "a", x: 100, text: "call wall $5800" }], 200);
     expect(p.anchor).toBe("start");
     expect(p.x).toBeGreaterThanOrEqual(0);
-    expect(p.x + 15 * 6.6).toBeLessThanOrEqual(200);
+    expect(p.x + 15 * CHAR_WIDTH).toBeLessThanOrEqual(200);
   });
 });

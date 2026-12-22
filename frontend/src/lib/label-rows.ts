@@ -14,8 +14,8 @@ export interface Placed {
   row: number;
 }
 
-/** About one character's width at the charts' 11 px monospace. */
-const CHAR_WIDTH = 6.6;
+/** One character's width at the charts' 12 px monospace (0.6 em). */
+export const CHAR_WIDTH = 7.2;
 const GAP = 4;
 const ROOM = 6;
 

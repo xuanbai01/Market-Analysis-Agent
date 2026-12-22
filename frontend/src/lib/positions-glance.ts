@@ -16,6 +16,14 @@ function signed(n: number): string {
   return `${n < 0 ? MINUS : "+"}${shown}`;
 }
 
+/** A message as a sentence of its own, as written: trimmed, ending in a full
+ *  stop (one added when missing). Empty: "There was no answer." */
+export function asSentence(text: string): string {
+  const sentence = text.trim();
+  if (!sentence.replace(/[.\s]/g, "")) return "There was no answer.";
+  return /[.!?]$/.test(sentence) ? sentence : `${sentence}.`;
+}
+
 /** "+100 sh", "−1 Jan 15 $175 C", "+2 Jan 15 $640 P adj". */
 export function legChip(leg: Pick<PositionLeg, "kind" | "quantity" | "expiry" | "strike" | "adjusted">): string {
   if (leg.kind === "stock") return `${signed(leg.quantity)} sh`;

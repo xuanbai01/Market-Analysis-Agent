@@ -83,9 +83,9 @@ function Pair({ p, name, lo, hi }: { p: HeldPosition; name: string; lo: number; 
         <span data-testid="held-held-dot" className={marker} style={{ left: `${at(p.held)}%`, border: `2px solid ${NEUTRAL}`, background: SURFACE }} />
         <span data-testid="held-made-dot" className={marker} style={{ left: `${at(p.realized)}%`, background: TOTAL, boxShadow: `0 0 0 2px ${SURFACE}` }} />
       </div>
-      <span className="text-right text-strata-hi">{signedCents(p.realized)}</span>
-      <span className="text-right text-strata-dim">{signedCents(p.held)}</span>
-      <span data-testid="held-row-edge" className={`text-right ${EDGE_CLASS[kind]}`}>
+      <span className="text-right font-mono text-strata-hi">{signedCents(p.realized)}</span>
+      <span className="text-right font-mono text-strata-dim">{signedCents(p.held)}</span>
+      <span data-testid="held-row-edge" className={`text-right font-mono ${EDGE_CLASS[kind]}`}>
         {signedCents(edge)}
       </span>
     </div>
@@ -165,7 +165,7 @@ export function HeldToExpiryView({ data, pending, error, positions, underlying }
             <span>the line between: green where closing early made more, red where holding would have</span>
           </p>
           <div className={`overflow-x-auto ${SCROLL_FOCUS}`} {...scrollRegion("Each position closed early")}>
-            <div className="min-w-[480px] font-mono text-xs">
+            <div className="min-w-[480px] text-xs">
               <div className={`grid ${COLUMNS} gap-3 px-2 pb-1 text-label text-strata-muted`}>
                 <span>Each position: made against held</span>
                 <span className="text-right">Made</span>

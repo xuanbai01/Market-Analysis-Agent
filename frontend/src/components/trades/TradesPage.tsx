@@ -14,7 +14,7 @@ import { useEffect, useMemo, useState } from "react";
 import { ApiError } from "../../lib/api";
 import { clearOwnerKey, useOwnerKey } from "../../lib/owner";
 import { fetchOwnerTrades, fetchOwnerTradesCsv, isOwnerKeyRefused } from "../../lib/owner-api";
-import { cents, num, quantity, tradeTime } from "../../lib/trades-format";
+import { cents, contractLabel, num, quantity, tradeTime } from "../../lib/trades-format";
 import { ErrorBanner } from "../ErrorBanner";
 import { useSignOutOn401 } from "../options/useSignOutOn401";
 import { OwnerUnlock } from "../owner/OwnerUnlock";
@@ -103,7 +103,7 @@ function Trades({ ownerKey }: { ownerKey: string }) {
         </p>
       )}
       {downloadError && <p role="alert" className="mb-3 text-sm text-strata-neg">{downloadError}</p>}
-      {query.isPending && <p className="mt-6 font-mono text-sm text-strata-dim">Reading your trades…</p>}
+      {query.isPending && <p className="mt-6 text-sm text-strata-dim">Reading your trades…</p>}
       {vaultMissing && (
         <p data-testid="trades-no-vault" className="mt-6 text-sm text-strata-dim">
           The trade copy isn&rsquo;t set up on the server yet: its key (OWNER_VAULT_KEY) comes first, in docs/deployment.md §11.
@@ -121,7 +121,7 @@ function Trades({ ownerKey }: { ownerKey: string }) {
         </p>
       )}
       {trades.length > 0 && (
-        <div role="tablist" className="mb-4 flex gap-1 border-b border-strata-border font-mono text-xs">
+        <div role="tablist" className="mb-4 flex gap-1 border-b border-strata-border text-sm">
           {TABS.map((t) => (
             <button
               key={t.id}
@@ -158,7 +158,7 @@ function Trades({ ownerKey }: { ownerKey: string }) {
       )}
       {tab === "transactions" && shown.length > 0 && (
         <div className={`overflow-x-auto rounded-md border border-strata-border bg-strata-surface ${SCROLL_FOCUS}`} {...scrollRegion("Transactions")}>
-          <table className="w-full min-w-[720px] font-mono text-xs" data-testid="trades-table">
+          <table className="w-full min-w-[720px] text-xs" data-testid="trades-table">
             <thead className="text-left text-label text-strata-muted">
               <tr>
                 <th className="px-3 py-2 font-normal">When</th>
@@ -175,11 +175,11 @@ function Trades({ ownerKey }: { ownerKey: string }) {
                 <tr key={t.id} className="border-t border-strata-line text-strata-fg" title={t.description ?? undefined}>
                   <td className="px-3 py-1.5 text-strata-dim">{tradeTime(t)}</td>
                   <td className="px-3 py-1.5">{t.action ?? t.sub_type ?? t.type ?? "—"}</td>
-                  <td className="px-3 py-1.5">{t.symbol ?? t.underlying ?? "—"}</td>
-                  <td className="px-3 py-1.5 text-right">{quantity(t.quantity)}</td>
-                  <td className="px-3 py-1.5 text-right">{num(t.price)}</td>
-                  <td className="px-3 py-1.5 text-right text-strata-dim">{t.fees ? t.fees.toFixed(2) : "—"}</td>
-                  <td className={`px-3 py-1.5 text-right ${t.net_value === null ? "" : t.net_value >= 0 ? "text-strata-pos" : "text-strata-neg"}`}>
+                  <td className="px-3 py-1.5" title={t.symbol ?? undefined}>{contractLabel(t.symbol ?? t.underlying)}</td>
+                  <td className="px-3 py-1.5 text-right font-mono">{quantity(t.quantity)}</td>
+                  <td className="px-3 py-1.5 text-right font-mono">{num(t.price)}</td>
+                  <td className="px-3 py-1.5 text-right font-mono text-strata-dim">{t.fees ? t.fees.toFixed(2) : "—"}</td>
+                  <td className={`px-3 py-1.5 text-right font-mono ${t.net_value === null ? "" : t.net_value >= 0 ? "text-strata-pos" : "text-strata-neg"}`}>
                     {t.net_value === null ? "—" : cents(t.net_value)}
                   </td>
                 </tr>

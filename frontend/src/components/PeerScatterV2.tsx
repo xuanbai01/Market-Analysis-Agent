@@ -112,6 +112,7 @@ const PADDING_TOP = 8;
 const PADDING_BOTTOM = 28;
 const PADDING_LEFT = 56;
 const PADDING_RIGHT = 16;
+const LABEL_CHAR_W = 7.2;
 
 const PEER_FILL = "rgb(105, 113, 130)"; // strata-muted-ish
 const SUBJECT_FILL = "rgb(155, 141, 219)"; // strata-peers
@@ -182,6 +183,9 @@ export function PeerScatterV2({
 
   const innerW = width - PADDING_LEFT - PADDING_RIGHT;
   const innerH = height - PADDING_TOP - PADDING_BOTTOM;
+  // A peer's name goes right of its dot, or left when it would run past the
+  // edge (a 12 px mono glyph is LABEL_CHAR_W wide).
+  const labelFitsRight = (r: { x: number; symbol: string }) => xOf(r.x) + 6 + r.symbol.length * LABEL_CHAR_W <= width;
 
   function xOf(v: number): number {
     return PADDING_LEFT + ((v - xLo) / (xHi - xLo || 1)) * innerW;
@@ -257,8 +261,9 @@ export function PeerScatterV2({
               fillOpacity={0.85}
             />
             <text
-              x={xOf(r.x) + 6}
+              x={labelFitsRight(r) ? xOf(r.x) + 6 : xOf(r.x) - 6}
               y={yOf(r.y) + 3}
+              textAnchor={labelFitsRight(r) ? "start" : "end"}
               fill={AXIS_LABEL_COLOR}
               style={{ fontSize: 12, fontFamily: "var(--font-mono, monospace)" }}
             >

@@ -12,6 +12,8 @@ import { drawsTerm } from "./draws";
 import { SCROLL_FOCUS, scrollRegion } from "../../lib/scroll-region";
 
 const HEIGHT = 240;
+// Room at the right for "realized 57.0%" at 12 px mono, where the dashed line stops.
+const RV_LABEL_W = 110;
 
 export function TermStructureChart({ expiries, rv20 }: { expiries: ExpirySummary[]; rv20: number | null }) {
   const [ref, W] = useChartWidth();
@@ -46,9 +48,9 @@ export function TermStructureChart({ expiries, rv20 }: { expiries: ExpirySummary
         ))}
         {rv20 !== null && (
           <g data-testid="options-term-rv">
-            <line x1={PAD.left} x2={W - PAD.right - 60} y1={y(rv20)} y2={y(rv20)} stroke={COLOR.axis} strokeDasharray="4 3" />
-            <text x={W - PAD.right - 56} y={y(rv20) + 4} fontSize={12} fill={COLOR.ink} fontFamily={FONT}>
-              {`RV20 ${pct(rv20)}`}
+            <line x1={PAD.left} x2={W - PAD.right - RV_LABEL_W} y1={y(rv20)} y2={y(rv20)} stroke={COLOR.axis} strokeDasharray="4 3" />
+            <text x={W - 4} y={y(rv20) + 4} textAnchor="end" fontSize={12} fill={COLOR.ink} fontFamily={FONT}>
+              {`realized ${pct(rv20)}`}
             </text>
           </g>
         )}

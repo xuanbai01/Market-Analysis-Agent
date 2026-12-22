@@ -141,7 +141,7 @@ function LegsTable({
   return (
     <div className={`overflow-x-auto ${SCROLL_FOCUS}`} {...scrollRegion("Strategy legs")}>
       <table className="w-full font-mono text-xs tabular-nums">
-        <thead className="text-strata-muted">
+        <thead className="font-sans font-medium text-strata-muted">
           <tr className="border-b border-strata-border">
             <th className="px-2 py-1 text-left">Leg</th>
             <th className={cell}>Strike</th>
@@ -158,7 +158,7 @@ function LegsTable({
             const iv = row ? (leg.kind === "call" ? row.call_iv : row.put_iv) : null;
             return (
               <tr key={i} data-testid="strategy-leg" className="border-b border-strata-border/40">
-                <td className="px-2 py-1 text-left text-strata-hi">
+                <td className="px-2 py-1 text-left font-sans text-strata-hi">
                   {leg.side === 1 ? "Buy" : "Sell"} {leg.kind}
                 </td>
                 <td className={cell}>
@@ -202,20 +202,20 @@ function Summary({ mid, natural }: { mid: Analysis | null; natural: Analysis | n
     ["Probability of profit", (a) => (a.pop === null ? dash : pct(a.pop, 0))],
   ];
   return (
-    <table data-testid="strategy-summary" className="w-full self-start font-mono text-xs tabular-nums">
+    <table data-testid="strategy-summary" className="w-full self-start text-xs">
       <thead className="text-strata-muted">
         <tr className="border-b border-strata-border">
           <th />
-          <th className="px-2 py-1 text-right">At mid</th>
-          <th className="px-2 py-1 text-right">At the natural price</th>
+          <th className="px-2 py-1 text-right font-medium">At mid</th>
+          <th className="px-2 py-1 text-right font-medium">At the natural price</th>
         </tr>
       </thead>
       <tbody>
         {rows.map(([label, value]) => (
           <tr key={label} className="border-b border-strata-border/40">
             <td className="py-1 pr-2 text-strata-dim">{label}</td>
-            <td className="px-2 py-1 text-right text-strata-hi">{mid ? value(mid) : dash}</td>
-            <td className="px-2 py-1 text-right text-strata-fg">{natural ? value(natural) : dash}</td>
+            <td className="px-2 py-1 text-right font-mono tabular-nums text-strata-hi sm:whitespace-nowrap">{mid ? value(mid) : dash}</td>
+            <td className="px-2 py-1 text-right font-mono tabular-nums text-strata-fg sm:whitespace-nowrap">{natural ? value(natural) : dash}</td>
           </tr>
         ))}
       </tbody>

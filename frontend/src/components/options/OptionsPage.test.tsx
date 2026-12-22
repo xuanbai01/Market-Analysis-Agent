@@ -45,10 +45,10 @@ describe("OptionsPage", () => {
     expect(screen.getByTestId("options-cone-panel-summary")).toHaveTextContent(/^Options price a ±\d+\.\d% \(\$\d+\.\d\d\) move by/);
     expect(screen.getByTestId("options-cone-panel-stats")).toHaveTextContent(/±\d+\.\d% · \$/);
     expect(screen.getByTestId("options-term-panel-summary")).toHaveTextContent(/At-the-money IV runs from/);
-    expect(screen.getByTestId("options-term-panel-stats")).toHaveTextContent("IV30");
+    expect(screen.getByTestId("options-term-panel-stats")).toHaveTextContent("Implied vol, 30 days");
     // A tip is closed until asked for.
     expect(screen.queryByRole("tooltip")).toBeNull();
-    fireEvent.click(within(tiles).getByRole("button", { name: "About IV30" }));
+    fireEvent.click(within(tiles).getByRole("button", { name: "About Implied vol, 30 days" }));
     expect(screen.getByRole("tooltip")).toHaveTextContent(/30 days out/);
   });
 
@@ -107,7 +107,7 @@ describe("OptionsPage", () => {
   it("ranks today's IV30 once there's history, and says it's collecting before", async () => {
     vi.mocked(fetchOptionsReport).mockResolvedValue(REPORT);
     const { unmount } = renderPage();
-    expect(await screen.findByTestId("options-tiles")).toHaveTextContent("IV historyⓘ100thpercentile over 70 sessions");
+    expect(await screen.findByTestId("options-tiles")).toHaveTextContent("IV vs its pastⓘ100thpercentile of the last 70 sessions");
     unmount();
     vi.mocked(fetchOptionsReport).mockResolvedValue({
       ...REPORT,

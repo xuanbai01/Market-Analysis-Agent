@@ -82,7 +82,7 @@ function Chart({ history, range, onRange }: { history: IvHistory; range: IvRange
   ];
   return (
     <div className="w-full">
-      <div role="group" aria-label="IV history span" className="mb-2 flex gap-1 font-mono text-xs">
+      <div role="group" aria-label="IV history span" className="mb-2 flex gap-1 text-xs">
         {IV_RANGES.map((r) => (
           <button
             key={r}

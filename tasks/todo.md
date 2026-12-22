@@ -18,7 +18,7 @@ The owner: "the overall picture of the dashboard is good, but the detail and the
    - [x] **Positions** (`feature/positions-readability`): the legs table and the payoff chart's marks are still monospace words.
    - [x] **Journal** (`feature/journal-readability`): the tables (what works, held to expiry, the positions) set their row labels in monospace.
    - [x] **Dashboard** (`feature/dashboard-readability`): the peer scatter spends a large box on four points with small labels; the holes under short cards, the hero's abbreviations and the insider figures came up on the way.
-3. [ ] **Phones:** the 64 px icon rail takes about 15% of a phone's width on every page; a bottom bar or a menu button instead.
+3. [x] **Phones** (`feature/phone-layout`): the 64 px icon rail took about 15% of a phone's width on every page; a bottom bar and a More sheet instead.
 4. [ ] **ADR 0010** (the trading loop at the center): drafted as `docs/adr/0010-trading-loop-center.md`, not yet committed, waiting on the owner. Whether readability work on the research dashboard counts as upkeep goes into it.
 
 ## In progress: four features from the owner's trading (2026-12-20)

@@ -26,7 +26,7 @@ export function AcrossExpiries({ expiries, price }: { expiries: ExpirySummary[];
             <th className={cell}>Max pain</th>
             <th className={cell}>vs price</th>
             <th className={cell}>Net gamma, per 1%</th>
-            <th className={cell}>Put/call OI</th>
+            <th className={cell}>Puts per call</th>
           </tr>
         </thead>
         <tbody>

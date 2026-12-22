@@ -48,7 +48,7 @@ describe("TermStructureChart", () => {
     render(<TermStructureChart expiries={REPORT.expiries} rv20={REPORT.rv20} />);
     expect(screen.getAllByTestId("options-term-dot")).toHaveLength(11);
     expect(screen.getAllByTestId("options-term-dot").filter((d) => d.getAttribute("data-earnings") === "true")).toHaveLength(10);
-    expect(screen.getByTestId("options-term-rv")).toHaveTextContent("RV20");
+    expect(screen.getByTestId("options-term-rv")).toHaveTextContent("realized");
   });
 
   it("tells an expiry's IV on hover", () => {
@@ -108,9 +108,31 @@ describe("EarningsMoves", () => {
     expect(screen.getByTestId("options-earnings-summary")).toHaveTextContent("4.0%");
   });
 
+  it("marks the past moves larger than the one priced, with a key", () => {
+    render(<EarningsMoves earnings={EARNINGS} />);
+    const implied = EARNINGS.implied_move as number;
+    const beyond = EARNINGS.past.filter((m) => Math.abs(m.move) > implied).length;
+    const bars = screen.getAllByTestId("options-earnings-bar");
+    expect(bars.filter((b) => b.getAttribute("data-beyond") === "true")).toHaveLength(beyond);
+    expect(beyond).toBeGreaterThan(0);
+    expect(beyond).toBeLessThan(bars.length);
+    expect(screen.getByTestId("options-earnings-key")).toHaveTextContent("Moved more than priced");
+  });
+
+  it("labels each bar with its move when the bars have room", () => {
+    render(<EarningsMoves earnings={EARNINGS} />);
+    const values = screen.getAllByTestId("options-earnings-value");
+    expect(values).toHaveLength(8);
+    // Signed both ways: a gain with "+", a drop with "-".
+    EARNINGS.past.forEach((m, i) => expect(values[i].textContent).toMatch(m.move > 0 ? /^\+\d+\.\d%$/ : /^-\d+\.\d%$/));
+  });
+
   it("says why there's no implied move, and still shows the past ones", () => {
     render(<EarningsMoves earnings={{ ...EARNINGS, implied_move: null, implied_move_usd: null, refused: "the first expiry after the report is 98 days out" }} />);
     expect(screen.queryByTestId("options-earnings-band")).toBeNull();
+    // Nothing priced to compare with: no bar is marked, and there's no key.
+    expect(screen.getAllByTestId("options-earnings-bar").filter((b) => b.getAttribute("data-beyond") === "true")).toHaveLength(0);
+    expect(screen.queryByTestId("options-earnings-key")).toBeNull();
     expect(screen.getByTestId("options-earnings-summary")).toHaveTextContent("98 days out");
     expect(screen.getAllByTestId("options-earnings-bar")).toHaveLength(8);
   });

@@ -127,7 +127,7 @@ export function PeerScatterV2({
   height = DEFAULT_HEIGHT,
 }: Props) {
   // 2026-11 layout pass: draw at the container's real width (labels stay
-  // 11 px); ``width`` is the fallback before measuring / in tests.
+  // 12 px); ``width`` is the fallback before measuring / in tests.
   const [measureRef, measured] = useMeasuredWidth();
   const width = Math.max(MIN_WIDTH, measured ?? fallbackWidth);
   const [presetId, setPresetId] = useState<Preset["id"]>("pe-gm");

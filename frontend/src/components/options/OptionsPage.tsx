@@ -66,7 +66,7 @@ function Tile({ label, value, sub, info }: { label: string; value: string; sub?:
 
 function ivSub(report: OptionsReport): string | undefined {
   const parts = [
-    report.rv20 !== null ? `RV20 ${pct(report.rv20)}` : null,
+    report.rv20 !== null ? `vs ${pct(report.rv20)} realized` : null,
     report.iv30 !== null && report.iv30_extrapolated ? "extrapolated" : null,
   ].filter((s) => s !== null);
   return parts.length > 0 ? parts.join(" · ") : undefined;
@@ -77,7 +77,7 @@ function Tiles({ report }: { report: OptionsReport }) {
   const nearest = report.expiries.find((e) => e.expiry === chain?.expiry);
   const ivRank =
     history.percentile !== null
-      ? `percentile over ${Math.min(history.sessions, HISTORY_WINDOW)} sessions`
+      ? `percentile of the last ${Math.min(history.sessions, HISTORY_WINDOW)} sessions`
       : history.sessions < PERCENTILE_SESSIONS
         ? `Collecting: ${history.sessions} of ${PERCENTILE_SESSIONS} sessions`
         : "No IV30 today to rank";
@@ -89,9 +89,9 @@ function Tiles({ report }: { report: OptionsReport }) {
         sub={report.at_close ? "last close" : "15 min delayed"}
         info={GLOSSARY.spot}
       />
-      <Tile label="IV30" value={report.iv30 !== null ? pct(report.iv30) : "—"} sub={ivSub(report)} info={GLOSSARY.iv30} />
+      <Tile label="Implied vol, 30 days" value={report.iv30 !== null ? pct(report.iv30) : "—"} sub={ivSub(report)} info={GLOSSARY.iv30} />
       <Tile
-        label="IV history"
+        label="IV vs its past"
         value={history.percentile !== null ? ordinal(Math.round(history.percentile)) : "—"}
         sub={ivRank}
         info={GLOSSARY.ivHistory}
@@ -103,15 +103,15 @@ function Tiles({ report }: { report: OptionsReport }) {
         info={GLOSSARY.expectedMove}
       />
       <Tile
-        label="25Δ skew"
+        label="Put premium"
         value={report.skew25 !== null ? `${(report.skew25 * 100).toFixed(1)} pts` : "—"}
-        sub="put IV − call IV"
+        sub="25Δ put IV − call IV"
         info={GLOSSARY.skew}
       />
       <Tile
-        label="Put/call OI"
+        label="Puts per call"
         value={report.put_call_open_interest !== null ? report.put_call_open_interest.toFixed(2) : "—"}
-        sub="expiries read"
+        sub="by open interest"
         info={GLOSSARY.putCall}
       />
     </div>
@@ -138,10 +138,10 @@ function coneStats(expiries: ExpirySummary[]): { label: string; value: string }[
 
 function termStats(report: OptionsReport): { label: string; value: string }[] {
   const rows = [
-    { label: "IV30", value: report.iv30 },
-    { label: "IV90", value: report.iv90 },
-    { label: "Realized, 20 sessions", value: report.rv20 },
-    { label: "Realized, 60 sessions", value: report.rv60 },
+    { label: "Implied vol, 30 days", value: report.iv30 },
+    { label: "Implied vol, 90 days", value: report.iv90 },
+    { label: "Realized vol, 20 sessions", value: report.rv20 },
+    { label: "Realized vol, 60 sessions", value: report.rv60 },
   ];
   return rows.filter((r) => r.value !== null).map((r) => ({ label: r.label, value: pct(r.value as number) }));
 }

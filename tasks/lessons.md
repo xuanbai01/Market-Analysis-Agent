@@ -205,3 +205,10 @@ Each entry has three parts:
 - Expect any restriction to cost real findings.
 - Keep checking every finding at the line, and keep the `Held:`/`Didn't hold:` lines, since they are the labels the next measurement needs.
 
+
+### A check that compares a value with itself always passes
+
+**Date:** 2026-12-22
+**Context:** The options page pass (#171). The browser tests' "nothing wider than a phone" check compared `scrollWidth` with `window.innerWidth`.
+**Mistake:** under phone emulation Chrome zooms out to fit a page that overflows, and `innerWidth` grows with it. The check had compared the page's width with itself since #165, and passed on the options page (459 px on a 412 px phone) and the journal (601 px, from a screen-reader label positioned outside its scroll box).
+**Rule:** compare against what can't move with the thing measured: `document.documentElement.clientWidth` for the layout width. Watch a new check fail on a page known to be wrong before trusting it to pass; the contrast and size checks were each run against an old colour or size first, the width check never was.

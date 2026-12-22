@@ -182,14 +182,18 @@ export function SentenceText({ sentence }: { sentence: Sentence }) {
 }
 
 /** Label/value rows under a chart. */
+/** Label and figure pairs under a chart, as many columns as fit 18rem each
+ *  (one, as wide as the panel, when the panel is narrower), so a long pair
+ *  ("Nov 20 (7 days)", "±12.1% · $144.32–$183.87") stays on one line in a
+ *  half-width panel; on a phone the figure may wrap rather than overflow. */
 export function StatsTable({ rows, testId }: { rows: { label: string; value: string }[]; testId?: string }) {
   if (rows.length === 0) return null;
   return (
-    <dl data-testid={testId} className="mt-3 grid grid-cols-1 gap-x-6 font-mono text-xs sm:grid-cols-2">
+    <dl data-testid={testId} className="mt-3 grid grid-cols-[repeat(auto-fill,minmax(min(18rem,100%),1fr))] gap-x-6 text-xs">
       {rows.map((r) => (
         <div key={r.label} className="flex justify-between gap-3 border-b border-strata-border/40 py-1">
           <dt className="text-strata-muted">{r.label}</dt>
-          <dd className="tabular-nums text-strata-fg">{r.value}</dd>
+          <dd className="text-right font-mono tabular-nums text-strata-fg sm:whitespace-nowrap">{r.value}</dd>
         </div>
       ))}
     </dl>

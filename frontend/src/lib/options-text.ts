@@ -317,11 +317,11 @@ export function openInterestHistorySentence(history: OpenInterestTotal[]): Sente
 /** What each figure on the page means, for the ⓘ beside it. */
 export const GLOSSARY = {
   spot: "The underlying's price the option quotes go with: the last close Yahoo reports outside market hours, the 15-minute-delayed price during them. Feeds can differ by a few cents on a close.",
-  iv30: "Implied volatility 30 days out: the yearly move option prices imply, interpolated between the expiries around 30 days. RV20 is what the stock actually moved over the last 20 sessions, on the same scale.",
+  iv30: "Implied volatility 30 days out: the yearly move option prices imply, interpolated between the expiries around 30 days (IV30). The realized figure (RV20) is what the stock actually moved over the last 20 sessions, on the same scale.",
   ivHistory: "Where today's IV30 sits among our own daily IV30 records: the percentile needs 63 sessions, which we started collecting on 2026-11-13.",
   expectedMove: "One standard deviation of the price at that expiry, from at-the-money IV: the price ends inside this range about two times in three.",
-  skew: "Put IV minus call IV at 25 delta, the expiry nearest 30 days. Positive: downside protection costs more than upside.",
-  putCall: "Put open interest divided by call open interest, over the expiries read. Above 1, more puts are open than calls.",
+  skew: "The 25-delta skew: put IV minus call IV at 25 delta, the expiry nearest 30 days. Positive: downside protection costs more than upside.",
+  putCall: "The put/call open interest ratio: put open interest divided by call open interest, over the expiries read. Above 1, more puts are open than calls.",
   cone: "The range the price stays inside about two times in three, by expiry, widening with time; dots are the listed expiries.",
   term: "At-the-money implied volatility by days to expiry. An expiry holding the next earnings report is hollow: the report adds a jump to its IV.",
   earnings: "The move options price for the next report, from the expiries around it, beside the stock's actual moves after past reports.",

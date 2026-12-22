@@ -12,6 +12,10 @@ import { drawsTerm } from "./draws";
 import { SCROLL_FOCUS, scrollRegion } from "../../lib/scroll-region";
 
 const HEIGHT = 240;
+// Room right of the last expiry: for "realized 57.0%" at 12 px mono when the
+// realized line is drawn (its label sits there, clear of the curve), else a margin.
+const RV_LABEL_W = 110;
+const RIGHT_ROOM = 60;
 
 export function TermStructureChart({ expiries, rv20 }: { expiries: ExpirySummary[]; rv20: number | null }) {
   const [ref, W] = useChartWidth();
@@ -20,7 +24,8 @@ export function TermStructureChart({ expiries, rv20 }: { expiries: ExpirySummary
   const points = [...expiries].sort((a, b) => a.days - b.days);
 
   const maxDays = points[points.length - 1].days;
-  const x = sqrtDays(maxDays, PAD.left, W - PAD.right - 60);
+  const dataRight = W - PAD.right - (rv20 === null ? RIGHT_ROOM : RV_LABEL_W);
+  const x = sqrtDays(maxDays, PAD.left, dataRight);
   const values = [...points.map((p) => p.atm_iv), ...(rv20 === null ? [] : [rv20])];
   const ticks = niceTicks(Math.min(...values) * 0.9, Math.max(...values) * 1.05);
   const y = linear(ticks[0], ticks[ticks.length - 1], HEIGHT - PAD.bottom, PAD.top);
@@ -38,7 +43,7 @@ export function TermStructureChart({ expiries, rv20 }: { expiries: ExpirySummary
         aria-label={`At-the-money IV by expiry, from ${pct(points[0].atm_iv)} at ${Math.round(points[0].days)} days to ${pct(points[points.length - 1].atm_iv)} at ${Math.round(maxDays)} days.`}
         onMouseLeave={() => setHover(null)}
       >
-        <YGrid ticks={ticks} y={y} x0={PAD.left} x1={W - PAD.right - 60} format={(v) => pct(v, 0)} />
+        <YGrid ticks={ticks} y={y} x0={PAD.left} x1={dataRight} format={(v) => pct(v, 0)} />
         {dayTicks(maxDays).map((d) => (
           <AxisText key={d} x={x(d)} y={HEIGHT - 8} anchor="middle">
             {`${d}d`}
@@ -46,9 +51,9 @@ export function TermStructureChart({ expiries, rv20 }: { expiries: ExpirySummary
         ))}
         {rv20 !== null && (
           <g data-testid="options-term-rv">
-            <line x1={PAD.left} x2={W - PAD.right - 60} y1={y(rv20)} y2={y(rv20)} stroke={COLOR.axis} strokeDasharray="4 3" />
-            <text x={W - PAD.right - 56} y={y(rv20) + 4} fontSize={12} fill={COLOR.ink} fontFamily={FONT}>
-              {`RV20 ${pct(rv20)}`}
+            <line x1={PAD.left} x2={dataRight} y1={y(rv20)} y2={y(rv20)} stroke={COLOR.axis} strokeDasharray="4 3" />
+            <text x={dataRight + 4} y={y(rv20) + 4} fontSize={12} fill={COLOR.ink} fontFamily={FONT}>
+              {`realized ${pct(rv20)}`}
             </text>
           </g>
         )}
@@ -66,7 +71,7 @@ export function TermStructureChart({ expiries, rv20 }: { expiries: ExpirySummary
             strokeWidth={2}
           />
         ))}
-        {hitBands(points.map((p) => x(p.days)), PAD.left, W - PAD.right - 60).map(({ left, width }, i) => (
+        {hitBands(points.map((p) => x(p.days)), PAD.left, dataRight).map(({ left, width }, i) => (
           <rect
             key={`hit-${points[i].expiry}`}
             data-testid="options-term-hit"

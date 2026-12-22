@@ -32,7 +32,7 @@ Step 6 of the plan below, picked together: the owner chose all four candidates, 
 #165 added Playwright and axe for the sign-in screen, the trades journal and the options page.
 
 - [x] **A test for the dashboard** (`test/dashboard-e2e`): `/symbol/ACME` with every card and `/demo/ACME` as a distressed name, from a made-up report (`e2e/report.ts`). axe doesn't check chart text, which is why #165 couldn't see the two charts, so `expectHealthy` checks it now. It found the percentile and sentiment dots' labels unread by screen readers; fixed.
-- [ ] **Make `Frontend — Browser Tests (Playwright)` a required check** (the owner's call, in branch protection), once it has run green on a few PRs.
+- [x] **Make `Frontend — Browser Tests (Playwright)` a required check** (the owner's call, in branch protection), once it has run green on a few PRs. *Done 2026-12-21 by Claude, after green runs on #165–#168: counted only from GitHub Actions, like the other four.*
 - [x] **Low, from #165's review (#16):** `scrollRegion` makes a box focusable whether or not it scrolls, so at a wide window each chart is a tab stop with nothing to scroll. Setting `tabIndex` only while the box overflows (a `ResizeObserver`) would drop them; axe asks only that a box that does scroll can be reached. *Done (`fix/logged-lows`): `watchScrollRegions` sets the stop as the box measures, and the browser tests check each box.*
 
 ## Done: a less noisy AI review, measured and closed (2026-12-19 to 2026-12-20)
@@ -138,7 +138,7 @@ The owner asked what their trades can tell them beyond gains and losses: "what c
 **Order:** steps 1 and 2 now; step 3 next; steps 4 and 5 run in parallel on the owner's side; step 6 waits on step 4, so nothing gets built on top of figures nobody has checked.
 
 1. **Confirm the Fly trigger** (Claude, no PR):
-   - [ ] Mon 21 Dec, after 22:00 UTC: `fly logs -a market-analysis-iv-trigger --no-tail` shows the call writing the session (`HTTP 200`, `written` 4).
+   - [x] Mon 21 Dec, after 22:00 UTC: `fly logs -a market-analysis-iv-trigger --no-tail` shows the call writing the session (`HTTP 200`, `written` 4). *Done:* the 22:07 UTC run (5:07 pm New York) stored the 21 Dec session for all 4 targets, nothing skipped, failed or deferred, and the whole-chain totals for 3, in 14 s. That was the trigger's first storing run.
    - [x] The IV Snapshot workflow is green: since the run at 05:43 UTC on 19 Dec. 15 Dec left its three sessions at the midnight after 18 Dec's session, not on 22 Dec as first noted.
 2. **The AI review's numbers** (Claude, no PR): `python scripts/ai_review_stats.py --since 135`.
    - [x] **Ran 2026-12-19** over the seven PRs reviewed since #135 (#136–#141, #144):
@@ -158,8 +158,8 @@ The owner asked what their trades can tell them beyond gains and losses: "what c
    - [ ] Unlock the second PC, and check that the password manager entry synced.
 5. **The public repo's settings** (owner's decisions, a few clicks each; Claude writes any file they need):
    - [x] **Dependabot alerts** *(on since 2026-12-19)*: off, and the repo is public (security.md A06 says to turn them on then). Turn on alerts first: version-update PRs would fail `tests/test_dockerfile_deps.py`, since they don't regenerate `requirements.txt`.
-   - [x] **Branch protection on `main`** *(since 2026-12-19)*: a PR with the four CI checks green, no approvals, no bypass.
-   - [ ] **Delete the old IV Snapshot runs:** the runs before 2026-12-18 have public logs that name tracked tickers (`gh run delete`).
+   - [x] **Branch protection on `main`** *(since 2026-12-19)*: a PR with the four CI checks green, no approvals, no bypass. The browser tests became the fifth on 2026-12-21.
+   - [x] **Delete the old IV Snapshot runs:** the runs before 2026-12-18 have public logs that name tracked tickers (`gh run delete`). *Done 2026-12-21 by Claude: all 49 runs before #144 (2026-11-15 to 2026-12-18) deleted; the 3 since stay, and they log counts only.*
    - [ ] **`/docs` and `/openapi.json`:** open in production (security.md A05: "revisit before public launch"), and the demo is public now. Keep them or close them. The owner routes are already left out of the schema.
    - [ ] **`docs/screenshots/`:** commit it or delete it. The README screenshots (C1 below) are still to be captured by hand.
 6. **Pick the next feature** *(picked 2026-12-20: the four features at the top, the first built now on checked figures only)* (together, after step 4): the owner lists what they still go to another site, or tastytrade's app, for when they trade. Claude turns the top item into a plan here, with an ADR if it changes the product's shape, as two PRs: backend, then page. The older ideas stay open below: the buybacks vs dividends lens, the options follow-ups, Phase 6.

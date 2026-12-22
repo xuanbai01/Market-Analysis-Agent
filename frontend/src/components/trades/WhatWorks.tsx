@@ -64,16 +64,16 @@ export function WhatWorks({ positions }: { positions: JournalPosition[] }) {
         {groupsSentence(groups)}
       </p>
       <div className={`overflow-x-auto ${SCROLL_FOCUS}`} {...scrollRegion("What works, by group")}>
-        <table className="w-full min-w-[560px] font-mono text-xs">
+        <table className="w-full min-w-[560px] text-xs">
           <thead className="text-left text-label text-strata-muted">
             <tr>
               <th className="py-1.5 pr-3 font-normal">Group</th>
               <th className="py-1.5 pr-3 text-right font-normal">Positions</th>
               <th className="py-1.5 pr-3 text-right font-normal">Won</th>
-              <th className="w-1/3 py-1.5 pr-3 font-normal">Total</th>
-              <th className="py-1.5 pr-3 text-right font-normal">
-                <span className="sr-only">Total in dollars</span>
+              <th className="w-1/3 py-1.5 pr-3 font-normal">
+                <span className="sr-only">Total, as a bar</span>
               </th>
+              <th className="py-1.5 pr-3 text-right font-normal">Total</th>
               <th className="py-1.5 text-right font-normal">Average</th>
             </tr>
           </thead>
@@ -82,15 +82,17 @@ export function WhatWorks({ positions }: { positions: JournalPosition[] }) {
               <tr key={g.label} data-testid="group-row" className={`border-t border-strata-line ${g.small ? "text-strata-dim" : "text-strata-fg"}`}>
                 <td className="py-1.5 pr-3">
                   <span data-testid="group-label">{g.label}</span>
-                  {g.small && <span className="ml-2 text-caption text-strata-muted">small sample</span>}
+                  {g.small && (
+                    <span className="ml-2 whitespace-nowrap rounded border border-strata-border px-1.5 py-px text-xs text-strata-muted">small sample</span>
+                  )}
                 </td>
-                <td className="py-1.5 pr-3 text-right">{g.count}</td>
-                <td className="py-1.5 pr-3 text-right">{Math.round(g.winRate * 100)}%</td>
+                <td className="py-1.5 pr-3 text-right font-mono">{g.count}</td>
+                <td className="py-1.5 pr-3 text-right font-mono">{Math.round(g.winRate * 100)}%</td>
                 <td className="py-1.5 pr-3">
                   <TotalBar total={g.total} largest={largest} />
                 </td>
-                <td className="whitespace-nowrap py-1.5 pr-3 text-right">{signedUsd(g.total)}</td>
-                <td className="whitespace-nowrap py-1.5 text-right">{signedUsd(g.average)}</td>
+                <td className="whitespace-nowrap py-1.5 pr-3 text-right font-mono">{signedUsd(g.total)}</td>
+                <td className="whitespace-nowrap py-1.5 text-right font-mono">{signedUsd(g.average)}</td>
               </tr>
             ))}
           </tbody>

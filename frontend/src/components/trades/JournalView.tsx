@@ -15,7 +15,7 @@ import { endingLabel, heldLabel, positionName } from "../../lib/journal-text";
 import { dateLabel } from "../../lib/options-text";
 import { EMPTY_SCOPE, type JournalPosition, type JournalScope, type OwnerTrade, type TradeJournal } from "../../lib/owner-schemas";
 import { legLabel } from "../../lib/positions-text";
-import { cents, quantity, tradeTime } from "../../lib/trades-format";
+import { cents, contractLabel, quantity, tradeTime } from "../../lib/trades-format";
 import { ClosedPositionsChart } from "./ClosedPositionsChart";
 import { Habits } from "./Habits";
 import { HeldToExpiry } from "./HeldToExpiry";
@@ -64,9 +64,9 @@ function Detail({ position, byId, fills }: { position: JournalPosition; byId: Ma
               <tr key={t.id} className="border-t border-strata-line">
                 <td className="py-1 pr-3 text-strata-dim">{tradeTime(t)}</td>
                 <td className="py-1 pr-3">{t.action ?? t.sub_type ?? "—"}</td>
-                <td className="py-1 pr-3">{t.symbol ?? "—"}</td>
-                <td className="py-1 pr-3 text-right">{quantity(t.quantity)}</td>
-                <td className="py-1 text-right">{t.net_value === null ? "—" : cents(t.net_value)}</td>
+                <td className="py-1 pr-3" title={t.symbol ?? undefined}>{contractLabel(t.symbol)}</td>
+                <td className="py-1 pr-3 text-right font-mono">{quantity(t.quantity)}</td>
+                <td className="py-1 text-right font-mono">{t.net_value === null ? "—" : cents(t.net_value)}</td>
               </tr>
             ))}
           </tbody>
@@ -144,7 +144,7 @@ export function JournalView({ journal, trades, underlying }: { journal: TradeJou
         <p className="text-sm text-strata-dim">No positions to show.</p>
       ) : (
         <div className={`overflow-x-auto rounded-md border border-strata-border bg-strata-surface ${SCROLL_FOCUS}`} {...scrollRegion("Positions")}>
-          <table className="w-full min-w-[640px] font-mono text-xs">
+          <table className="w-full min-w-[640px] text-xs">
             <thead className="text-left text-label text-strata-muted">
               <tr>
                 <th className="px-3 py-2 font-normal">Opened</th>
@@ -170,8 +170,8 @@ export function JournalView({ journal, trades, underlying }: { journal: TradeJou
                       </button>
                     </td>
                     <td className="px-3 py-1.5">{endingLabel(p)}</td>
-                    <td className="px-3 py-1.5 text-right">{heldLabel(p.days_held)}</td>
-                    <td className={`px-3 py-1.5 text-right ${p.realized === null ? "" : p.realized >= 0 ? "text-strata-pos" : "text-strata-neg"}`}>
+                    <td className="px-3 py-1.5 text-right font-mono">{heldLabel(p.days_held)}</td>
+                    <td className={`px-3 py-1.5 text-right font-mono ${p.realized === null ? "" : p.realized >= 0 ? "text-strata-pos" : "text-strata-neg"}`}>
                       {p.realized === null ? "—" : cents(p.realized)}
                     </td>
                   </tr>

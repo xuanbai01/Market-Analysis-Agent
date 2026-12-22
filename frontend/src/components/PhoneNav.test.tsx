@@ -14,6 +14,8 @@ function renderNav(over: Partial<PhoneNavProps> = {}) {
     recent: ["SPY"],
     onSearch: vi.fn(),
     onSignOut: vi.fn(),
+    onUnwatch: vi.fn(),
+    onClearRecent: vi.fn(),
     owner: false,
     ...over,
   };
@@ -98,6 +100,35 @@ describe("PhoneNav", () => {
     fireEvent.click(more);
     fireEvent.click(within(screen.getByRole("dialog")).getByRole("link", { name: "SPY" }));
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("keeps Tab inside the open sheet, which the More button points at", () => {
+    renderNav();
+    const more = bar().getByRole("button", { name: "More" });
+    expect(more).not.toHaveAttribute("aria-controls");
+    fireEvent.click(more);
+    const sheet = screen.getByRole("dialog");
+    expect(more).toHaveAttribute("aria-controls", sheet.id);
+    const close = screen.getByRole("button", { name: "Close" });
+    const signOut = screen.getByRole("button", { name: "Sign out" });
+    expect(close).toHaveFocus();
+    fireEvent.keyDown(document, { key: "Tab", shiftKey: true });
+    expect(signOut).toHaveFocus();
+    fireEvent.keyDown(document, { key: "Tab" });
+    expect(close).toHaveFocus();
+    // Focus that got behind the sheet is brought back in.
+    more.focus();
+    fireEvent.keyDown(document, { key: "Tab" });
+    expect(close).toHaveFocus();
+  });
+
+  it("removes a watchlist ticker and clears recent from the sheet", () => {
+    const props = renderNav();
+    fireEvent.click(bar().getByRole("button", { name: "More" }));
+    fireEvent.click(screen.getByRole("button", { name: "Remove NVDA from watchlist" }));
+    expect(props.onUnwatch).toHaveBeenCalledWith("NVDA");
+    fireEvent.click(screen.getByRole("button", { name: "Clear recent tickers" }));
+    expect(props.onClearRecent).toHaveBeenCalledOnce();
   });
 
   it("signs out from More", () => {

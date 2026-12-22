@@ -125,6 +125,8 @@ export function AppShell() {
         recent={sidebarRecent(recent, watchlist)}
         onSearch={() => setSearchOpen(true)}
         onSignOut={handleSignOut}
+        onUnwatch={removeFromWatchlist}
+        onClearRecent={clearRecent}
         owner={ownerKey !== null}
       />
       {/* pb-16 below md: room for the phone bar, so it never covers a page's end. */}

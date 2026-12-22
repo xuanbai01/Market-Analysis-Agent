@@ -38,9 +38,13 @@ export interface PhoneNavProps {
   recent: readonly string[];
   onSearch: () => void;
   onSignOut: () => void;
+  onUnwatch: (ticker: string) => void;
+  onClearRecent: () => void;
   /** An owner key is stored: the owner's pages take the bar's middle. */
   owner?: boolean;
 }
+
+const SHEET_ID = "phone-more";
 
 const FOCUS = "focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-strata-highlight";
 
@@ -49,7 +53,7 @@ function tabClass(active: boolean): string {
 }
 
 export function PhoneNav(props: PhoneNavProps) {
-  const { pathname, currentTicker, compare, compareHref, watchlist, recent, onSearch, onSignOut, owner = false } = props;
+  const { pathname, currentTicker, compare, compareHref, watchlist, recent, onSearch, onSignOut, onUnwatch, onClearRecent, owner = false } = props;
   const [open, setOpen] = useState(false);
   const moreRef = useRef<HTMLButtonElement>(null);
   const compareName = `Compare ${compare.a} vs ${compare.b}`;
@@ -104,6 +108,7 @@ export function PhoneNav(props: PhoneNavProps) {
               onClick={() => setOpen(true)}
               aria-haspopup="dialog"
               aria-expanded={open}
+              aria-controls={open ? SHEET_ID : undefined}
               className={tabClass(open)}
             >
               <IconMore />
@@ -120,8 +125,23 @@ export function PhoneNav(props: PhoneNavProps) {
               <SheetLink to={ROUTES.lenses} label="Lenses" icon={<IconLens />} active={onLenses} onPick={close} />
             </nav>
           )}
-          <Tickers title="Watchlist" tickers={watchlist} currentTicker={currentTicker} emptyText="Star a ticker's page to pin it here." onPick={close} />
-          <Tickers title="Recent" tickers={recent} currentTicker={currentTicker} emptyText="Tickers you open show up here." onPick={close} />
+          <Tickers
+            title="Watchlist"
+            tickers={watchlist}
+            currentTicker={currentTicker}
+            emptyText="Star a ticker's page to pin it here."
+            onPick={close}
+            onRemove={onUnwatch}
+          />
+          <Tickers
+            title="Recent"
+            tickers={recent}
+            currentTicker={currentTicker}
+            emptyText="Tickers you open show up here."
+            onPick={close}
+            onClear={onClearRecent}
+            clearLabel="Clear recent tickers"
+          />
           <button
             type="button"
             onClick={onSignOut}
@@ -146,13 +166,31 @@ function Tab({ to, label, ariaLabel, icon, active }: { to: string; label: string
 }
 
 /** A sheet from the bottom: Escape, the close button or the backdrop
- *  closes it, focus starts on the close button and goes back to More. */
+ *  closes it, focus starts on the close button and goes back to More.
+ *  It's modal, so Tab and Shift+Tab go round its own controls, and focus
+ *  that got behind it is brought back in. */
 function MoreSheet({ onClose, children }: { onClose: () => void; children: ReactNode }) {
   const closeRef = useRef<HTMLButtonElement>(null);
+  const sheetRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     closeRef.current?.focus();
     function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape") {
+        onClose();
+        return;
+      }
+      if (e.key !== "Tab" || !sheetRef.current) return;
+      const stops = Array.from(sheetRef.current.querySelectorAll<HTMLElement>("a[href], button:not([disabled])"));
+      if (stops.length === 0) return;
+      const [first, last] = [stops[0], stops[stops.length - 1]];
+      const inside = sheetRef.current.contains(document.activeElement);
+      if (e.shiftKey && (!inside || document.activeElement === first)) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && (!inside || document.activeElement === last)) {
+        e.preventDefault();
+        first.focus();
+      }
     }
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
@@ -162,6 +200,8 @@ function MoreSheet({ onClose, children }: { onClose: () => void; children: React
     <div className="fixed inset-0 z-40 md:hidden">
       <div data-testid="phone-more-backdrop" aria-hidden="true" className="absolute inset-0 bg-black/60" onClick={onClose} />
       <div
+        ref={sheetRef}
+        id={SHEET_ID}
         role="dialog"
         aria-modal="true"
         aria-label="More"
@@ -223,16 +263,36 @@ function Tickers({
   currentTicker,
   emptyText,
   onPick,
+  onRemove,
+  onClear,
+  clearLabel,
 }: {
   title: string;
   tickers: readonly string[];
   currentTicker: string | null;
   emptyText: string;
   onPick: () => void;
+  /** Each ticker gets a remove button (the watchlist). */
+  onRemove?: (ticker: string) => void;
+  /** The section gets a Clear button (recent). */
+  onClear?: () => void;
+  clearLabel?: string;
 }) {
   return (
     <section aria-label={title} className="mb-4">
-      <h3 className="mb-1.5 text-label text-strata-muted">{title}</h3>
+      <div className="mb-1.5 flex items-center justify-between">
+        <h3 className="text-label text-strata-muted">{title}</h3>
+        {onClear && tickers.length > 0 && (
+          <button
+            type="button"
+            onClick={onClear}
+            aria-label={clearLabel}
+            className={`rounded px-2 py-1 text-caption text-strata-muted hover:text-strata-fg ${FOCUS}`}
+          >
+            Clear
+          </button>
+        )}
+      </div>
       {tickers.length === 0 ? (
         <p className="text-caption text-strata-muted">{emptyText}</p>
       ) : (
@@ -240,15 +300,25 @@ function Tickers({
           {tickers.map((ticker) => {
             const active = ticker === currentTicker;
             return (
-              <li key={ticker}>
+              <li key={ticker} className={`flex items-center rounded-md border ${active ? "border-strata-highlight" : "border-strata-border"}`}>
                 <Link
                   to={ROUTES.symbol(ticker)}
                   aria-current={active ? "page" : undefined}
                   onClick={onPick}
-                  className={`flex h-9 items-center rounded-md border px-3 font-mono text-sm ${active ? "border-strata-highlight text-strata-hi" : "border-strata-border text-strata-fg hover:bg-strata-raise"} ${FOCUS}`}
+                  className={`flex h-9 items-center rounded-md px-3 font-mono text-sm ${active ? "text-strata-hi" : "text-strata-fg hover:bg-strata-raise"} ${FOCUS}`}
                 >
                   {ticker}
                 </Link>
+                {onRemove && (
+                  <button
+                    type="button"
+                    onClick={() => onRemove(ticker)}
+                    aria-label={`Remove ${ticker} from watchlist`}
+                    className={`flex h-9 w-8 items-center justify-center rounded-md text-strata-muted hover:bg-strata-raise hover:text-strata-fg ${FOCUS}`}
+                  >
+                    <IconClose />
+                  </button>
+                )}
               </li>
             );
           })}

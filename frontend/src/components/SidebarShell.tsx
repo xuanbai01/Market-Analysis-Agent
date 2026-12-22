@@ -17,9 +17,11 @@
  *     "/compare", a ticker row on "/symbol/<it>".
  *   - Compare shows the pair it will open ("AAPL vs MSFT"), so the
  *     click is never a surprise.
- *   - Expanded (224 px) on md+ screens unless the user collapsed it;
- *     always the 64 px rail below md. The rail keeps every item —
- *     icons get tooltips, ticker rows stay as compact symbols.
+ *   - Expanded (224 px) on md+ screens unless the user collapsed it to
+ *     the 64 px rail. The rail keeps every item — icons get tooltips,
+ *     ticker rows stay as compact symbols.
+ *   - Hidden below md, where PhoneNav's bottom bar takes over (since
+ *     2026-12-22; until then the rail took about 15% of a phone's width).
  *
  * Presentational: AppShell owns the URL, storage and modal wiring and
  * passes plain values in, so this component renders the same in tests.
@@ -92,7 +94,7 @@ export function SidebarShell(props: SidebarShellProps) {
       data-sidebar="strata"
       data-collapsed={collapsed ? "true" : "false"}
       className={[
-        "sticky top-0 flex h-screen flex-shrink-0 flex-col border-r border-strata-line bg-strata-canvas transition-[width] duration-150",
+        "sticky top-0 hidden h-screen flex-shrink-0 flex-col border-r border-strata-line bg-strata-canvas transition-[width] duration-150 md:flex",
         layout.width,
       ].join(" ")}
     >
@@ -226,7 +228,7 @@ export function SidebarShell(props: SidebarShellProps) {
           aria-controls="app-sidebar"
           aria-expanded={!collapsed}
           title={collapsed ? "Expand sidebar" : undefined}
-          // Below md the rail is forced, so the toggle would do nothing.
+          // Below md the sidebar is hidden (PhoneNav takes over), so no toggle there.
           className={`${itemClass(false, layout.align)} hidden md:flex`}
         >
           {collapsed ? <IconExpand /> : <IconCollapse />}
@@ -257,8 +259,9 @@ interface Layout {
 }
 
 /**
- * Collapsed → rail everywhere. Expanded → rail below md, full width
- * from md up; labels exist in the DOM but show from md up.
+ * Collapsed → the rail. Expanded → full width from md up; labels exist in
+ * the DOM but show from md up. Below md the sidebar is hidden and PhoneNav
+ * shows instead, so the narrow classes there never draw.
  */
 function layoutClasses(collapsed: boolean): Layout {
   if (collapsed) {

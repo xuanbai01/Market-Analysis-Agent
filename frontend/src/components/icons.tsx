@@ -130,6 +130,17 @@ export function IconExpand() {
   );
 }
 
+/** Three dots: more places than the bar holds. */
+export function IconMore() {
+  return (
+    <Icon>
+      <circle cx="3.5" cy="8" r="0.9" />
+      <circle cx="8" cy="8" r="0.9" />
+      <circle cx="12.5" cy="8" r="0.9" />
+    </Icon>
+  );
+}
+
 export function IconClose() {
   return (
     <Icon>

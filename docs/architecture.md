@@ -55,7 +55,8 @@ Real operating cost: ~$0–5/mo (Fly auto-stop + Neon free tier + per-call LLM b
 │   │   ├── App.tsx              # Router + auth guard. SymbolDetailPage + ComparePage lazy.
 │   │   ├── components/
 │   │   │   ├── AppShell.tsx     # Sidebar + main outlet + global ⌘K listener
-│   │   │   ├── SidebarShell.tsx # Search/Home/Compare + live Watchlist & Recent; collapses to a 64px rail
+│   │   │   ├── SidebarShell.tsx # Search/Home/Compare + live Watchlist & Recent; collapses to a 64px rail; hidden below md
+│   │   │   ├── PhoneNav.tsx     # below md: a bottom bar (Home, Search, Positions/Trades or Compare/Lenses, More) and a More sheet
 │   │   │   ├── MarketStrip.tsx  # markets row above every page + fear & greed (est.) breakdown
 │   │   │   ├── LandingPage.tsx  # / route — search + past reports
 │   │   │   ├── SymbolDetailPage.tsx  # /symbol/:ticker (LAZY chunk)

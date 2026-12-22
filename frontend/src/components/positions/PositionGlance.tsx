@@ -60,7 +60,7 @@ function OddsBar({ label, share, missing, testId }: { label: string; share: numb
     <div data-testid={testId}>
       <div className="flex items-baseline justify-between text-caption">
         <span className="text-strata-dim">{label}</span>
-        <span className="font-mono text-sm text-strata-hi">{shown === null ? "—" : `${shown}%`}</span>
+        <span className="font-mono text-base text-strata-hi">{shown === null ? "—" : `${shown}%`}</span>
       </div>
       {shown === null ? (
         <p className="text-caption text-strata-dim">{missing}</p>
@@ -131,7 +131,7 @@ export function ExposurePanel({
         {rows.map((r) => (
           <div key={r.label}>
             <dt className="text-caption text-strata-dim">{r.label}</dt>
-            <dd className={`font-mono text-sm ${SIGN_CLASS(r.tone)}`}>{r.value}</dd>
+            <dd className={`font-mono text-lg ${SIGN_CLASS(r.tone)}`}>{r.value}</dd>
           </div>
         ))}
       </dl>

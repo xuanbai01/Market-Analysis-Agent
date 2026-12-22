@@ -4,6 +4,7 @@ import type { EarningsBlock } from "./options-schemas";
 import { type PositionGroup, PositionGroupSchema, type PositionLeg, PositionLegSchema } from "./owner-schemas";
 import {
   ageLabel,
+  asSentence,
   daysLeft,
   daysLeftLabel,
   earningsBefore,
@@ -152,5 +153,18 @@ describe("portfolioTotals", () => {
   it("has no total when no holding has the figure", () => {
     const unquoted = group("AMD", [leg({ kind: "stock", quantity: 10, average_open: 100 })], null);
     expect(portfolioTotals([unquoted]).value.value).toBeNull();
+  });
+});
+
+describe("asSentence", () => {
+  it("keeps a message as written, ending in a full stop", () => {
+    expect(asSentence("No options for this ticker.")).toBe("No options for this ticker.");
+    expect(asSentence("  Yahoo isn't answering  ")).toBe("Yahoo isn't answering.");
+    expect(asSentence("NVDA has no listed options!")).toBe("NVDA has no listed options!");
+  });
+
+  it("says there was no answer when there's nothing to say", () => {
+    expect(asSentence("")).toBe("There was no answer.");
+    expect(asSentence(" . ")).toBe("There was no answer.");
   });
 });

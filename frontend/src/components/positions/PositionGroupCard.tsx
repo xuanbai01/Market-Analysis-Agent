@@ -16,7 +16,7 @@ import { ApiError, fetchMarketPrices } from "../../lib/api";
 import { fetchOptionsChain, fetchOptionsReport } from "../../lib/options-api";
 import { smileOf } from "../../lib/options-strategy";
 import { dateLabel, maxPainSentence, strikeLabel } from "../../lib/options-text";
-import { ageLabel, daysLeft as daysToExpiry, daysLeftLabel, earningsBefore, legChip, quoteAge, scenarioCaption } from "../../lib/positions-glance";
+import { ageLabel, asSentence, daysLeft as daysToExpiry, daysLeftLabel, earningsBefore, legChip, quoteAge, scenarioCaption } from "../../lib/positions-glance";
 import type { PositionGroup, PositionLeg } from "../../lib/owner-schemas";
 import {
   type Market,
@@ -59,7 +59,7 @@ function LegsTable({ legs, now }: { legs: PositionLeg[]; now: Date }) {
   return (
     <div className={`overflow-x-auto ${SCROLL_FOCUS}`} {...scrollRegion("Legs")}>
       <table className="mb-3 w-full min-w-[520px] font-mono text-xs" data-testid="position-legs">
-        <thead className="text-left text-label text-strata-muted">
+        <thead className="text-left font-sans text-label text-strata-muted">
           <tr>
             <th className="py-1 pr-3 font-normal">Position</th>
             <th className="py-1 pr-3 text-right font-normal">Opened at</th>
@@ -75,12 +75,12 @@ function LegsTable({ legs, now }: { legs: PositionLeg[]; now: Date }) {
             const pnl = mark === null || leg.average_open === null ? null : (mark - leg.average_open) * leg.quantity * leg.multiplier;
             return (
               <tr key={`${leg.account}-${leg.symbol}`} className="border-t border-strata-line text-strata-fg">
-                <td className="py-1 pr-3">{legLabel(leg)}</td>
+                <td className="py-1 pr-3 font-sans">{legLabel(leg)}</td>
                 <td className="py-1 pr-3 text-right">{num(leg.average_open)}</td>
                 <td className="py-1 pr-3 text-right">{num(mark)}</td>
                 <td className={`py-1 pr-3 text-right ${pnl === null ? "" : pnl >= 0 ? "text-strata-pos" : "text-strata-neg"}`}>{pnl === null ? "—" : signedUsd(pnl)}</td>
                 <td className="py-1 pr-3 text-right">{leg.quote?.iv == null ? "—" : `${(leg.quote.iv * 100).toFixed(1)}%`}</td>
-                <td className="py-1 text-right text-strata-muted">{leg.quote ? `${ageLabel(leg.quote.updated_at, now)} ago` : "none"}</td>
+                <td className="py-1 text-right font-sans text-strata-muted">{leg.quote ? `${ageLabel(leg.quote.updated_at, now)} ago` : "none"}</td>
               </tr>
             );
           })}
@@ -274,9 +274,9 @@ export function PositionGroupCard({
               spread={spread}
             />
           ) : (
-            <p data-testid={withContext ? "position-context-missing" : "position-context-skipped"} className="text-xs text-strata-dim">
+            <p data-testid={withContext ? "position-context-missing" : "position-context-skipped"} className="text-caption text-strata-dim">
               {withContext
-                ? `${group.underlying}'s option data couldn't be read (${contextError instanceof ApiError ? contextError.title : "no answer"}): no chance of profit, max pain or walls.`
+                ? `${group.underlying}'s option data couldn't be read, so there's no chance of profit, max pain or walls here. ${asSentence(contextError instanceof ApiError ? contextError.title : "")}`
                 : `Option context is read for the first ${MAX_CONTEXT} underlyings only, to stay within the hour's option lookups.`}
             </p>
           ))}

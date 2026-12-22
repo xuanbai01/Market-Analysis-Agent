@@ -15,7 +15,7 @@ The owner: "the overall picture of the dashboard is good, but the detail and the
 1. [x] **The type scale** (`feature/readable-type`): `text-label` and `text-caption`, nothing under 12 px (the browser tests check it), monospace for figures and tables.
 2. [ ] **A pass per page**, starting with the one the owner uses most:
    - [x] **Options** (`feature/options-readability`): plain names first for 25Δ skew, IV30 against RV20 and put/call OI (the jargon in the ⓘ); the cone's table wraps each date and range onto two lines; the earnings bars are grey on a grey band with no values.
-   - **Positions:** the legs table and the payoff chart's marks are still monospace words.
+   - [x] **Positions** (`feature/positions-readability`): the legs table and the payoff chart's marks are still monospace words.
    - **Journal:** the tables (what works, held to expiry, the positions) set their row labels in monospace.
    - **Dashboard:** the peer scatter spends a large box on four points with small labels.
 3. [ ] **Phones:** the 64 px icon rail takes about 15% of a phone's width on every page; a bottom bar or a menu button instead.

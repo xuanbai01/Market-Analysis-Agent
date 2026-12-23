@@ -35,6 +35,11 @@ def upgrade() -> None:
         sa.Column("spot", sa.Float(), nullable=False),
         sa.Column("band", sa.Float(), nullable=False),
         sa.Column("expiries", postgresql.JSONB(), nullable=False),
+        # What the page relies on (#186's security review): the nightly run
+        # never writes otherwise, but a restored backup could.
+        sa.CheckConstraint("spot > 0", name="option_oi_strikes_spot_positive"),
+        sa.CheckConstraint("band > 0 AND band <= 1", name="option_oi_strikes_band_share"),
+        sa.CheckConstraint("jsonb_typeof(expiries) = 'object'", name="option_oi_strikes_expiries_object"),
     )
 
 

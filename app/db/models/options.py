@@ -22,7 +22,16 @@ from __future__ import annotations
 from datetime import date, datetime
 from typing import Any
 
-from sqlalchemy import BigInteger, Boolean, Date, DateTime, Float, SmallInteger, String
+from sqlalchemy import (
+    BigInteger,
+    Boolean,
+    CheckConstraint,
+    Date,
+    DateTime,
+    Float,
+    SmallInteger,
+    String,
+)
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -92,6 +101,14 @@ class OptionOiStrikes(Base):
     out. Kept apart from the totals so their history reads stay small."""
 
     __tablename__ = "option_oi_strikes"
+    # What the page relies on, held by the table too: the nightly run never
+    # writes otherwise, but a restored backup could, and an insert-only row
+    # can't be put right afterwards.
+    __table_args__ = (
+        CheckConstraint("spot > 0", name="option_oi_strikes_spot_positive"),
+        CheckConstraint("band > 0 AND band <= 1", name="option_oi_strikes_band_share"),
+        CheckConstraint("jsonb_typeof(expiries) = 'object'", name="option_oi_strikes_expiries_object"),
+    )
 
     symbol: Mapped[str] = mapped_column(String(16), primary_key=True)
     trade_date: Mapped[date] = mapped_column(Date, primary_key=True)

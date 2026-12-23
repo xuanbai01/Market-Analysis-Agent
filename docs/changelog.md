@@ -827,3 +827,11 @@ Per-PR task checklists for Phases 1–5 are in [tasks/archive-phases-1-5.md](../
   - **Served:** `GET /v1/options/{symbol}/open-interest` (`options_open_interest`): a session's row, the latest or `?date=`, nearest expiry first with its days, and the sessions stored. Stored data only, no rate limit; 404 when nothing's stored.
   - **Backed up:** `snapshot_backup` exports and restores the table, 20 rows a statement (`STRIKES_BATCH`), since 500 would be a 25 MB statement.
   - `options_positioning.open_interest_by_strike` is the old `_open_interest`, now read from two modules.
+  - **From #186's reviews** (nine security reviewers, one per file, and DeepSeek's):
+    - **A ticker is done once its totals are stored,** and its strikes go in first, so a failed strikes insert leaves the ticker to be read again. A read with no strikes row (no price, or nothing after the session) waits like a short read and the night call stores its totals alone. The first rule (read again until both rows are in) re-read such a chain on every call of the evening, holding the options thread.
+    - **No strikes row when nothing's left after the session,** rather than one served as a session with no expiries.
+    - **Yahoo's open interest and volume are counts from 0 to 10 million** (`options_chain._count`, the tastytrade path's bound): a negative one lowered totals and moved max pain, and one past a bigint failed the totals insert.
+    - **The table holds what the page relies on:** CHECKs for a price above 0, a band within the price and expiries as an object.
+    - **The route leaves a malformed stored expiry out** with a warning (counts only), rather than the session answering 503 for good; the response checks that each expiry's strikes and counts line up.
+    - **The backup refuses NaN, the infinities and NUL nested in a JSON column** (one failed its batch and stopped the restore), and a database error stops a restore with its class name only (SQLAlchemy's message quoted the rows, viewed tickers included). The restore steps take the database's address from the clipboard, so the password stays out of PowerShell's history.
+    - **Not changed:** the migration's downgrade drops the table, as 0004's and 0005's do; the export is the way back.

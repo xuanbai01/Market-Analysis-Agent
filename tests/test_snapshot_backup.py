@@ -129,6 +129,11 @@ def test_a_row_missing_a_required_column_is_skipped_not_restored(broken: dict[st
         ("option_oi_totals", "expiries", None),  # required
         ("option_oi_strikes", "expiries", [["2026-11-20", 1]]),  # by expiry, an object
         ("option_oi_strikes", "band", "0.3"),
+        # Values jsonb refuses, nested where the column check can't see them:
+        # one would fail its whole batch and stop the restore (#186's review).
+        ("option_oi_strikes", "expiries", {"2026-11-20": {"max_pain": float("nan")}}),
+        ("option_oi_strikes", "expiries", {"2026-11-20": {"max_pain": float("inf")}}),
+        ("option_iv_snapshots", "detail", {"note": "a\u0000b"}),
     ],
 )
 def test_a_row_with_a_value_of_the_wrong_type_is_skipped_not_restored(table: str, column: str, value: Any) -> None:
@@ -284,6 +289,30 @@ class _NoDatabase:
 
     async def __aexit__(self, *exc: object) -> None:
         return None
+
+
+async def test_a_database_error_stops_the_restore_with_its_class_only(
+    tmp_path: Any, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """SQLAlchemy's message quotes the batch's values, symbols included, and
+    the symbols are tickers the owner viewed: the command prints counts and
+    the error's class, never a row (#186's security review)."""
+    from sqlalchemy.exc import DBAPIError
+
+    from app.db import session as db
+
+    path = tmp_path / "iv-history.jsonl"
+    path.write_text(backup.to_line("option_iv_snapshots", _snapshot("TSLA")) + "\n" + backup.end_line(1) + "\n", encoding="utf-8")
+
+    async def failing_restore(_session: object, _rows: dict[str, list[dict[str, Any]]]) -> dict[str, int]:
+        raise DBAPIError("INSERT INTO option_iv_snapshots ...", {"symbol": "TSLA"}, Exception("connection reset"))
+
+    monkeypatch.setattr(db, "SessionLocal", _NoDatabase)
+    monkeypatch.setattr(backup, "restore", failing_restore)
+    assert await backup.main(["restore", str(path)]) == 1
+    err = capsys.readouterr().err
+    assert "DBAPIError" in err
+    assert "TSLA" not in err and "INSERT" not in err
 
 
 @pytest.mark.parametrize(("ends", "code"), [(True, 0), (False, 1)], ids=["whole", "cut short"])

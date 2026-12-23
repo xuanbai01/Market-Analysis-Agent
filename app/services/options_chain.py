@@ -34,6 +34,9 @@ logger = logging.getLogger(__name__)
 ASSUMED_RATE = 0.04
 RATE_TTL_SECONDS = 12 * 3600
 HISTORY_PERIOD = "6mo"  # the snapshot's realized vol; the page asks for 2y (past reports)
+# One contract's open interest or volume past this is no count: the same
+# bound as tastytrade's path (owner_live_chain.MAX_OPEN_INTEREST).
+MAX_CONTRACTS = 10_000_000
 _REGULAR = "REGULAR"
 
 
@@ -91,6 +94,14 @@ def _number(value: Any) -> float:
     return number if math.isfinite(number) else 0.0
 
 
+def _count(value: Any) -> int:
+    """A contract count, or 0 when Yahoo's isn't one: a negative count
+    would lower a total and move max pain, and one past a bigint would fail
+    the nightly totals insert."""
+    number = _number(value)
+    return int(number) if 0 <= number <= MAX_CONTRACTS else 0
+
+
 def _quotes(frame: Any) -> tuple[Quote, ...]:
     rows = frame[["strike", "bid", "ask", "volume", "openInterest", "contractSize"]].to_numpy().tolist()
     return tuple(
@@ -98,8 +109,8 @@ def _quotes(frame: Any) -> tuple[Quote, ...]:
             strike=_number(strike),
             bid=_number(bid),
             ask=_number(ask),
-            volume=int(_number(volume)),
-            open_interest=int(_number(open_interest)),
+            volume=_count(volume),
+            open_interest=_count(open_interest),
             regular=size == _REGULAR,
         )
         for strike, bid, ask, volume, open_interest, size in rows

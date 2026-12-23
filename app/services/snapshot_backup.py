@@ -14,7 +14,10 @@ cmd, since PowerShell's ``>`` writes UTF-16):
 Restore, from the owner's PC with the database's address (Neon's console),
 into an empty or a partial database; what's stored stays as it is:
 
-    $env:DATABASE_URL = "postgresql+asyncpg://..."; uv run python -m app.services.snapshot_backup restore iv-history.jsonl
+    $env:DATABASE_URL = Get-Clipboard; uv run python -m app.services.snapshot_backup restore iv-history.jsonl; Remove-Item Env:DATABASE_URL
+
+(the address copied from Neon's console or the password manager, so the
+password never lands in PowerShell's history; clear the clipboard after).
 
 One JSON object a line, ``{"table": ..., "row": {...}}``, dates in ISO form,
 table by table and oldest session first, streamed as read; the last line is
@@ -22,8 +25,10 @@ table by table and oldest session first, streamed as read; the last line is
 killed command) is told apart from a whole one. A restore inserts each row
 with ON CONFLICT DO NOTHING, as the daily run does: a stored row is never
 replaced. Lines that aren't rows (a blank line, whatever ``fly ssh`` prints)
-and rows missing a required column or holding a value of the wrong type are
-skipped and counted, never inserted: one bad value would fail its whole batch.
+and rows missing a required column or holding a value of the wrong type (a
+NaN or a NUL character nested in a JSON column included) are skipped and counted,
+never inserted: one bad value would fail its whole batch. A database error
+stops the restore with its class name only, never the values it quotes.
 A restore from a file cut short restores what it read and exits 1.
 What's printed besides the export itself is counts only, never a row: the
 symbols include the tickers the owner viewed (security.md A01).
@@ -52,6 +57,7 @@ from sqlalchemy import (
     select,
 )
 from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models.options import OptionIvSnapshot, OptionOiStrikes, OptionOiTotal
@@ -133,7 +139,9 @@ def _value(column_type: Any, value: Any) -> Any:
         if isinstance(value, str) and (column_type.length is None or len(value) <= column_type.length):
             return value
     elif isinstance(column_type, JSON):
-        if isinstance(value, dict):
+        # jsonb refuses NaN, the infinities and \u0000 wherever they sit, and
+        # one would fail its whole batch: dumps raises on the first two.
+        if isinstance(value, dict) and "\\u0000" not in json.dumps(value, allow_nan=False):
             return value
     raise _WrongType(type(value).__name__)
 
@@ -244,7 +252,17 @@ async def main(argv: list[str]) -> int:
         if not parsed.complete:
             print("warning: the file doesn't end with its row count, so it may be cut short", file=sys.stderr)
         async with SessionLocal() as session:
-            counts = await restore(session, parsed.rows)
+            try:
+                counts = await restore(session, parsed.rows)
+            except (SQLAlchemyError, OSError) as exc:
+                # The class only: SQLAlchemy's message quotes the batch's
+                # values, and the symbols include tickers the owner viewed.
+                print(
+                    f"restore stopped by {type(exc).__name__}: the batches before it went in, "
+                    "and running it again is safe (a stored row is never replaced)",
+                    file=sys.stderr,
+                )
+                return 1
         print(summary({**counts, "skipped": parsed.skipped}), file=sys.stderr)
         # What was read went in (each row whole, none replacing a stored one);
         # a script still has to tell this from a whole restore.

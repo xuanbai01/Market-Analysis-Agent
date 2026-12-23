@@ -56,7 +56,8 @@ def chain_totals_one(symbol: str, session_date: date, quoted_at: datetime) -> tu
     and each expiry's open interest by strike near the price. An expiry
     counts as read only with both sides quoted: "partial" (with the rows)
     when one listed wasn't, "unread" (no rows) when none was. The strikes
-    leave out an expiry that closed with the session. Blocking."""
+    leave out an expiry that closed with the session, and there's no
+    strikes row without a price or with nothing after the session. Blocking."""
     cpu_started = time.thread_time()
     with log_external_call("yfinance.options", {"symbol": symbol, "purpose": "chain_totals"}) as call:
         fetched = options_chain.fetch_chain(
@@ -84,16 +85,16 @@ def chain_totals_one(symbol: str, session_date: date, quoted_at: datetime) -> tu
         "listed": len(fetched.expiries),
     }
     spot = fetched.spot
-    strikes = None if spot <= 0 else {
+    open_after = sorted((c for c in chains if c.expiry > session_date), key=lambda c: c.expiry)
+    # No price to band the strikes by, or nothing left open after the
+    # session: no strikes row, rather than one served as a session with no
+    # expiries (#186's review).
+    strikes = None if spot <= 0 or not open_after else {
         "symbol": symbol,
         "trade_date": session_date,
         "as_of": quoted_at,
         "spot": spot,
         "band": STRIKE_BAND,
-        "expiries": {
-            c.expiry.isoformat(): _by_strike(c, spot)
-            for c in sorted(chains, key=lambda c: c.expiry)
-            if c.expiry > session_date
-        },
+        "expiries": {c.expiry.isoformat(): _by_strike(c, spot) for c in open_after},
     }
     return ("partial" if len(chains) < len(fetched.expiries) else "ok"), ChainRows(totals, strikes)

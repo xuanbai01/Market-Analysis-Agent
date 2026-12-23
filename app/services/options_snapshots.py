@@ -20,10 +20,11 @@ reads the whole chain of each ``OPTIONS_FULL_CHAIN_SYMBOLS`` ticker (one
 Yahoo call per listed expiry) and stores its total open interest
 (``option_oi_totals``) and, from the same read, each expiry's open interest
 by strike near the price (``option_oi_strikes``, the walls page; the read is
-``options_full_chain``): last, so
-the slower reads never cost a snapshot, under the same time budget and
-throttle pause. A ticker is read again until both are stored. Totals are
-best-effort: the alarm counts only snapshots.
+``options_full_chain``): last, so the slower reads never cost a snapshot,
+under the same time budget and throttle pause. A ticker is done once its
+totals are stored; the strikes go in first, so a failed strikes insert
+leaves the ticker to be read again. Totals are best-effort: the alarm
+counts only snapshots.
 
 One ticker's failure is its own: the others still run. Yahoo throttling
 pauses the run once for 30 seconds; a second throttle defers the rest to
@@ -252,14 +253,11 @@ async def _run(session: AsyncSession, now: datetime) -> SnapshotRun:
     done = await store.stored_symbols(session, session_date)
     full_chain = parse_symbols(settings.OPTIONS_FULL_CHAIN_SYMBOLS)
     totals_done = await store.stored_totals(session, session_date) if full_chain else set()
-    strikes_done = await store.stored_strikes(session, session_date) if full_chain else set()
     await session.rollback()  # no connection held while Yahoo is fetched
     lists["skipped"] = [s for s in symbols if s in done]
     pending = [s for s in symbols if s not in done]
-    # A full-chain read stores two rows; a ticker is done once both are.
-    chain_done = totals_done & strikes_done
-    lists["totals_skipped"] = [s for s in full_chain if s in chain_done]
-    totals_pending = [s for s in full_chain if s not in chain_done]
+    lists["totals_skipped"] = [s for s in full_chain if s in totals_done]
+    totals_pending = [s for s in full_chain if s not in totals_done]
     if not pending and not totals_pending:
         return finish("no_new_session", session_date, symbols)
 
@@ -317,9 +315,13 @@ async def _run_totals(
 ) -> None:
     """The whole-chain reads, after the snapshots, under the run's budget
     and its one throttle pause (``paused``: already used by the snapshots).
-    Each read stores its totals and its strikes, each insert-only; the
-    ticker counts as written when either is new. A short read waits for a
-    later call unless ``keep_short``."""
+    Each read stores its strikes, then its totals, each insert-only: the
+    totals mark the ticker done, so they go in last. A short read, or one
+    with no strikes row (no price, nothing after the session), waits for a
+    later call unless ``keep_short``; the night call then stores what it
+    has, and the ticker isn't read again that session. (Until #186's
+    security review a ticker was read until both rows were in, which
+    re-read a chain that could give no strikes on every call of the evening.)"""
     i = 0
     while i < len(pending):
         symbol = pending[i]
@@ -328,14 +330,14 @@ async def _run_totals(
             break
         try:
             status, rows = await _on_options_thread(chain_totals_one, symbol, session_date, quoted_at)
-            if status in _SHORT_READS and not keep_short:
+            short = status in _SHORT_READS or (rows is not None and rows.strikes is None)
+            if short and not keep_short:
                 lists["totals_deferred"].append(symbol)  # a later call reads it again
             elif rows is None:
                 failed.append(FailedTicker(symbol=symbol, reason=f"totals: {status}"))
             else:
-                wrote = await _insert(session, rows.totals, store.insert_totals)
-                if rows.strikes is not None:
-                    wrote = await _insert(session, rows.strikes, store.insert_strikes) or wrote
+                wrote = rows.strikes is not None and await _insert(session, rows.strikes, store.insert_strikes)
+                wrote = await _insert(session, rows.totals, store.insert_totals) or wrote
                 lists["totals_written" if wrote else "totals_skipped"].append(symbol)
         except Exception as exc:
             if is_rate_limit(exc):
@@ -345,7 +347,7 @@ async def _run_totals(
                 paused = True
                 await _sleep(RATE_LIMIT_PAUSE_SECONDS)
                 continue
-            logger.exception("open interest totals failed for %s", symbol)
+            logger.exception("whole-chain open interest failed for %s", symbol)
             await session.rollback()
             failed.append(FailedTicker(symbol=symbol, reason=f"totals: {type(exc).__name__}"))
         i += 1

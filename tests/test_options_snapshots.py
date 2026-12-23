@@ -59,7 +59,8 @@ class _World:
         # Open interest by strike, from the same read (the walls page).
         self.strikes_stored: set[str] = set()
         self.strikes_inserted: list[dict[str, Any]] = []
-        self.no_strikes: set[str] = set()  # reads with no price to band strikes by
+        self.no_strikes: set[str] = set()  # reads with no strikes row (no price, nothing after the session)
+        self.bad_strikes: set[str] = set()  # strikes inserts Postgres rejects
         self.calls: list[str] = []  # "snapshot:X" and "totals:X", in order
         self.day = FRIDAY  # the session the run should key its rows on
 
@@ -113,6 +114,7 @@ class _World:
         return set(self.totals_stored)
 
     async def insert_totals(self, session: _Session, row: dict[str, Any]) -> bool:
+        assert not session.needs_rollback, "PendingRollbackError"
         session.in_tx = True
         written = row["symbol"] not in self.totals_stored
         if written:
@@ -121,13 +123,12 @@ class _World:
         await session.commit()
         return written
 
-    async def stored_strikes(self, session: _Session, trade_date: date) -> set[str]:
-        session.in_tx = True
-        assert trade_date == self.day
-        return set(self.strikes_stored)
-
     async def insert_strikes(self, session: _Session, row: dict[str, Any]) -> bool:
+        assert not session.needs_rollback, "PendingRollbackError"
         session.in_tx = True
+        if row["symbol"] in self.bad_strikes:
+            session.needs_rollback = True
+            raise ValueError("Postgres rejected the strikes")
         written = row["symbol"] not in self.strikes_stored
         if written:
             self.strikes_inserted.append(row)
@@ -172,7 +173,6 @@ def world(monkeypatch: pytest.MonkeyPatch) -> _World:
     monkeypatch.setattr(settings_module.settings, "OPTIONS_FULL_CHAIN_SYMBOLS", "")
     monkeypatch.setattr(snaps.store, "stored_totals", w.stored_totals)
     monkeypatch.setattr(snaps.store, "insert_totals", w.insert_totals)
-    monkeypatch.setattr(snaps.store, "stored_strikes", w.stored_strikes)
     monkeypatch.setattr(snaps.store, "insert_strikes", w.insert_strikes)
     monkeypatch.setattr(snaps, "chain_totals_one", w.chain_totals_one)
     return w
@@ -555,35 +555,46 @@ async def test_totals_follow_every_snapshot_for_the_configured_tickers(full_chai
 
 async def test_stored_totals_are_not_read_again(full_chain: _World) -> None:
     full_chain.totals_stored = {"SPY"}
-    full_chain.strikes_stored = {"SPY"}
     run = await _run(full_chain)
     assert run.totals_skipped == ["SPY"]
     assert full_chain.totals_fetched == ["NVDA"]
 
 
-async def test_a_ticker_with_its_totals_but_not_its_strikes_is_read_again(full_chain: _World) -> None:
-    """A session stored before the strikes table, or a strikes insert that
-    failed after its totals: the next call fills the strikes in."""
-    full_chain.totals_stored = {"SPY", "NVDA"}
-    full_chain.strikes_stored = {"NVDA"}
-    run = await _run(full_chain)
-    assert full_chain.totals_fetched == ["SPY"]
-    assert run.totals_written == ["SPY"] and run.totals_skipped == ["NVDA"]
-    assert full_chain.totals_inserted == []
-    assert [r["symbol"] for r in full_chain.strikes_inserted] == ["SPY"]
+async def test_the_strikes_go_in_first_so_a_failed_insert_is_read_again(full_chain: _World) -> None:
+    """A ticker is done once its totals are stored, so they go in last: a
+    strikes insert that fails leaves the totals unwritten too, and the next
+    call reads the ticker again (#186's security review: a rule that re-read
+    until both were in looped on a read that could never give strikes)."""
+    full_chain.bad_strikes = {"SPY"}
+    first = await _run(full_chain)
+    assert [(f.symbol, f.reason) for f in first.failed] == [("SPY", "totals: ValueError")]
+    assert [r["symbol"] for r in full_chain.totals_inserted] == ["NVDA"]
+    full_chain.bad_strikes = set()
+    second = await _run(full_chain)
+    assert second.totals_written == ["SPY"]
+    assert [r["symbol"] for r in full_chain.strikes_inserted] == ["NVDA", "SPY"]
 
 
-async def test_a_read_with_no_price_stores_its_totals_without_strikes(full_chain: _World) -> None:
+async def test_a_read_without_strikes_waits_for_the_night_run_then_is_done(full_chain: _World) -> None:
+    """No price, or nothing after the session: no strikes row. Like a short
+    read it waits for the night call, which stores the totals alone; after
+    that the ticker isn't read again that session."""
     full_chain.no_strikes = {"SPY"}
-    run = await _run(full_chain)
-    assert run.totals_written == ["SPY", "NVDA"]
+    first = await _run(full_chain, FIRST_RUN)
+    assert first.totals_deferred == ["SPY"] and first.totals_written == ["NVDA"]
+    assert [r["symbol"] for r in full_chain.totals_inserted] == ["NVDA"]
+    night = await _run(full_chain, NIGHT_RUN)
+    assert night.totals_written == ["SPY"]
+    assert [r["symbol"] for r in full_chain.totals_inserted] == ["NVDA", "SPY"]
     assert [r["symbol"] for r in full_chain.strikes_inserted] == ["NVDA"]
+    later = await _run(full_chain, NIGHT_RUN)
+    assert later.status == "no_new_session"
+    assert full_chain.totals_fetched == ["SPY", "NVDA", "SPY"]
 
 
 async def test_a_session_with_everything_stored_is_no_new_session(full_chain: _World) -> None:
     full_chain.stored = {"QQQ", "SPY", "NVDA"}
     full_chain.totals_stored = {"SPY", "NVDA"}
-    full_chain.strikes_stored = {"SPY", "NVDA"}
     run = await _run(full_chain)
     assert run.status == "no_new_session"
     assert full_chain.fetched == [] and full_chain.totals_fetched == []
@@ -592,7 +603,6 @@ async def test_a_session_with_everything_stored_is_no_new_session(full_chain: _W
 async def test_the_retry_run_fills_totals_the_first_run_missed(full_chain: _World) -> None:
     full_chain.stored = {"QQQ", "SPY", "NVDA"}
     full_chain.totals_stored = {"SPY"}
-    full_chain.strikes_stored = {"SPY"}
     run = await _run(full_chain)
     assert run.status == "ok"
     assert full_chain.fetched == []
@@ -704,6 +714,21 @@ def test_the_strikes_row_keeps_each_expirys_open_interest_near_the_price(monkeyp
     }
     # The totals still count every expiry listed, the closed one included.
     assert rows.totals["call_open_interest"] == 1014 + 7
+
+
+def test_a_read_with_nothing_after_the_session_has_no_strikes_row(monkeypatch: pytest.MonkeyPatch) -> None:
+    """An empty strikes row would be served as a session with no expiries
+    (#186's AI review, 1)."""
+    from app.services.options_chain import ChainFetch, ExpiryQuotes
+
+    closed = ExpiryQuotes(FRIDAY, (_quote(100.0, 7),), (_quote(100.0, 7),))
+    fetched = ChainFetch(
+        symbol="SPY", spot=100.0, market_time=0, dividend_yield=0.0, expiries=(FRIDAY,), chains={FRIDAY: closed}, closes=(),
+    )
+    monkeypatch.setattr(snaps.options_chain, "fetch_chain", lambda *_a, **_k: fetched)
+    status, rows = snaps.chain_totals_one("SPY", FRIDAY, mc.session_close(FRIDAY))
+    assert status == "ok" and rows is not None
+    assert rows.strikes is None and rows.totals["call_open_interest"] == 7
 
 
 def test_a_read_with_no_price_has_no_strikes_row(monkeypatch: pytest.MonkeyPatch) -> None:

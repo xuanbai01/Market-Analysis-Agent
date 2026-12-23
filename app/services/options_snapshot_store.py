@@ -123,13 +123,6 @@ async def open_interest_history(session: AsyncSession, symbol: str) -> list[Opti
     return list(result.scalars().all())
 
 
-
-async def stored_strikes(session: AsyncSession, trade_date: date) -> set[str]:
-    """Symbols whose open interest by strike for ``trade_date`` is stored."""
-    result = await session.execute(select(OptionOiStrikes.symbol).where(OptionOiStrikes.trade_date == trade_date))
-    return set(result.scalars().all())
-
-
 async def insert_strikes(session: AsyncSession, row: dict[str, Any]) -> bool:
     """Write one session's open interest by strike; False when it's already
     stored, in which case the stored row is left as it was."""

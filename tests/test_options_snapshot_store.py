@@ -8,6 +8,7 @@ from typing import Any
 import pytest
 from httpx import AsyncClient
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import settings as settings_module
@@ -201,8 +202,18 @@ async def test_the_first_strikes_for_a_session_win(db_session: AsyncSession) -> 
     stored = (await db_session.execute(select(OptionOiStrikes))).scalars().all()
     assert [(r.symbol, r.spot) for r in stored] == [("SPY", 100.0)]
     assert stored[0].expiries["2026-11-20"]["strikes"] == [95.0, 100.0]
-    assert await store.stored_strikes(db_session, FRIDAY) == {"SPY"}
-    assert await store.stored_strikes(db_session, FRIDAY - timedelta(days=1)) == set()
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [{"spot": 0.0}, {"spot": -1.0}, {"band": 0.0}, {"band": 1.5}, {"expiries": []}],
+    ids=["no price", "a negative price", "no band", "a band past the price", "expiries not an object"],
+)
+async def test_the_table_refuses_a_row_the_page_couldnt_use(db_session: AsyncSession, bad: dict[str, Any]) -> None:
+    """The nightly run never writes these; a restored backup could, and an
+    insert-only row can't be put right afterwards (#186's security review)."""
+    with pytest.raises(IntegrityError):
+        await store.insert_strikes(db_session, {**_strikes("SPY"), **bad})
 
 
 async def test_strike_sessions_are_one_symbols_newest_first(db_session: AsyncSession) -> None:

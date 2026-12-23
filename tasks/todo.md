@@ -21,7 +21,7 @@ Active sprint for the Market Analysis Agent.
 
 1. [ ] **Navigation** (frontend only; `feature/trading-nav`):
    - **The sidebar in three groups:**
-     - Trade: Today, Options, Positions, Journal;
+     - Trade: Today, Options, Walls, Positions, Journal;
      - Watchlist: one list, with Recent folded into search;
      - Research: Companies, Compare, Lenses, quieter and at the bottom.
      Compare loses its pair detail ("AAPL vs MSFT").
@@ -31,25 +31,41 @@ Active sprint for the Market Analysis Agent.
    - **The phone's bottom bar and More sheet** follow the same groups.
    - **An amendment to ADR 0010:** the home page and the navigation follow the loop.
    - **Browser tests** for the sidebar and the phone bar.
-2. [ ] **Today, the home page** (`feature/today`):
+2. [ ] **Walls: open interest by strike over a window of expiries** (the owner's pick, 2026-12-22, after comparing optioncharts.io's NVDA open interest page; backend `feature/oi-by-strike`, then the page `feature/walls-page`):
+   - **The page** (`/walls`, lazy, under Trade): SPY and QQQ always, plus NVDA or any ticker. One window picker drives every chart.
+     - **The window:** expiries chosen by days to expiry, in calendar days as optioncharts.io counts DTE. Chips for ≤1D, ≤7D, ≤30D and >30D, plus a checkbox per expiry tagged with its days and weekly or monthly (`expiryKind`). The chart adds up the open interest of every expiry chosen.
+     - **Each chart:** vertical bars, strike along the bottom, calls and puts side by side, a dashed line at the price; calls, puts or both. Every chart spans the same percentage around its own price, so the price line and the walls line up across tickers. The charts stack full width, not in columns.
+     - **Above each chart, a sentence written in code:** "N contracts open in the window, most calls at $X, most puts at $Y, put/call Z", with max pain when the window holds one expiry.
+     - **Below it:** the contracts with the most open interest, and the totals.
+   - **The walls as a ceiling and a floor:** the call wall is the strike above the price with the most calls open, the put wall the strike below it with the most puts.
+     - The options page's walls today are the strikes with the most gamma exposure across all strikes, which puts both on the price for a near expiry (NVDA 135 and 135 on Dec 23).
+     - The options page switches to the new definition so the two pages agree. Its gamma figures (net exposure, the flip) stay as they are.
+   - **The data, stored nightly** (an amendment to ADR 0008, and a migration): open interest changes once a day. The nightly run already reads every expiry of `OPTIONS_FULL_CHAIN_SYMBOLS` (QQQ, SPY, NVDA) for the whole-chain totals.
+     - It also stores each expiry's open interest by strike, for strikes within 30% of the price; the PR measures the row size. Rows are insert-only, like the snapshots.
+     - The page reads the stored rows, so it loads at once and makes no Yahoo calls. They also give a history of how each expiry's walls and max pain moved, day by day.
+     - A ticker the run doesn't cover is read from Yahoo on demand (one call per expiry in the window, under the options rate limit), or added to the list.
+     - With the owner key, a Live switch reads tastytrade's every-expiry chain (all strikes, out to 120 days), never stored.
+   - **A known gap:** Yahoo's chain leaves out some far strikes. For NVDA's Dec 23 expiry it listed about 250,000 contracts against optioncharts.io's 306,000. The 240 and 245 calls (about 35,000) were missing, which is why optioncharts.io named $245 as the strike with the most calls. The strikes Yahoo lists matched to the contract (the 170, 150 and 145 calls) or within 2%. The page says the data is Yahoo's.
+   - **Checked by hand on 2026-12-22:** our max pain matched optioncharts.io's on all 11 NVDA expiries the options page reads, and on SPY's next-day expiry.
+3. [ ] **Today, the home page** (`feature/today`):
    - **Index cards for SPY, QQQ and IWM:** price change, IV30 against RV20, IV rank, and the expected move to the next monthly expiry. Each opens its options page.
    - **A positions line** with the owner key.
    - **The research search** moves to Research › Companies.
    - **Data:** from routes that exist. IWM joins `OPTIONS_SNAPSHOT_SYMBOLS` (fly.toml) so its IV history starts.
    - **Cost:** each card is an options report read, cached 15 minutes. A cold one spends one of the hour's 60 options lookups, so a visit costs at most three. If that's too many, read the cards from the stored snapshot instead.
-3. [ ] **Key stats on the options page,** shaped like OptionCharts' overview (backend `feature/options-key-stats`, then the page):
+4. [ ] **Key stats on the options page,** shaped like OptionCharts' overview (backend `feature/options-key-stats`, then the page):
    - **IV:** IV30, rank, percentile, HV, and the 52-week IV low and high with their dates (tastytrade's daily IV with the owner key; our snapshot once it holds a year);
    - **Open interest and volume:** totals, put/call, calls and puts, each against its 30-day average. `option_oi_totals` stores volume already; its route returns open interest only;
    - **The stock:** day range, open, volume and its average, 52-week range, dividend yield (one Yahoo call);
    - **Every expiry as a table:** volume, open interest, put/call, IV, expected move, max pain, net gamma and delta exposure. Yahoo costs one call per expiry (SPY lists about 40), so the table is read on demand, or from tastytrade's every-expiry route with the owner key;
    - **The Today cards** then show the same figures.
-4. [ ] **The watchlist screener,** on Today: the item in the four features below. It waits on the owner's check of tastytrade's IV rank, a look at the IV history panel against tastytrade's app.
-5. [ ] **Index options** (an amendment to ADR 0008), once the owner says whether they trade SPY and QQQ only, or SPX and NDX too:
+5. [ ] **The watchlist screener,** on Today: the item in the four features below. It waits on the owner's check of tastytrade's IV rank, a look at the IV history panel against tastytrade's app.
+6. [ ] **Index options** (an amendment to ADR 0008), once the owner says whether they trade SPY and QQQ only, or SPX and NDX too:
    - **Macro events in place of earnings:** CPI, the jobs report and FOMC days inside each expiry, with the implied move over each, as `options_earnings` does for a report. CPI and the jobs report come from FRED's release calendar; FOMC from the Fed's published schedule, kept as a dated list like `UNSCHEDULED_CLOSURES`.
    - **The VIX term structure** (VIX9D, VIX, VIX3M from Yahoo) beside the index's own.
    - **SPX and NDX,** if traded: European, cash-settled, some settled at the open. Held to expiry leaves index options out today.
 
-**Later, from the OptionCharts comparison:** max pain history (the nightly run storing each expiry's max pain from now on), the probability distribution drawn from the smile, one contract's price and IV history (tastytrade, owner only), and unusual activity for one ticker (volume against open interest per contract).
+**Later, from the OptionCharts comparison:** the probability distribution drawn from the smile, one contract's price and IV history (tastytrade, owner only), and unusual activity for one ticker (volume against open interest per contract).
 
 **Can't be had:** a market-wide unusual-activity scanner (Yahoo's limits; tastytrade's terms forbid collecting across the market), and open interest history before November 2026.
 
@@ -104,7 +120,7 @@ ADR 0010's order of work. Step 6 of the plan below, picked together: the owner c
    - [x] **Page** (#164, merged 2026-12-20): a Journal panel following the underlying filter: what the positions closed early made against what holding would have, how many holding would have beaten, each position as a pair, and what's not yet or left out, with why.
    - [x] **Low, from its security review:** the pinned FastAPI writes a non-finite float as `null`, not an error, so every owner schema's `float` can go out null if a guard is missed (`owner_positions.finite_number`'s docstring still says NaN makes a response unserialisable). Held to expiry refuses one in its schema (`allow_inf_nan=False`); the other owner schemas could do the same. *Done (`fix/logged-lows`): every owner schema refuses one, through a shared base.*
 2. [ ] **Pre-trade check** (after step 4): in the strategy builder, the fees estimated from the owner's own history as a share of max profit, how often five years of moves went past the breakevens, a report before expiry, and the owner's record on that structure and ticker.
-3. [ ] **Watchlist screener** (after step 4): one table across the watchlist from one tastytrade market-metrics call (IV rank and percentile, IV against HV), an expected move from the IV and days to the next report. Live, in memory. It goes on the Today home page (the front-door plan above, step 4).
+3. [ ] **Watchlist screener** (after step 4): one table across the watchlist from one tastytrade market-metrics call (IV rank and percentile, IV against HV), an expected move from the IV and days to the next report. Live, in memory. It goes on the Today home page (the front-door plan above, step 5).
 4. [ ] **Roll and manage** (after step 4): what rolling a held position out an expiry or to other strikes would credit or cost at live quotes, and a digest of positions near a short strike, a wall or a report.
 
 ## Browser tests: what's next (2026-12-20)

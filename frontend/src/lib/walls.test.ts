@@ -18,7 +18,7 @@ describe("the page's state in its URL", () => {
   it("reads tickers upper-cased, once each, dropping what isn't one", () => {
     expect(parseTickers(null)).toEqual([...DEFAULT_TICKERS]);
     expect(parseTickers("spy, QQQ,spy,,../x,BRK.B")).toEqual(["SPY", "QQQ", "BRK.B"]);
-    expect(parseTickers("A,B,C,D,E,F,G,H")).toHaveLength(MAX_TICKERS);
+    expect(parseTickers("A,B,C,D,E,F,G,H")).toEqual(["A", "B", "C", "D", "E", "F", "G", "H"].slice(0, MAX_TICKERS));
     // Nothing usable left: the defaults, never an empty page (#187's review).
     expect(parseTickers("")).toEqual([...DEFAULT_TICKERS]);
     expect(parseTickers("../x,,")).toEqual([...DEFAULT_TICKERS]);
@@ -29,6 +29,9 @@ describe("the page's state in its URL", () => {
     expect(parseWindow("30+")).toEqual({ kind: "beyond", days: 30 });
     expect(parseWindow("e:2027-01-15")).toEqual({ kind: "expiry", expiry: "2027-01-15" });
     expect(parseWindow("e:Friday")).toEqual({ kind: "within", days: 7 });
+    // Shaped like a date but not one: no such expiry (#187's second review).
+    expect(parseWindow("e:2027-13-45")).toEqual({ kind: "within", days: 7 });
+    expect(parseWindow("e:2027-02-30")).toEqual({ kind: "within", days: 7 });
     expect(parseWindow(null)).toEqual({ kind: "within", days: 7 });
     for (const w of [...WINDOWS.map((c) => c.window), { kind: "expiry" as const, expiry: "2027-01-15" }]) {
       expect(parseWindow(windowKey(w))).toEqual(w);

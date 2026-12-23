@@ -108,6 +108,48 @@ describe("WallsPage", () => {
     expect(card("SPY").getByTestId("walls-summary")).toHaveTextContent("SPY lists no expiry in this window.");
   });
 
+  it("steps back through every ticker's stored sessions, with a way back to the latest", async () => {
+    // NVDA keeps a session SPY doesn't: the picker pools them (#187's second review).
+    const nvda = SESSIONS.NVDA;
+    SESSIONS.NVDA = { ...nvda, sessions: ["2026-12-22", "2026-12-19", "2026-12-18"] };
+    try {
+      renderPage();
+      await screen.findAllByTestId("walls-summary");
+      const asOf = screen.getByLabelText("As of") as HTMLSelectElement;
+      expect([...asOf.options].map((o) => o.textContent)).toEqual(["Latest", "Dec 22, 2026", "Dec 19, 2026", "Dec 18, 2026"]);
+      expect(asOf.value).toBe("");
+      fireEvent.change(asOf, { target: { value: "2026-12-18" } });
+      expect(screen.getByTestId("where")).toHaveTextContent("d=2026-12-18");
+      expect(fetchOpenInterest).toHaveBeenCalledWith("SPY", "2026-12-18");
+      // Choosing the newest date pins it; Latest is what follows each night's run.
+      fireEvent.change(screen.getByLabelText("As of"), { target: { value: "" } });
+      expect(screen.getByTestId("where")).not.toHaveTextContent("d=");
+    } finally {
+      SESSIONS.NVDA = nvda;
+    }
+  });
+
+  it("keeps the session picker for a pinned session, even when only one is stored", async () => {
+    SESSIONS.SPY.sessions = ["2026-12-22"];
+    try {
+      renderPage("/walls?t=SPY&d=2026-12-22");
+      await screen.findAllByTestId("walls-summary");
+      expect((screen.getByLabelText("As of") as HTMLSelectElement).value).toBe("2026-12-22");
+      expect(screen.queryByRole("button", { name: "Remove SPY" })).toBeNull(); // never the last ticker
+    } finally {
+      SESSIONS.SPY.sessions = ["2026-12-22", "2026-12-19"];
+    }
+  });
+
+  it("says why a chart is missing when nothing in the window sits within the range", async () => {
+    renderPage("/walls?t=SPY&w=e%3A2027-01-15&r=5");
+    // Jan 15's strikes are 8% below and 6% above the price.
+    expect(await card("SPY").findByTestId("walls-out-of-range")).toHaveTextContent(
+      "Nothing in this window is open within 5% of the price: widen the range.",
+    );
+    expect(card("SPY").queryByTestId("walls-oi")).toBeNull();
+  });
+
   it("gives a dash, not a reason, for one expiry whose max pain isn't known", async () => {
     SESSIONS.SPY.expiries[0].max_pain = null;
     try {

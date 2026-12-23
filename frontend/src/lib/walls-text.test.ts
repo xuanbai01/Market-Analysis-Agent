@@ -37,7 +37,9 @@ describe("wallsSentence", () => {
 describe("labels", () => {
   it("writes strikes as they're listed and distances with a real minus", () => {
     expect([strikeLabel(740), strikeLabel(132.5)]).toEqual(["$740", "$132.5"]);
-    expect([awayFromPrice(740, 728.7), awayFromPrice(725, 728.7), awayFromPrice(728.7, 728.7)]).toEqual(["+1.6%", "−0.5%", "+0.0%"]);
+    expect([awayFromPrice(740, 728.7), awayFromPrice(725, 728.7)]).toEqual(["+1.6%", "−0.5%"]);
+    // Rounding to nothing carries no sign: a hair below isn't "+0.0%" (#187's second review).
+    expect([awayFromPrice(728.7, 728.7), awayFromPrice(728.69, 728.7), awayFromPrice(728.71, 728.7)]).toEqual(["0.0%", "0.0%", "0.0%"]);
   });
 
   it("gives puts per call, or a dash with no calls", () => {

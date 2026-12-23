@@ -10,10 +10,13 @@ export function strikeLabel(strike: number): string {
   return `$${strike}`;
 }
 
-/** How far a strike sits from the price: "+1.6%", "−0.5%". */
+/** How far a strike sits from the price: "+1.6%", "−0.5%", and "0.0%",
+ * unsigned, for a gap that rounds to nothing. */
 export function awayFromPrice(strike: number, spot: number): string {
   const gap = (strike / spot - 1) * 100;
-  return `${gap < -0.05 ? "−" : "+"}${Math.abs(gap).toFixed(1)}%`;
+  const shown = Math.abs(gap).toFixed(1);
+  if (shown === "0.0") return "0.0%";
+  return `${gap < 0 ? "−" : "+"}${shown}%`;
 }
 
 export function putsPerCall(sum: WindowSum): string {

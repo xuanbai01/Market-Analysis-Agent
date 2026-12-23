@@ -145,8 +145,9 @@ function Controls({ window, range, side, loaded, session, onWindow, onRange, onS
   const expiries = new Map<string, number | null>();
   for (const data of loaded) for (const e of data.expiries) if (!expiries.has(e.expiry)) expiries.set(e.expiry, e.days);
   if (window.kind === "expiry" && !expiries.has(window.expiry)) expiries.set(window.expiry, null);
-  const sessions = loaded[0]?.sessions ?? [];
-  const shownSession = session ?? loaded[0]?.trade_date ?? "";
+  // Every loaded ticker's stored sessions, newest first, so the list doesn't
+  // hang on which ticker answered first; a pinned one stays listed.
+  const sessions = [...new Set([...loaded.flatMap((d) => d.sessions), ...(session ? [session] : [])])].sort().reverse();
 
   return (
     <div data-testid="walls-controls" className="my-6 flex flex-wrap items-center gap-x-6 gap-y-3 rounded-md border border-strata-border bg-strata-surface p-4">
@@ -199,17 +200,19 @@ function Controls({ window, range, side, loaded, session, onWindow, onRange, onS
         ))}
       </div>
 
-      {sessions.length > 1 && (
+      {(sessions.length > 1 || session) && (
         <div className="flex items-center gap-2">
           <label htmlFor="walls-session" className="text-label text-strata-muted">
             As of
           </label>
+          {/* Latest follows each night's run; a date pins the view to that session. */}
           <select
             id="walls-session"
-            value={shownSession}
-            onChange={(e) => onSession(e.target.value === sessions[0] ? null : e.target.value)}
+            value={session ?? ""}
+            onChange={(e) => onSession(e.target.value || null)}
             className="rounded border border-strata-border bg-strata-canvas px-2 py-1 font-mono text-xs text-strata-fg"
           >
+            <option value="">Latest</option>
             {sessions.map((d) => (
               <option key={d} value={d}>
                 {shortDate(d, true)}
@@ -278,6 +281,11 @@ function WallsBody({ data, window, range, side }: { data: OpenInterestByStrike; 
       <p data-testid="walls-summary" className="mb-3 text-sm leading-relaxed text-strata-fg">
         {wallsSentence(data.symbol, sum, w, data.spot, range)}
       </p>
+      {sum.points.length === 0 && sum.expiries.length > 0 && (
+        <p data-testid="walls-out-of-range" className="mb-2 text-caption text-strata-muted">
+          {`Nothing in this window is open within ${Math.round(range * 100)}% of the price: widen the range.`}
+        </p>
+      )}
       {sum.points.length > 0 && (
         <OpenInterestBars
           points={sum.points}

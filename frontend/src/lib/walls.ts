@@ -40,9 +40,16 @@ export function parseTickers(raw: string | null): string[] {
   return tickers.length > 0 ? tickers.slice(0, MAX_TICKERS) : [...DEFAULT_TICKERS];
 }
 
+/** A real calendar date in YYYY-MM-DD form: "2027-02-30" is shaped like one but isn't. */
+function isDate(iso: string): boolean {
+  if (!ISO_DATE.test(iso)) return false;
+  const parsed = new Date(`${iso}T00:00:00Z`);
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === iso;
+}
+
 /** A window from its URL key: a chip's key ("7"), or "e:YYYY-MM-DD" for one expiry; ≤7D otherwise. */
 export function parseWindow(key: string | null): Window {
-  if (key?.startsWith("e:") && ISO_DATE.test(key.slice(2))) return { kind: "expiry", expiry: key.slice(2) };
+  if (key?.startsWith("e:") && isDate(key.slice(2))) return { kind: "expiry", expiry: key.slice(2) };
   return (WINDOWS.find((w) => w.key === key) ?? WINDOWS[1]).window;
 }
 

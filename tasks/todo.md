@@ -13,9 +13,9 @@ Active sprint for the Market Analysis Agent.
 The owner asked for the four things Claude could do without them, one PR each, in this order, each merged once CI is green and the AI review's real findings are fixed.
 
 1. [x] **Browser tests for the pages without one** (`test/more-page-checks`): `/`, `/compare`, `/lens`, `/lens/:id` and `/demo`, at both sizes, and what they and a look at the screenshots found (the lens charts scrolling on a phone with no keyboard way in, capitals and "MCAP" on the compare page, cited chips cut off).
-2. [ ] **Options cleanups** (`fix/options-followups`), left by the options edge-case review:
+2. [x] **Options cleanups** (`fix/options-followups`), left by the options edge-case review:
    - the daily snapshot stores `earnings_calendar.next_report_date`, the date the page shows, not the calendar's raw date (new rows only: a stored row is never updated);
-   - an extra expiry costs one Yahoo call, not three (a chains-only fetch);
+   - an extra expiry costs two Yahoo calls, not three (a chains-only fetch: yfinance reads the list of expiries before any one);
    - the page stops computing the snapshot's raw-quote detail, which it throws away;
    - `_Built.parts` gets a type.
 3. [ ] **#176's three lows** (`fix/backup-lows`): a restore from a file cut short exits non-zero; the parser checks the number columns' types; the batching test counts statements. And tick `tasks/owner-todo.md` §6's first copy (taken 2026-12-22: 143 rows, complete).
@@ -288,7 +288,8 @@ Still deferred, triggers unchanged: Phase 6 (segment and geography mix; needs a 
 - [x] **PR4 — strategy builder** *(#113)*: long call/put, verticals, iron condor; payoff, breakevens, max profit/loss, risk-neutral probability of profit at mid and at the natural price. Templates only, never ranked.
 - [x] **PR5 — cited AI read** *(#114)* on the page (claims → `synth_call` → `resolve_points(max_refs=None)`), cached per symbol and quote time; no advice, forecasts or strategy suggestions; numbers checked in code; a live eval (`suite=options`).
 - [x] **Edge-case review** *(branch `fix/options-edge-cases`)*: nine bugs fixed (quote time in a session's first 15 minutes, DST in time to expiry, the intraday event move, a failed schedule cached a day, a traded report still flagged, past moves on a live bar, the spot fallback after the smiles, strikes of 0, a noisy smile's probability).
-- [ ] **Options follow-ups (from the review, not bugs):** the snapshot's stored `next_earnings` is the calendar's date, not `earnings_calendar.next_report_date`; fetching one more expiry costs three Yahoo calls where one would do (a chains-only `fetch_chain`); the page computes the snapshot's raw-quote detail and throws it away; `_Built.parts` is an untyped dict. Known limits of the read: a bare number in any fact's name passes as a label, the direction guard can drop a correct point that uses a synonym, a headline's numbers carry no chip, and a report rebuilt with the same quote time keeps the earlier read. A report released during a session counts as traded from that session's open (the event move and the expiry flags go by the reaction date, not the release time).
+- [x] **Options follow-ups (from the review, not bugs):** the snapshot's stored `next_earnings` is the calendar's date, not `earnings_calendar.next_report_date`; fetching one more expiry costs three Yahoo calls where one would do (a chains-only `fetch_chain`); the page computes the snapshot's raw-quote detail and throws it away; `_Built.parts` is an untyped dict. *(Done 2026-12-22, `fix/options-followups`: the next expiry costs two calls, since yfinance reads the list of expiries first.)*
+- [ ] **Known limits of the options read:** a bare number in any fact's name passes as a label, the direction guard can drop a correct point that uses a synonym, a headline's numbers carry no chip, and a report rebuilt with the same quote time keeps the earlier read. A report released during a session counts as traded from that session's open (the event move and the expiry flags go by the reaction date, not the release time).
 - [ ] **Owner** *(in the 2026-12-19 plan, step 4)*: compare IV30 for QQQ/SPY/NVDA with a broker after a session's close (within about 2 points), and price two strategies in the builder against a broker's analysis tool.
 
 ## The AI review (2026-11-16, #135)

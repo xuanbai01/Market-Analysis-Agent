@@ -285,8 +285,11 @@ def snapshot_metrics(
     *,
     rate_assumed: bool = False,
     smiles: list[Smile] | None = None,
+    detail: bool = True,
 ) -> SnapshotMetrics:
-    """``smiles`` when the caller already has them (the page); else computed."""
+    """``smiles`` when the caller already has them (the page); else computed.
+    ``detail=False`` leaves out each expiry's forward, smile and raw quotes,
+    which only the stored row keeps (the page)."""
     smiles = chain_smiles(fetched, quoted_at, rate) if smiles is None else smiles
     eligible = [s for s in smiles if s.days >= MIN_SNAPSHOT_DAYS]
     points = [(s.years, s.atm_vol) for s in eligible]
@@ -312,5 +315,5 @@ def snapshot_metrics(
         put_open_interest=sum(q.open_interest for q in puts),
         call_volume=sum(q.volume for q in calls),
         put_volume=sum(q.volume for q in puts),
-        detail=_detail(smiles, quoted_at, rate, rate_assumed),
+        detail=_detail(smiles, quoted_at, rate, rate_assumed) if detail else {},
     )

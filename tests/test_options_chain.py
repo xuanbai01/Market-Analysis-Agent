@@ -1,6 +1,7 @@
 """Reading Yahoo's option chains into plain values (ADR 0008)."""
 from __future__ import annotations
 
+import json
 import sys
 from collections.abc import Sequence
 from datetime import date
@@ -36,27 +37,32 @@ def _frame(rows: list[tuple[float, float, float, float | None, int, str]]) -> pd
 class _FakeTicker:
     """Just enough of yfinance.Ticker: option_chain(), options, history()."""
 
-    def __init__(
-        self, expiries: Sequence[str], underlying: dict[str, Any] | None, calendar: Any = None
-    ) -> None:
+    def __init__(self, expiries: Sequence[str], underlying: dict[str, Any] | None) -> None:
         self._expiries = tuple(expiries)
         self._underlying = underlying
-        self._calendar = calendar if calendar is not None else {}
         self.chain_calls: list[str | None] = []
         self.history_periods: list[str] = []
+        self.calendar_reads = 0
+        self.list_reads = 0  # ticker.options: in yfinance, the list-of-expiries request
         self.unknown = False
         self.half_empty: set[str] = set()
+        self.error_page = False
 
     @property
     def calendar(self) -> Any:
-        if isinstance(self._calendar, Exception):
-            raise self._calendar
-        return self._calendar
+        self.calendar_reads += 1
+        return {}
 
     def option_chain(self, date: str | None = None) -> SimpleNamespace:
         self.chain_calls.append(date)
         if not self._expiries:
             return SimpleNamespace(calls=None, puts=None, underlying=None)
+        if self.error_page:
+            # A 5xx page yfinance doesn't raise on: parsing it as JSON fails.
+            raise json.JSONDecodeError("Expecting value", "<html>", 0)
+        if date is not None and date not in self._expiries:
+            # yfinance's own words, after it has read the list of expiries.
+            raise ValueError(f"Expiration `{date}` cannot be found. Available expirations are: [...]")
         if date in self.half_empty:
             return SimpleNamespace(calls=_frame([(100.0, 2.0, 2.1, 1, 1, "REGULAR")]), puts=None, underlying=None)
         calls = _frame([(100.0, 2.0, 2.1, None, 10, "REGULAR"), (105.0, 0.5, 0.6, 7, 20, "REGULAR")])
@@ -65,6 +71,7 @@ class _FakeTicker:
 
     @property
     def options(self) -> tuple[str, ...]:
+        self.list_reads += 1
         return self._expiries
 
     def history(self, period: str, auto_adjust: bool = True) -> pd.DataFrame:
@@ -103,6 +110,8 @@ def test_reads_the_front_chain_from_the_first_call_and_only_the_picked_others(
 
     assert fetched is not None
     assert ticker.chain_calls == [None, "2026-12-18"]  # the front chain came with the first call
+    # The next report date is the schedule's (earnings_calendar), not this fetch's.
+    assert ticker.calendar_reads == 0
     assert fetched.expiries == (date(2026, 11, 16), date(2026, 11, 20), date(2026, 12, 18))
     assert sorted(fetched.chains) == [date(2026, 11, 16), date(2026, 12, 18)]
     assert fetched.spot == 100.25
@@ -172,34 +181,6 @@ def test_the_rate_falls_back_to_an_assumed_value_and_says_so(monkeypatch: pytest
     oc.clear_rate_cache()
 
 
-@pytest.mark.parametrize(
-    ("calendar", "expected"),
-    [
-        ({"Earnings Date": [date(2027, 1, 28), date(2027, 2, 1)]}, date(2027, 1, 28)),
-        ({"Earnings Date": [date(2026, 10, 30)]}, None),  # already past
-        ({}, None),  # an ETF
-        ({"Earnings Date": date(2027, 1, 28)}, date(2027, 1, 28)),  # one date, not a list
-        ({"Earnings Date": "soon"}, None),  # a shape we don't know
-        (RuntimeError("yahoo"), None),  # never fails the chain
-    ],
-)
-def test_reads_the_next_earnings_date_from_the_calendar(
-    monkeypatch: pytest.MonkeyPatch, calendar: Any, expected: date | None
-) -> None:
-    _install(monkeypatch, _FakeTicker(["2026-11-16"], _UNDERLYING, calendar))
-    fetched = oc.fetch_chain("AAPL", lambda listed, _quote: listed)
-    assert fetched is not None and fetched.next_earnings == expected
-
-
-def test_a_fund_has_no_earnings_and_its_calendar_is_not_read(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Yahoo answers a fund's calendar with a 404 that yfinance logs as an
-    error (QQQ and SPY, every run)."""
-    etf = {**_UNDERLYING, "quoteType": "ETF"}
-    _install(monkeypatch, _FakeTicker(["2026-11-16"], etf, {"Earnings Date": [date(2027, 1, 28)]}))
-    fetched = oc.fetch_chain("QQQ", lambda listed, _quote: listed)
-    assert fetched is not None and fetched.next_earnings is None
-
-
 def test_an_expiry_missing_one_side_is_dropped_not_the_ticker(monkeypatch: pytest.MonkeyPatch) -> None:
     """DeepSeek on PR 109: puts None raised AttributeError and lost the day."""
     ticker = _FakeTicker(["2026-11-16", "2026-12-18"], _UNDERLYING)
@@ -240,12 +221,6 @@ def test_the_picker_sees_the_quote_and_the_fetch_carries_name_and_estimate(
     assert ticker.history_periods == ["2y"]
 
 
-def test_the_calendar_can_be_left_unread(monkeypatch: pytest.MonkeyPatch) -> None:
-    _install(monkeypatch, _FakeTicker(["2026-11-16"], _UNDERLYING, {"Earnings Date": [date(2027, 1, 28)]}))
-    fetched = oc.fetch_chain("AAPL", lambda listed, _quote: listed, read_calendar=False)
-    assert fetched is not None and fetched.next_earnings is None
-
-
 def test_a_frame_without_columns_is_not_found_too(monkeypatch: pytest.MonkeyPatch) -> None:
     """DeepSeek on PR 110: ["Close"] on a column-less frame raised KeyError (a 503)."""
     ticker = _FakeTicker([], None)
@@ -271,3 +246,47 @@ def test_a_row_without_a_strike_is_dropped() -> None:
          "volume": [1, 1, 1], "openInterest": [1, 1, 1], "contractSize": ["REGULAR"] * 3}
     )
     assert [q.strike for q in oc._quotes(frame)] == [100.0]
+
+
+def test_one_expiry_is_read_alone(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The page's next expiry: its quotes only, no front chain's quote and no
+    closes, so two Yahoo requests (yfinance asks for the list first), not three."""
+    ticker = _FakeTicker(["2026-11-16", "2026-12-18"], _UNDERLYING)
+    _install(monkeypatch, ticker)
+
+    quotes = oc.fetch_expiry("AAPL", date(2026, 12, 18))
+
+    assert quotes is not None and quotes.expiry == date(2026, 12, 18)
+    assert [q.strike for q in quotes.calls] == [100.0, 105.0]
+    assert ticker.list_reads == 1  # the listing checked once, then
+    assert ticker.chain_calls == ["2026-12-18"]  # this expiry: no front chain
+    assert ticker.history_periods == []  # and no closes
+
+
+def test_one_expiry_read_during_a_yahoo_outage_fails_rather_than_reading_as_none(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """None would mark the expiry as having nothing to price, cached with the
+    report and logged as a success (the security review of this change)."""
+    ticker = _FakeTicker(["2026-11-16", "2026-12-18"], _UNDERLYING)
+    ticker.error_page = True
+    _install(monkeypatch, ticker)
+    with pytest.raises(ValueError):
+        oc.fetch_expiry("AAPL", date(2026, 12, 18))
+
+
+@pytest.mark.parametrize(
+    ("expiries", "half_empty", "asked"),
+    [
+        (["2026-11-16"], set(), "2027-01-15"),  # not listed (any more): yfinance raises ValueError
+        (["2026-11-16", "2026-12-18"], {"2026-12-18"}, "2026-12-18"),  # one side missing
+        ([], set(), "2026-12-18"),  # no options at all
+    ],
+)
+def test_one_expiry_without_two_sides_reads_as_none(
+    monkeypatch: pytest.MonkeyPatch, expiries: list[str], half_empty: set[str], asked: str
+) -> None:
+    ticker = _FakeTicker(expiries, _UNDERLYING)
+    ticker.half_empty = half_empty
+    _install(monkeypatch, ticker)
+    assert oc.fetch_expiry("AAPL", date.fromisoformat(asked)) is None

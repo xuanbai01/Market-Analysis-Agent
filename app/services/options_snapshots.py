@@ -42,8 +42,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.observability import log_external_call
 from app.core.settings import SNAPSHOT_TICKER, settings
 from app.schemas.options import FailedTicker, SessionCoverage, SnapshotCoverage, SnapshotRun
+from app.services import earnings_calendar, options_chain
 from app.services import market_calendar as mc
-from app.services import options_chain
 from app.services import options_metrics as om
 from app.services import options_snapshot_store as store
 from app.services.options_chain import on_options_thread as _on_options_thread
@@ -65,6 +65,9 @@ KEEP_SHORT_READ_AFTER = timedelta(hours=3, minutes=30)
 _SHORT_READS = frozenset({"partial", "unread"})
 _SYMBOL = SNAPSHOT_TICKER  # the settings refuse a configured entry that doesn't match
 _RATE_LIMIT_ERRORS = frozenset({"YFRateLimitError"})
+# Only a stock has earnings; Yahoo answers a fund's calendar with a 404
+# that yfinance logs as an error.
+_EQUITY = "EQUITY"
 
 _run_lock = asyncio.Lock()
 
@@ -100,6 +103,17 @@ def is_rate_limit(exc: BaseException) -> bool:
     return type(exc).__name__ in _RATE_LIMIT_ERRORS
 
 
+def _next_report(fetched: options_chain.ChainFetch) -> date | None:
+    """A stock's next report date by the rule the page shows it by
+    (``earnings_calendar``, cached a day); a fund's is None and isn't asked
+    for. Until 2026-12-22 this was the calendar's first upcoming date, which
+    Yahoo can leave on a report already made."""
+    if fetched.quote_type != _EQUITY:
+        return None
+    upcoming = earnings_calendar.fetch_schedule(fetched.symbol).next
+    return upcoming.when.date() if upcoming is not None else None
+
+
 def snapshot_one(
     symbol: str, session_date: date, quoted_at: datetime, rate: float, rate_assumed: bool
 ) -> tuple[str, dict[str, Any] | None]:
@@ -114,6 +128,7 @@ def snapshot_one(
     cpu_started = time.thread_time()
     with log_external_call("yfinance.options", {"symbol": symbol, "purpose": "snapshot"}) as call:
         fetched = options_chain.fetch_chain(symbol, lambda listed, _quote: om.snapshot_expiries(listed, quoted_at))
+        next_earnings = _next_report(fetched) if fetched else None
         metrics = om.snapshot_metrics(fetched, quoted_at, rate, rate_assumed=rate_assumed) if fetched else None
         call.record_output({
             "status": metrics.status if metrics else "no_options",
@@ -148,7 +163,7 @@ def snapshot_one(
         "put_open_interest": metrics.put_open_interest,
         "call_volume": metrics.call_volume,
         "put_volume": metrics.put_volume,
-        "next_earnings": fetched.next_earnings,
+        "next_earnings": next_earnings,
         "detail": {**metrics.detail, "underlying_date": underlying_date},
     }
 
@@ -161,7 +176,7 @@ def chain_totals_one(symbol: str, session_date: date, quoted_at: datetime) -> tu
     cpu_started = time.thread_time()
     with log_external_call("yfinance.options", {"symbol": symbol, "purpose": "chain_totals"}) as call:
         fetched = options_chain.fetch_chain(
-            symbol, lambda listed, _quote: list(listed), history_period=TOTALS_HISTORY, read_calendar=False
+            symbol, lambda listed, _quote: list(listed), history_period=TOTALS_HISTORY
         )
         call.record_output({
             "expiries": len(fetched.chains) if fetched else 0,

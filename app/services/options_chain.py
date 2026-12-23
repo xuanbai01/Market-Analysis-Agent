@@ -4,8 +4,12 @@ Yahoo's option chains, read into plain values (ADR 0008).
 One ``option_chain()`` call with no date returns the list of expiries,
 the front expiry's chain and the underlying quote; every other expiry is
 one more call, so callers pick only the expiries they need. Daily closes
-come along for realized volatility. Everything here is blocking (yfinance
+come along for realized volatility. ``fetch_expiry`` reads one expiry
+alone, for the page's next one. Everything here is blocking (yfinance
 is), and callers run it on the options thread.
+
+The next report date isn't read here: ``earnings_calendar`` has the one
+rule for it, which the page and the daily snapshot share.
 
 Yahoo's own ``impliedVolatility`` column is not read: on illiquid strikes
 it was junk (up to 154%), so every IV is computed from bid and ask in
@@ -20,10 +24,8 @@ import time
 from collections.abc import Callable, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import date
 from typing import Any, TypeVar
-
-from app.services import market_calendar as mc
 
 logger = logging.getLogger(__name__)
 
@@ -33,9 +35,6 @@ ASSUMED_RATE = 0.04
 RATE_TTL_SECONDS = 12 * 3600
 HISTORY_PERIOD = "6mo"  # the snapshot's realized vol; the page asks for 2y (past reports)
 _REGULAR = "REGULAR"
-# Only a stock has earnings; Yahoo answers a fund's calendar with a 404
-# that yfinance logs as an error.
-_EQUITY = "EQUITY"
 
 
 @dataclass(frozen=True)
@@ -70,7 +69,6 @@ class ChainFetch:
     expiries: tuple[date, ...]  # every expiry Yahoo lists
     chains: dict[date, ExpiryQuotes]  # the picked ones
     closes: tuple[tuple[date, float], ...]  # daily closes, oldest first
-    next_earnings: date | None = None  # from Yahoo's calendar; None for a fund
     name: str | None = None
     quote_type: str | None = None  # "EQUITY", "ETF"...
     earnings_estimated: bool = False  # Yahoo marks the next report date as an estimate
@@ -109,20 +107,6 @@ def _quotes(frame: Any) -> tuple[Quote, ...]:
     )
 
 
-def _next_earnings(ticker: Any, today: date) -> date | None:
-    """The first upcoming date in ``calendar["Earnings Date"]`` (Yahoo's
-    JSON calendar, not the scraped earnings page). Never fails the chain."""
-    try:
-        calendar = ticker.calendar
-        raw = calendar.get("Earnings Date") if isinstance(calendar, dict) else None
-        values = raw if isinstance(raw, list | tuple) else [raw]
-        days = [d.date() if isinstance(d, datetime) else d for d in values if isinstance(d, date)]
-        return min((d for d in days if d >= today), default=None)
-    except Exception:
-        logger.warning("could not read the earnings calendar", exc_info=True)
-        return None
-
-
 def _dividend_yield(underlying: dict[str, Any]) -> float:
     """``trailingAnnualDividendYield`` is a fraction (KO 0.0216) beside
     ``dividendYield`` in percent (2.14); a value above 1 is read as a percent,
@@ -132,9 +116,7 @@ def _dividend_yield(underlying: dict[str, Any]) -> float:
     return value / 100 if value > 1 else value
 
 
-def _fetch_yfinance_chain(
-    symbol: str, pick: ExpiryPicker, history_period: str, read_calendar: bool
-) -> ChainFetch | None:
+def _fetch_yfinance_chain(symbol: str, pick: ExpiryPicker, history_period: str) -> ChainFetch | None:
     import yfinance  # noqa: PLC0415  -- lazy: tests swap in a fake module
 
     ticker = yfinance.Ticker(symbol)
@@ -161,9 +143,6 @@ def _fetch_yfinance_chain(
         if _number(close) > 0
     )
     market_time = int(_number(underlying.get("regularMarketTime")))
-    # Today, not the last print's date: a thin name last traded days ago
-    # would keep an earnings date that has passed.
-    today = datetime.now(mc.ET).date()
     # No regularMarketPrice (a halted or new listing): the last close stands
     # in, before any smile is built, so every forward check has a spot.
     price = _number(underlying.get("regularMarketPrice"))
@@ -175,17 +154,33 @@ def _fetch_yfinance_chain(
         expiries=listed,
         chains=chains,
         closes=closes,
-        next_earnings=(
-            _next_earnings(ticker, today) if read_calendar and underlying.get("quoteType") == _EQUITY else None
-        ),
         name=underlying.get("longName") or underlying.get("shortName"),
         quote_type=underlying.get("quoteType"),
         earnings_estimated=bool(underlying.get("isEarningsDateEstimate")),
     )
 
 
-ChainProvider = Callable[[str, ExpiryPicker, str, bool], "ChainFetch | None"]
+def _fetch_yfinance_expiry(symbol: str, expiry: date) -> ExpiryQuotes | None:
+    import yfinance  # noqa: PLC0415
+
+    ticker = yfinance.Ticker(symbol)
+    # The list of expiries, then this one: two requests, where the front
+    # chain, this one and the closes were three. The listing is checked here
+    # rather than by catching yfinance's ValueError for an unlisted expiry: a
+    # Yahoo error page fails to parse with a ValueError too, and that must
+    # reach the caller as a failure, not read as "nothing to price".
+    if expiry.isoformat() not in ticker.options:
+        return None
+    chain = ticker.option_chain(expiry.isoformat())
+    if chain.calls is None or chain.puts is None:
+        return None
+    return ExpiryQuotes(expiry, _quotes(chain.calls), _quotes(chain.puts))
+
+
+ChainProvider = Callable[[str, ExpiryPicker, str], "ChainFetch | None"]
+ExpiryProvider = Callable[[str, date], "ExpiryQuotes | None"]
 PROVIDERS: dict[str, ChainProvider] = {"yfinance": _fetch_yfinance_chain}
+EXPIRY_PROVIDERS: dict[str, ExpiryProvider] = {"yfinance": _fetch_yfinance_expiry}
 
 
 def fetch_chain(
@@ -193,14 +188,18 @@ def fetch_chain(
     pick: ExpiryPicker,
     *,
     history_period: str = HISTORY_PERIOD,
-    read_calendar: bool = True,
     provider: str = "yfinance",
 ) -> ChainFetch | None:
     """The chains of ``symbol`` for the expiries ``pick`` chooses; None
     when the symbol lists no options; ``SymbolNotFound`` when Yahoo knows
-    no such symbol. ``read_calendar=False`` skips the earnings-calendar
-    call (the page has the schedule). Blocking."""
-    return PROVIDERS[provider](symbol, pick, history_period, read_calendar)
+    no such symbol. Blocking."""
+    return PROVIDERS[provider](symbol, pick, history_period)
+
+
+def fetch_expiry(symbol: str, expiry: date, *, provider: str = "yfinance") -> ExpiryQuotes | None:
+    """``expiry``'s quotes alone, without the underlying's quote or closes;
+    None when Yahoo doesn't list it or quotes only one side. Blocking."""
+    return EXPIRY_PROVIDERS[provider](symbol, expiry)
 
 
 # Every options fetch and computation runs on this one thread: off the

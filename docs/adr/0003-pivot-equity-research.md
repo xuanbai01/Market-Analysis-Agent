@@ -3,6 +3,7 @@
 **Status:** Accepted
 **Date:** 2026-04-24
 **Deciders:** xuanbai01
+**Partly superseded by:** [ADR 0010](0010-trading-loop-center.md) (2026-12-22), which puts the owner's options trading at the product's center and keeps this research assistant working without extending it. Its "data wall" reason for leaving options out no longer holds (ADRs 0008 and 0009).
 **Supersedes (in part):** [`design_doc.md`](../../design_doc.md) §1 (Project Scope), §2 (System Architecture client-list), §6 (Agent Roles), §12 (Roadmap). The infrastructure choices in v1 (FastAPI, async SQLAlchemy, Postgres on Neon, Fly.io, Alembic, observability helper) carry forward unchanged — only the *product* pivots.
 
 ## Context

@@ -799,3 +799,13 @@ Per-PR task checklists for Phases 1–5 are in [tasks/archive-phases-1-5.md](../
   - Names one module now reads from another lost their underscore. Tests patch the module that holds each name (`ten_k_parse.parse_filing_html`, `ten_k_diff.SequenceMatcher`, `ten_k.paragraph_diff`).
   - **Checked against main:** the system prompt, sector notes and a distressed bank's user prompt are byte-identical to main's, and every derived claim on the rubric's fixtures is identical. The backend count is unchanged.
   - Still past 400 lines, for when they're next touched: `edgar`, `dxlink`, `form_4`, `macro`, `holdings_13f`, `tastytrade_probe`, `research_tool_registry`.
+- **ADR 0010: the trading loop at the center (2026-12-22, `docs/adr-0010-trading-loop`):** the docs now describe the product in use. ADR 0003 left options out because live data cost about $200 a month. ADRs 0008 and 0009 removed that reason, and since #109 the work and the use have moved to the options and owner pages: no research report has been generated since 2026-11-15.
+  - **Decided:** the owner's options trading (find, decide, manage, review) is the center, and new work names the stage it serves. The research dashboard is kept working, not extended. Bug fixes, provider drift and rules every page meets are upkeep; new sections, tools, claims, cards and lenses are out. Next, after the owner's checks against tastytrade: the pre-trade check, the watchlist screener, and roll and manage.
+  - **Said plainly:** there's no agent loop. Code runs every tool and computes every figure, and the model writes prose into a fixed schema. Supervisor mode, never built, is dropped.
+  - **Docs:**
+    - CLAUDE.md's product context;
+    - the README: the opening, the pages, the API and the roadmap, with the screenshots leading with the trading pages;
+    - the design doc: status, goal, scope, architecture, data model, API, roadmap, risks and resume framing;
+    - architecture.md's overview, ADR 0003's header and the ADR index.
+  - **Stale figures fixed on the way:** the production rate limit (10 an hour, not 30, in the README, the design doc and security.md), migrations once per deploy (`release_command`) and the seven golden cases.
+  - **Open:** what a visitor sees of the loop (the owner's pick), and a monthly `scripts/smoke.py` run for the research side.

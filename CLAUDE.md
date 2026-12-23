@@ -2,11 +2,11 @@
 
 Guidance for Claude Code (claude.ai/code) when working in this repository.
 
-> **Product context:** this repo is the **AI Equity Research Assistant** — a FastAPI backend exposing `POST /v1/research/{symbol}` that returns a Pydantic-typed citation-backed research payload, plus a React + Vite frontend rendering it as a **symbol-centric dashboard at `/symbol/:ticker`** (Phases 1–5 done; deployed at https://market-analysis-agent-red.vercel.app → https://market-analysis-agent.fly.dev). Single agent + well-designed tools, free data only, citation discipline non-negotiable. **Visual-first, delta-driven** product shape (charts > prose), with **adaptive layouts** for distressed names. The original v1 vision (real-time multi-agent platform, Discord bot) was cut by [ADR 0003](docs/adr/0003-pivot-equity-research.md); the visual-first commitment (no Morningstar-narrative chase) is in [ADR 0004](docs/adr/0004-visual-first-product-shape.md); the pivot from generated-report-page to symbol-centric-dashboard is in [ADR 0005](docs/adr/0005-symbol-centric-dashboard.md).
+> **Product context:** this repo serves the owner's **options trading loop** ([ADR 0010](docs/adr/0010-trading-loop-center.md)): **find** (watchlist, market strip), **decide** (`/options/:ticker`: our own IVs from Yahoo's chains, positioning, the earnings move, a strategy builder, a cited read; tastytrade's live quotes with the owner key), **manage** (`/positions`) and **review** (`/trades`, the journal). New work names the stage it serves. Beside it, the **research dashboard** (`POST /v1/research/{symbol}` → `/symbol/:ticker`, `/compare`, `/lens`, the public `/demo`) is kept working but not extended. Deployed at https://market-analysis-agent-red.vercel.app → https://market-analysis-agent.fly.dev. Free data plus the owner's own tastytrade account, which is live, read-only and never stored or sent to a model ([ADR 0009](docs/adr/0009-tastytrade-live-personal.md)). Code computes every figure; the model only writes prose into a fixed schema, checked in code. There's no agent loop, despite the repo's name. Pages lead with charts and tiles ([ADR 0004](docs/adr/0004-visual-first-product-shape.md)). History: the v1 real-time multi-agent platform was cut by [ADR 0003](docs/adr/0003-pivot-equity-research.md), which made this a research assistant; options came in with [ADR 0008](docs/adr/0008-options-from-free-snapshots.md).
 >
 > **System design:** [`design_doc.md`](design_doc.md) (root) is the source of truth for scope, budget, stack, and roadmap. Read it before making non-trivial changes.
 > **Active tasks:** `tasks/todo.md`. Lessons: `tasks/lessons.md`.
-> **Architecture Decision Records:** `docs/adr/` — **read [ADR 0003](docs/adr/0003-pivot-equity-research.md), [ADR 0004](docs/adr/0004-visual-first-product-shape.md), and [ADR 0005](docs/adr/0005-symbol-centric-dashboard.md) before proposing surface-shape changes.**
+> **Architecture Decision Records:** `docs/adr/` — **read [ADR 0010](docs/adr/0010-trading-loop-center.md) before proposing new work, and [ADR 0004](docs/adr/0004-visual-first-product-shape.md), [ADR 0005](docs/adr/0005-symbol-centric-dashboard.md) and [ADR 0009](docs/adr/0009-tastytrade-live-personal.md) before proposing surface-shape changes.**
 
 ## How this file works
 
@@ -30,7 +30,7 @@ The `@imports` below pull in modular docs — one concern per file — so a sing
 
 ## Current state
 
-Phases 1–5 are shipped and deployed. The open plan is in [`tasks/todo.md`](tasks/todo.md). What shipped, PR by PR, is in [`docs/changelog.md`](docs/changelog.md) — read the entry for a feature before changing it.
+Phases 1–5 (the research dashboard), the options page and the owner's pages are shipped and deployed. Under ADR 0010, the next features are the pre-trade check, the watchlist screener, and roll and manage, once the owner has checked the live pages against tastytrade. The open plan is in [`tasks/todo.md`](tasks/todo.md). What shipped, PR by PR, is in [`docs/changelog.md`](docs/changelog.md) — read the entry for a feature before changing it.
 
 **What exists**
 
@@ -74,8 +74,8 @@ Phases 1–5 are shipped and deployed. The open plan is in [`tasks/todo.md`](tas
 
 **Deferred**
 
-- **Phase 6 (XBRL Tier 2):** segment + geography revenue breakdowns, RPO. The 4.8 dogfood didn't ask for them; segment data needs a filing-level XBRL parser beyond `app/services/xbrl.py`.
+- **Every research extension, per ADR 0010:** Phase 6 (XBRL Tier 2: segment and geography revenue, RPO; it needs a filing-level XBRL parser beyond `app/services/xbrl.py`), the buybacks vs dividends lens, the compare narrative, new sections, tools, claims and cards. Bug fixes, provider drift and rules every page meets are upkeep, not extensions.
 - **Indefinitely, per ADR 0004:** `search_history` (pgvector RAG), Reddit sentiment, real auth + per-user cost caps.
 - **Logo URL resolution** — HeroCard renders a letter placeholder.
 
-When making changes, prefer extending the existing shape (new claims, new history fields, new sections in the static `SECTIONS_BY_FOCUS` registry) over adding parallel surfaces. The deterministic-everything-except-prose architecture is the discipline — read [`app/services/research_orchestrator.py`](app/services/research_orchestrator.py) before proposing structural changes.
+When making changes, extend what exists rather than adding parallel surfaces: on the trading side, the options report (`options_*`), the owner services (`owner_*`) and the journal's helpers (`lib/journal-*`). The research side's discipline is deterministic-everything-except-prose: read [`app/services/research_orchestrator.py`](app/services/research_orchestrator.py) before changing it.

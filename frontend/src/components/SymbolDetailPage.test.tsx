@@ -166,6 +166,13 @@ describe("SymbolDetailPage", () => {
     expect(screen.getByText(/generating report for aapl/i)).toBeInTheDocument();
   });
 
+  it("links the options page and the watchlist star while the report builds", () => {
+    vi.spyOn(api, "fetchResearchReport").mockImplementation(() => new Promise(() => {}));
+    renderAt("SPY");
+    expect(screen.getByRole("link", { name: "Options" })).toHaveAttribute("href", "/options/SPY");
+    expect(screen.getByRole("button", { name: "Add to watchlist" })).toBeInTheDocument();
+  });
+
   // ── Phase 4.5.B — distressed-mode row reordering ─────────────────
 
   function reportWithSections(

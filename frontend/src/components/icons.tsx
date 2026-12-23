@@ -65,6 +65,26 @@ export function IconLens() {
   );
 }
 
+/** A payoff line over an axis: a ticker's options page. */
+export function IconOptions() {
+  return (
+    <Icon>
+      <path d="M2.5 13.5h11" />
+      <path d="M2.5 10.5h3.5l4-6h3.5" />
+    </Icon>
+  );
+}
+
+/** A page with a folded corner: a company's research dashboard. */
+export function IconResearch() {
+  return (
+    <Icon>
+      <path d="M4 2.5h5l3 3v8H4z" />
+      <path d="M9 2.5v3h3M6 9h4M6 11h3" />
+    </Icon>
+  );
+}
+
 /** A ledger: the owner's trades. */
 export function IconTrades() {
   return (

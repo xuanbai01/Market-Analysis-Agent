@@ -117,6 +117,8 @@ test("the navigation: the sidebar on a desktop, a bar and a More sheet on a phon
     // The rail took about 15% of a phone's width until 2026-12-22.
     await expect(page.locator("#app-sidebar")).toBeHidden();
     await expect(bar).toBeVisible();
+    // The trading loop first (ADR 0010, amended 2026-12-22).
+    await expect(bar.getByRole("link", { name: "Options" })).toHaveAttribute("href", "/options/SPY");
     await expect(bar.getByRole("link", { name: "Positions" })).toBeVisible();
     // The page keeps room at its end, so the bar never covers it.
     const [room, barHeight] = await page.evaluate(() => [
@@ -127,13 +129,21 @@ test("the navigation: the sidebar on a desktop, a bar and a More sheet on a phon
     await bar.getByRole("button", { name: "More" }).click();
     const sheet = page.getByRole("dialog", { name: "More" });
     await expect(sheet).toBeVisible();
+    await expect(sheet.getByRole("link", { name: "Trades" })).toHaveAttribute("aria-current", "page");
+    await expect(sheet.getByRole("navigation", { name: "Research" })).toBeVisible();
     await expect(sheet.getByRole("button", { name: "Sign out" })).toBeVisible();
     await expectHealthy(page, watch);
     await page.keyboard.press("Escape");
     await expect(sheet).toBeHidden();
   } else {
-    await expect(page.locator("#app-sidebar")).toBeVisible();
+    const sidebar = page.locator("#app-sidebar");
+    await expect(sidebar).toBeVisible();
     await expect(bar).toBeHidden();
+    // Trade first, Research last; Options opens SPY for a new visitor.
+    await expect(sidebar.getByRole("heading", { name: "Trade" })).toBeVisible();
+    await expect(sidebar.getByRole("link", { name: "Options" })).toHaveAttribute("href", "/options/SPY");
+    await expect(sidebar.getByRole("link", { name: "Trades" })).toHaveAttribute("aria-current", "page");
+    await expect(sidebar.getByRole("navigation", { name: "Research" }).getByRole("link", { name: "Lenses" })).toBeVisible();
   }
   await expectHealthy(page, watch);
 });

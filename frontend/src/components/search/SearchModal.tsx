@@ -7,25 +7,31 @@
  *   - watchlist tickers (middle)
  *   - POPULAR_TICKERS curated list (back, deduped against the others)
  *
- * Submit (Enter) → onSelect(uppercased input). The caller is
- * responsible for navigating; this component is router-agnostic so
- * it tests cleanly without MemoryRouter.
+ * Enter, or a row → onSelect(ticker, "options"): the options page, since
+ * 2026-12-22 (ADR 0010, amended). Shift+Enter, or a row's Research
+ * button → onSelect(ticker, "research"): the research dashboard. The
+ * caller navigates; this component is router-agnostic so it tests
+ * cleanly without MemoryRouter.
  *
- * Esc closes via onClose.
+ * Recent tickers are listed first, and cleared from here (the sidebar's
+ * Recent section went on 2026-12-22). Esc closes via onClose.
  *
  * Lazy-loaded by App.tsx so the modal's tree (~3-4 KB gz) only ships
  * on first ⌘K, not in the main bundle.
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 
-import { listRecent } from "../../lib/recent";
+import { clearRecent, listRecent } from "../../lib/recent";
 import { listWatchlist } from "../../lib/watchlist";
 import { POPULAR_TICKERS } from "../../lib/popular-tickers";
+
+/** Where a picked ticker opens. */
+export type SearchTarget = "options" | "research";
 
 interface Props {
   isOpen: boolean;
   onClose: () => void;
-  onSelect: (ticker: string) => void;
+  onSelect: (ticker: string, target: SearchTarget) => void;
 }
 
 interface Suggestion {
@@ -33,8 +39,7 @@ interface Suggestion {
   source: "recent" | "watchlist" | "popular";
 }
 
-function buildSuggestions(): Suggestion[] {
-  const recent = listRecent();
+function buildSuggestions(recent: readonly string[]): Suggestion[] {
   const watchlist = listWatchlist();
 
   const seen = new Set<string>();
@@ -73,14 +78,15 @@ function sourceLabel(source: Suggestion["source"]): string {
 export function SearchModal({ isOpen, onClose, onSelect }: Props) {
   const inputRef = useRef<HTMLInputElement | null>(null);
   const [query, setQuery] = useState("");
+  // AppShell mounts the modal afresh on each open, so this starts false.
+  const [cleared, setCleared] = useState(false);
 
-  // Build the suggestion union when the modal opens. Recompute when
-  // localStorage changes between mounts is handled implicitly — this
-  // memo only re-runs when isOpen flips, which is the entry point.
+  // Build the suggestion union when the modal opens, and again once
+  // recent tickers are cleared from it.
   const suggestions = useMemo<Suggestion[]>(() => {
     if (!isOpen) return [];
-    return buildSuggestions();
-  }, [isOpen]);
+    return buildSuggestions(cleared ? [] : listRecent());
+  }, [isOpen, cleared]);
 
   // Reset query + autofocus on open.
   useEffect(() => {
@@ -94,6 +100,7 @@ export function SearchModal({ isOpen, onClose, onSelect }: Props) {
   if (!isOpen) return null;
 
   const filtered = filterSuggestions(suggestions, query);
+  const hasRecent = suggestions.some((s) => s.source === "recent");
 
   function handleKeyDown(event: React.KeyboardEvent<HTMLInputElement>) {
     if (event.key === "Escape") {
@@ -105,13 +112,15 @@ export function SearchModal({ isOpen, onClose, onSelect }: Props) {
       event.preventDefault();
       const trimmed = query.trim().toUpperCase();
       if (!trimmed) return;
-      onSelect(trimmed);
+      onSelect(trimmed, event.shiftKey ? "research" : "options");
       return;
     }
   }
 
-  function handleSelect(ticker: string) {
-    onSelect(ticker);
+  function handleClearRecent() {
+    clearRecent();
+    setCleared(true);
+    inputRef.current?.focus();
   }
 
   return (
@@ -149,20 +158,42 @@ export function SearchModal({ isOpen, onClose, onSelect }: Props) {
             </li>
           )}
           {filtered.map((s) => (
-            <li key={`${s.source}:${s.ticker}`}>
+            <li key={`${s.source}:${s.ticker}`} className="flex items-center pr-3 transition hover:bg-strata-raise">
               <button
                 type="button"
-                onClick={() => handleSelect(s.ticker)}
-                className="flex w-full items-center justify-between gap-3 px-5 py-2 text-left transition hover:bg-strata-raise"
+                onClick={() => onSelect(s.ticker, "options")}
+                aria-label={`${s.ticker} options`}
+                className="flex flex-1 items-center justify-between gap-3 px-5 py-2 text-left focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-strata-highlight"
               >
                 <span className="font-mono text-sm text-strata-hi">{s.ticker}</span>
                 <span className="text-label text-strata-muted">
                   {sourceLabel(s.source)}
                 </span>
               </button>
+              <button
+                type="button"
+                onClick={() => onSelect(s.ticker, "research")}
+                aria-label={`${s.ticker} research dashboard`}
+                className="rounded px-2 py-1 text-label text-strata-dim hover:text-strata-hi focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-strata-highlight"
+              >
+                Research
+              </button>
             </li>
           ))}
         </ul>
+        <div className="flex items-center justify-between gap-3 border-t border-strata-line px-5 py-2.5 text-caption text-strata-muted">
+          <span>Enter opens options · Shift+Enter the research dashboard</span>
+          {hasRecent && (
+            <button
+              type="button"
+              onClick={handleClearRecent}
+              aria-label="Clear recent tickers"
+              className="rounded px-1 text-strata-muted hover:text-strata-fg focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-strata-highlight"
+            >
+              Clear recent
+            </button>
+          )}
+        </div>
       </div>
     </div>
   );

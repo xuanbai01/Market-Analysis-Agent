@@ -86,6 +86,17 @@ The demo shows only the research dashboard, as of 2026-11-15. There are four way
 ### Locked-in
 - Nothing technical. This sets priorities, and another ADR can set them back. The research code stays, so returning to it costs only attention.
 
+## Amendment (2026-12-22): the navigation follows the loop
+
+The owner found the sidebar messy and couldn't reach anything without looking a ticker up. The navigation still assumed the research product: search, the watchlist and Recent opened the research dashboard, and the options page's only link sat on that dashboard, shown once a report was built. An ETF builds a thin one (no 10-K, no earnings).
+
+- **The sidebar** has three groups: Trade (Home, Options, and with an owner key Positions and Trades), the watchlist, and Research (Compare, Lenses) at the bottom. The phone bar is Home, Options, Search, Positions (Compare without an owner key) and More; More groups the rest the same way.
+- **A ticker opens its options page:** a watchlist row, a search pick and Enter. The research dashboard is the second choice: a row's research button, a search row's Research button, Shift+Enter.
+- **Options** opens the ticker on screen, else the last one opened, else SPY.
+- **Recent tickers** live in search, which lists them first and clears them. The sidebar's Recent section is gone.
+- **The dashboard's Options link and star** show before the report is in. The options page has the star and a link to the dashboard, and records the ticker as recent.
+- **Still to come, in the front-door plan (`tasks/todo.md`):** a Walls page under Trade, and Today as the home page, with the research search moving to Research.
+
 ## Revisit when
 - The owner returns to value diligence and asks for research work.
 - The owner stops trading options, or moves to another broker.

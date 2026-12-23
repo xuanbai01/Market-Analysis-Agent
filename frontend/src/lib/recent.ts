@@ -1,9 +1,10 @@
 /**
  * recent — most-recently-opened tickers. Phase 4.7; live updates 2026-11.
  *
- * SymbolDetailPage pushes a ticker once its report loads (so typos and
- * 404s never land here); the sidebar's Recent section and the search
- * modal read it. ``useRecent`` re-renders on every change.
+ * SymbolDetailPage and OptionsPage push a ticker once its report loads
+ * (so typos and 404s never land here). The search modal lists it and
+ * clears it; the navigation reads it for what Options and Compare open.
+ * ``useRecent`` re-renders on every change.
  *
  * Storage shape: a JSON ``string[]`` of uppercased tickers under
  * ``market-agent.recent``, most recent first, capped at RECENT_MAX.

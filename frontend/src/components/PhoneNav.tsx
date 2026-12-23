@@ -1,19 +1,21 @@
 /**
  * PhoneNav — the app's navigation below md (768 px), where the sidebar is
  * hidden: a bar fixed to the bottom with the places one goes most, and a
- * More sheet with the rest (the pages not in the bar, the watchlist, recent
- * tickers, sign out). Until 2026-12-22 a 64 px icon rail took about 15% of
- * a phone's width on every page, and held no watchlist actions or labels.
+ * More sheet with the rest (the pages not in the bar, grouped as Trade and
+ * Research like the sidebar, the watchlist, sign out). Until 2026-12-22 a
+ * 64 px icon rail took about 15% of a phone's width on every page.
  *
- * The bar: Home, Search, then the owner's Positions and Trades when an owner
- * key is stored (Compare and Lenses otherwise, which move to More), and More.
+ * The bar follows the trading loop (ADR 0010, amended 2026-12-22): Home,
+ * Options, Search, then Positions when an owner key is stored (Compare
+ * otherwise), and More. Watchlist rows open the options page; recent
+ * tickers are in search.
  *
  * Presentational, like SidebarShell: AppShell passes plain values in.
  */
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 
-import type { ComparePair } from "../lib/sidebar";
+import { rowIsCurrentPage, type ComparePair } from "../lib/sidebar";
 import { ROUTES } from "../lib/routes";
 import {
   IconClose,
@@ -21,7 +23,9 @@ import {
   IconHome,
   IconLens,
   IconMore,
+  IconOptions,
   IconPositions,
+  IconResearch,
   IconSearch,
   IconSignOut,
   IconTrades,
@@ -33,14 +37,13 @@ export interface PhoneNavProps {
   currentTicker: string | null;
   compare: ComparePair;
   compareHref: string;
+  /** Where Options goes (`optionsTicker` in lib/sidebar). */
+  optionsHref: string;
   watchlist: readonly string[];
-  /** Recent tickers to list — already capped and without starred ones. */
-  recent: readonly string[];
   onSearch: () => void;
   onSignOut: () => void;
   onUnwatch: (ticker: string) => void;
-  onClearRecent: () => void;
-  /** An owner key is stored: the owner's pages take the bar's middle. */
+  /** An owner key is stored: Positions takes a place in the bar. */
   owner?: boolean;
 }
 
@@ -53,7 +56,7 @@ function tabClass(active: boolean): string {
 }
 
 export function PhoneNav(props: PhoneNavProps) {
-  const { pathname, currentTicker, compare, compareHref, watchlist, recent, onSearch, onSignOut, onUnwatch, onClearRecent, owner = false } = props;
+  const { pathname, currentTicker, compare, compareHref, optionsHref, watchlist, onSearch, onSignOut, onUnwatch, owner = false } = props;
   const [open, setOpen] = useState(false);
   const moreRef = useRef<HTMLButtonElement>(null);
   const compareName = `Compare ${compare.a} vs ${compare.b}`;
@@ -77,30 +80,21 @@ export function PhoneNav(props: PhoneNavProps) {
             <Tab to={ROUTES.landing} label="Home" icon={<IconHome />} active={pathname === ROUTES.landing} />
           </li>
           <li>
+            <Tab to={optionsHref} label="Options" icon={<IconOptions />} active={pathname.startsWith("/options/")} />
+          </li>
+          <li>
             <button type="button" onClick={onSearch} aria-label="Search tickers" className={tabClass(false)}>
               <IconSearch />
               <span>Search</span>
             </button>
           </li>
-          {owner ? (
-            <>
-              <li>
-                <Tab to={ROUTES.positions} label="Positions" icon={<IconPositions />} active={pathname.startsWith(ROUTES.positions)} />
-              </li>
-              <li>
-                <Tab to={ROUTES.trades} label="Trades" icon={<IconTrades />} active={pathname.startsWith(ROUTES.trades)} />
-              </li>
-            </>
-          ) : (
-            <>
-              <li>
-                <Tab to={compareHref} label="Compare" ariaLabel={compareName} icon={<IconCompare />} active={onCompare} />
-              </li>
-              <li>
-                <Tab to={ROUTES.lenses} label="Lenses" icon={<IconLens />} active={onLenses} />
-              </li>
-            </>
-          )}
+          <li>
+            {owner ? (
+              <Tab to={ROUTES.positions} label="Positions" icon={<IconPositions />} active={pathname.startsWith(ROUTES.positions)} />
+            ) : (
+              <Tab to={compareHref} label="Compare" ariaLabel={compareName} icon={<IconCompare />} active={onCompare} />
+            )}
+          </li>
           <li>
             <button
               ref={moreRef}
@@ -120,28 +114,19 @@ export function PhoneNav(props: PhoneNavProps) {
       {open && (
         <MoreSheet onClose={close}>
           {owner && (
-            <nav aria-label="More pages" className="mb-4 flex flex-col gap-0.5">
-              <SheetLink to={compareHref} label="Compare" ariaLabel={compareName} detail={`${compare.a} vs ${compare.b}`} icon={<IconCompare />} active={onCompare} onPick={close} />
-              <SheetLink to={ROUTES.lenses} label="Lenses" icon={<IconLens />} active={onLenses} onPick={close} />
+            <nav aria-label="Trade" className="mb-4 flex flex-col gap-0.5">
+              <h3 className="mb-1 text-label text-strata-muted">Trade</h3>
+              <SheetLink to={ROUTES.trades} label="Trades" icon={<IconTrades />} active={pathname.startsWith(ROUTES.trades)} onPick={close} />
             </nav>
           )}
-          <Tickers
-            title="Watchlist"
-            tickers={watchlist}
-            currentTicker={currentTicker}
-            emptyText="Star a ticker's page to pin it here."
-            onPick={close}
-            onRemove={onUnwatch}
-          />
-          <Tickers
-            title="Recent"
-            tickers={recent}
-            currentTicker={currentTicker}
-            emptyText="Tickers you open show up here."
-            onPick={close}
-            onClear={onClearRecent}
-            clearLabel="Clear recent tickers"
-          />
+          <Watchlist tickers={watchlist} currentTicker={currentTicker} pathname={pathname} onPick={close} onRemove={onUnwatch} />
+          <nav aria-label="Research" className="mb-4 flex flex-col gap-0.5">
+            <h3 className="mb-1 text-label text-strata-muted">Research</h3>
+            {owner && (
+              <SheetLink to={compareHref} label="Compare" ariaLabel={compareName} icon={<IconCompare />} active={onCompare} onPick={close} />
+            )}
+            <SheetLink to={ROUTES.lenses} label="Lenses" icon={<IconLens />} active={onLenses} onPick={close} />
+          </nav>
           <button
             type="button"
             onClick={onSignOut}
@@ -229,7 +214,6 @@ function SheetLink({
   to,
   label,
   ariaLabel,
-  detail,
   icon,
   active,
   onPick,
@@ -237,7 +221,6 @@ function SheetLink({
   to: string;
   label: string;
   ariaLabel?: string;
-  detail?: string;
   icon: ReactNode;
   active: boolean;
   onPick: () => void;
@@ -252,49 +235,31 @@ function SheetLink({
     >
       {icon}
       <span className="flex-1">{label}</span>
-      {detail && <span className="text-caption text-strata-muted">{detail}</span>}
     </Link>
   );
 }
 
-function Tickers({
-  title,
+/** The watchlist: each ticker opens its options page, with its research
+ *  dashboard and a remove button beside it. */
+function Watchlist({
   tickers,
   currentTicker,
-  emptyText,
+  pathname,
   onPick,
   onRemove,
-  onClear,
-  clearLabel,
 }: {
-  title: string;
   tickers: readonly string[];
   currentTicker: string | null;
-  emptyText: string;
+  pathname: string;
   onPick: () => void;
-  /** Each ticker gets a remove button (the watchlist). */
-  onRemove?: (ticker: string) => void;
-  /** The section gets a Clear button (recent). */
-  onClear?: () => void;
-  clearLabel?: string;
+  onRemove: (ticker: string) => void;
 }) {
+  const action = `flex h-9 w-8 items-center justify-center rounded-md text-strata-muted hover:bg-strata-raise hover:text-strata-fg ${FOCUS}`;
   return (
-    <section aria-label={title} className="mb-4">
-      <div className="mb-1.5 flex items-center justify-between">
-        <h3 className="text-label text-strata-muted">{title}</h3>
-        {onClear && tickers.length > 0 && (
-          <button
-            type="button"
-            onClick={onClear}
-            aria-label={clearLabel}
-            className={`rounded px-2 py-1 text-caption text-strata-muted hover:text-strata-fg ${FOCUS}`}
-          >
-            Clear
-          </button>
-        )}
-      </div>
+    <section aria-label="Watchlist" className="mb-4">
+      <h3 className="mb-1.5 text-label text-strata-muted">Watchlist</h3>
       {tickers.length === 0 ? (
-        <p className="text-caption text-strata-muted">{emptyText}</p>
+        <p className="text-caption text-strata-muted">{"Star a ticker's page to pin it here."}</p>
       ) : (
         <ul className="flex flex-wrap gap-2">
           {tickers.map((ticker) => {
@@ -302,23 +267,21 @@ function Tickers({
             return (
               <li key={ticker} className={`flex items-center rounded-md border ${active ? "border-strata-highlight" : "border-strata-border"}`}>
                 <Link
-                  to={ROUTES.symbol(ticker)}
-                  aria-current={active ? "page" : undefined}
+                  to={ROUTES.options(ticker)}
+                  aria-label={ticker}
+                  aria-current={rowIsCurrentPage(ticker, currentTicker, pathname) ? "page" : undefined}
+                  data-on-screen={active || undefined}
                   onClick={onPick}
                   className={`flex h-9 items-center rounded-md px-3 font-mono text-sm ${active ? "text-strata-hi" : "text-strata-fg hover:bg-strata-raise"} ${FOCUS}`}
                 >
                   {ticker}
                 </Link>
-                {onRemove && (
-                  <button
-                    type="button"
-                    onClick={() => onRemove(ticker)}
-                    aria-label={`Remove ${ticker} from watchlist`}
-                    className={`flex h-9 w-8 items-center justify-center rounded-md text-strata-muted hover:bg-strata-raise hover:text-strata-fg ${FOCUS}`}
-                  >
-                    <IconClose />
-                  </button>
-                )}
+                <Link to={ROUTES.symbol(ticker)} aria-label={`${ticker} research dashboard`} onClick={onPick} className={action}>
+                  <IconResearch />
+                </Link>
+                <button type="button" onClick={() => onRemove(ticker)} aria-label={`Remove ${ticker} from watchlist`} className={action}>
+                  <IconClose />
+                </button>
               </li>
             );
           })}

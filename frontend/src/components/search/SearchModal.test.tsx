@@ -10,16 +10,18 @@
  *   2. Renders dialog with input when isOpen=true.
  *   3. Filters the suggestion list as the user types.
  *   4. Recent + watchlist tickers appear in the list.
- *   5. Submit (Enter on input) calls onSelect with the typed ticker uppercased.
- *   6. Clicking a suggestion calls onSelect with that ticker.
- *   7. Esc closes (calls onClose).
+ *   5. Enter opens the typed ticker's options page; Shift+Enter its
+ *      research dashboard (since 2026-12-22).
+ *   6. A suggestion opens its options page; its Research button the dashboard.
+ *   7. Recent tickers are cleared from here.
+ *   8. Esc closes (calls onClose).
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 
 import { SearchModal } from "./SearchModal";
 import { addToWatchlist } from "../../lib/watchlist";
-import { pushRecent } from "../../lib/recent";
+import { listRecent, pushRecent } from "../../lib/recent";
 
 beforeEach(() => {
   window.localStorage.clear();
@@ -64,20 +66,38 @@ describe("SearchModal", () => {
     expect(screen.queryAllByText(/^NVDA$/i)).toHaveLength(0);
   });
 
-  it("submitting the input via Enter calls onSelect with uppercased ticker", () => {
+  it("Enter opens the typed ticker's options page, Shift+Enter its research dashboard", () => {
     const onSelect = vi.fn();
     render(<SearchModal isOpen={true} onClose={() => {}} onSelect={onSelect} />);
     const input = screen.getByPlaceholderText(/search/i);
     fireEvent.change(input, { target: { value: "tsla" } });
     fireEvent.keyDown(input, { key: "Enter" });
-    expect(onSelect).toHaveBeenCalledWith("TSLA");
+    expect(onSelect).toHaveBeenLastCalledWith("TSLA", "options");
+    fireEvent.keyDown(input, { key: "Enter", shiftKey: true });
+    expect(onSelect).toHaveBeenLastCalledWith("TSLA", "research");
+    expect(screen.getByRole("dialog")).toHaveTextContent("Enter opens options · Shift+Enter the research dashboard");
   });
 
-  it("clicking a suggestion calls onSelect with that ticker", () => {
+  it("a suggestion opens its options page, its Research button the dashboard", () => {
     const onSelect = vi.fn();
     render(<SearchModal isOpen={true} onClose={() => {}} onSelect={onSelect} />);
     fireEvent.click(screen.getAllByText(/^NVDA$/i)[0]);
-    expect(onSelect).toHaveBeenCalledWith("NVDA");
+    expect(onSelect).toHaveBeenLastCalledWith("NVDA", "options");
+    fireEvent.click(screen.getByRole("button", { name: "NVDA research dashboard" }));
+    expect(onSelect).toHaveBeenLastCalledWith("NVDA", "research");
+  });
+
+  it("clears recent tickers, and offers to only when there are some", () => {
+    const { unmount } = render(<SearchModal isOpen={true} onClose={() => {}} onSelect={() => {}} />);
+    expect(screen.queryByRole("button", { name: "Clear recent tickers" })).toBeNull();
+    unmount();
+    pushRecent("HOOD");
+    render(<SearchModal isOpen={true} onClose={() => {}} onSelect={() => {}} />);
+    expect(screen.getByRole("button", { name: "HOOD options" })).toHaveTextContent("Recent");
+    fireEvent.click(screen.getByRole("button", { name: "Clear recent tickers" }));
+    expect(listRecent()).toEqual([]);
+    expect(screen.queryByRole("button", { name: "HOOD options" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Clear recent tickers" })).toBeNull();
   });
 
   it("Esc keydown calls onClose", () => {

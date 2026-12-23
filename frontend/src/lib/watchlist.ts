@@ -1,9 +1,9 @@
 /**
  * watchlist — tickers the user starred. Phase 4.7; live updates 2026-11.
  *
- * Written by the star button on /symbol/:ticker and the sidebar's
- * remove button; read by the sidebar's Watchlist section and the
- * search modal. ``useWatchlist`` re-renders on every change, wherever
+ * Written by the star button on /symbol/:ticker and /options/:ticker and
+ * the navigation's remove buttons; read by the sidebar's Watchlist, the
+ * phone's More sheet and the search modal. ``useWatchlist`` re-renders on every change, wherever
  * it came from (see stored-list.ts).
  *
  * Storage shape: a JSON ``string[]`` of uppercased tickers under

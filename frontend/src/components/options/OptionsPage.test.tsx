@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ApiError } from "../../lib/api";
+import { listRecent } from "../../lib/recent";
 import { fetchOptionsReport } from "../../lib/options-api";
 import { OptionsReportSchema } from "../../lib/options-schemas";
 import { RAW_NO_OPTIONS_REPORT, RAW_OPTIONS_REPORT } from "./fixture";
@@ -171,9 +172,19 @@ describe("OptionsPage", () => {
     expect(await screen.findByText("sign-in page")).toBeInTheDocument();
   });
 
-  it("shows the error when the data is unavailable", async () => {
+  it("shows the error when the data is unavailable, and records no recent ticker", async () => {
     vi.mocked(fetchOptionsReport).mockRejectedValue(new ApiError({ status: 503, title: "Option data is unavailable" }));
     renderPage();
     expect(await screen.findByRole("alert")).toBeInTheDocument();
+    expect(listRecent()).toEqual([]);
+  });
+
+  it("stars the ticker, links its research dashboard and records it as recent once the report is in", async () => {
+    vi.mocked(fetchOptionsReport).mockResolvedValue(REPORT);
+    renderPage();
+    await screen.findByTestId("options-asof");
+    expect(screen.getByRole("button", { name: "Add to watchlist" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Research dashboard" })).toHaveAttribute("href", "/symbol/NVDA");
+    expect(listRecent()).toEqual(["NVDA"]);
   });
 });

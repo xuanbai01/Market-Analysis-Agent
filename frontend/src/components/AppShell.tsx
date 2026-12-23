@@ -6,8 +6,10 @@
  * This is where the sidebar's inputs come from:
  *   - the URL       → active item, the ticker on screen, the Compare pair
  *   - localStorage  → watchlist + recent (live via useWatchlist /
- *                     useRecent), the collapsed preference
- *   - its handlers  → open search, unstar, clear recent, sign out
+ *                     useRecent), the collapsed preference; recent picks
+ *                     what Options and Compare open
+ *   - its handlers  → open search (a pick opens the options page or the
+ *                     research dashboard), unstar, sign out
  *
  * The search modal is lazy-loaded so the main bundle pays only the
  * dynamic-import shim.
@@ -18,15 +20,15 @@ import { Outlet, useLocation, useMatch, useNavigate } from "react-router";
 
 import { clearStoredToken } from "../lib/auth";
 import { clearOwnerKey, useOwnerKey } from "../lib/owner";
-import { clearRecent, useRecent } from "../lib/recent";
+import { useRecent } from "../lib/recent";
 import { ROUTE_PATHS, ROUTES } from "../lib/routes";
 import {
   comparePair,
   compareHref,
+  optionsTicker,
   pairFromSearch,
   readSidebarCollapsed,
   searchShortcutLabel,
-  sidebarRecent,
   writeSidebarCollapsed,
 } from "../lib/sidebar";
 import { lazyWithReload } from "../lib/lazy-with-reload";
@@ -35,6 +37,7 @@ import { ErrorBoundary } from "./ErrorBoundary";
 import { MarketStrip } from "./MarketStrip";
 import { PhoneNav } from "./PhoneNav";
 import { SidebarShell } from "./SidebarShell";
+import type { SearchTarget } from "./search/SearchModal";
 
 const SearchModal = lazyWithReload(() => import("./search/SearchModal"));
 
@@ -77,6 +80,7 @@ export function AppShell() {
     ? pairFromSearch(location.search)
     : null;
   const pair = pairOnScreen ?? comparePair(currentTicker, recent, watchlist);
+  const optionsHref = ROUTES.options(optionsTicker(currentTicker, recent));
 
   function handleToggleCollapsed() {
     setCollapsed((prev) => {
@@ -85,9 +89,9 @@ export function AppShell() {
     });
   }
 
-  function handleSearchSelect(ticker: string) {
+  function handleSearchSelect(ticker: string, target: SearchTarget) {
     setSearchOpen(false);
-    navigate(ROUTES.symbol(ticker));
+    navigate(target === "options" ? ROUTES.options(ticker) : ROUTES.symbol(ticker));
   }
 
   function handleSignOut() {
@@ -106,12 +110,11 @@ export function AppShell() {
         currentTicker={currentTicker}
         compare={pair}
         compareHref={compareHref(pair)}
+        optionsHref={optionsHref}
         watchlist={watchlist}
-        recent={sidebarRecent(recent, watchlist)}
         searchShortcut={searchShortcutLabel()}
         onSearch={() => setSearchOpen(true)}
         onUnwatch={removeFromWatchlist}
-        onClearRecent={clearRecent}
         onSignOut={handleSignOut}
         owner={ownerKey !== null}
       />
@@ -121,12 +124,11 @@ export function AppShell() {
         currentTicker={currentTicker}
         compare={pair}
         compareHref={compareHref(pair)}
+        optionsHref={optionsHref}
         watchlist={watchlist}
-        recent={sidebarRecent(recent, watchlist)}
         onSearch={() => setSearchOpen(true)}
         onSignOut={handleSignOut}
         onUnwatch={removeFromWatchlist}
-        onClearRecent={clearRecent}
         owner={ownerKey !== null}
       />
       {/* pb-16 below md: room for the phone bar, so it never covers a page's end. */}

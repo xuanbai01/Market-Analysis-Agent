@@ -19,7 +19,7 @@ Active sprint for the Market Analysis Agent.
 
 **Rules:** each step serves the loop's find or decide stage (ADR 0010); where there's a backend, it goes first, as its own PR. The main chunk is 93.3 KB of its 100 KB, and `/` is in it, so Today loads lazily or reads a small summary with a schema of its own; the options schemas stay out of the main chunk.
 
-1. [ ] **Navigation** (frontend only; `feature/trading-nav`):
+1. [x] **Navigation** (frontend only; `feature/trading-nav`). *Done 2026-12-22: as below, except that the nav keeps "Trades" (the page is "Your trades"), and Today, Walls and Research › Companies arrive with their own steps.*
    - **The sidebar in three groups:**
      - Trade: Today, Options, Walls, Positions, Journal;
      - Watchlist: one list, with Recent folded into search;

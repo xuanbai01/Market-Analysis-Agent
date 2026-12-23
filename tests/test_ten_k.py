@@ -1,7 +1,7 @@
 """
 Tests for the 10-K Item 1 / Item 1A extractors. Two layers of testing:
 
-1. **Pure extractor** (`_extract_section`) — given an HTML string + a
+1. **Pure extractor** (`extract_section`) — given an HTML string + a
    section id, returns plain text (or None). Tests against hand-crafted
    HTML fixtures covering the patterns real 10-Ks use: clean section
    headers, all-caps headers, TOC + main-section combos, malformed HTML,
@@ -27,14 +27,17 @@ import pytest
 from app.schemas.edgar import EdgarFiling
 from app.schemas.ten_k import Extracted10KSection, Risk10KDiff, RiskCategory
 from app.services import ten_k as ten_k_module
+from app.services import ten_k_diff, ten_k_parse
 from app.services.ten_k import (
-    _extract_section,
-    _extract_section_paragraphs,
-    _flatten_html_to_paragraphs,
-    _paragraph_diff,
     extract_10k_business,
     extract_10k_risks,
     extract_10k_risks_diff,
+)
+from app.services.ten_k_diff import paragraph_diff
+from app.services.ten_k_parse import (
+    extract_section,
+    extract_section_paragraphs,
+    flatten_html_to_paragraphs,
 )
 
 # ── HTML fixtures ─────────────────────────────────────────────────────
@@ -201,14 +204,14 @@ def _html_item_1a_to_item_2_no_1b() -> str:
 
 
 def test_extracts_item_1_from_clean_html() -> None:
-    text = _extract_section(_clean_html_with_item_1_only(), section_id="Item 1")
+    text = extract_section(_clean_html_with_item_1_only(), section_id="Item 1")
     assert text is not None
     assert "smartphones" in text.lower()
     assert len(text) > 500
 
 
 def test_extracts_item_1a_from_html_with_both_sections() -> None:
-    text = _extract_section(_html_with_item_1_and_1a(), section_id="Item 1A")
+    text = extract_section(_html_with_item_1_and_1a(), section_id="Item 1A")
     assert text is not None
     assert "macroeconomic" in text.lower()
     assert len(text) > 500
@@ -218,7 +221,7 @@ def test_extracts_item_1a_from_html_with_both_sections() -> None:
 
 def test_picks_main_section_over_toc_via_longest_match() -> None:
     """When TOC and main section both match, pick the long one."""
-    text = _extract_section(_html_with_toc_and_main_section(), section_id="Item 1")
+    text = extract_section(_html_with_toc_and_main_section(), section_id="Item 1")
     assert text is not None
     assert "smartphones" in text.lower()
     assert len(text) > 500
@@ -226,19 +229,19 @@ def test_picks_main_section_over_toc_via_longest_match() -> None:
 
 
 def test_returns_none_when_section_missing() -> None:
-    assert _extract_section(_html_with_only_item_2(), section_id="Item 1") is None
-    assert _extract_section(_html_with_only_item_2(), section_id="Item 1A") is None
+    assert extract_section(_html_with_only_item_2(), section_id="Item 1") is None
+    assert extract_section(_html_with_only_item_2(), section_id="Item 1A") is None
 
 
 def test_returns_none_when_match_below_threshold() -> None:
     """TOC-only HTML matches the anchor but extracted text is too short."""
     assert (
-        _extract_section(_html_toc_only_below_threshold(), section_id="Item 1") is None
+        extract_section(_html_toc_only_below_threshold(), section_id="Item 1") is None
     )
 
 
 def test_strips_xbrl_inline_tags() -> None:
-    text = _extract_section(_html_with_xbrl_inline_tags(), section_id="Item 1")
+    text = extract_section(_html_with_xbrl_inline_tags(), section_id="Item 1")
     assert text is not None
     # The XBRL tag attribute names shouldn't appear in the extracted text.
     assert "dei:EntityRegistrantName" not in text
@@ -248,14 +251,14 @@ def test_strips_xbrl_inline_tags() -> None:
 
 
 def test_handles_all_caps_section_headers() -> None:
-    text = _extract_section(_html_with_all_caps_headers(), section_id="Item 1A")
+    text = extract_section(_html_with_all_caps_headers(), section_id="Item 1A")
     assert text is not None
     assert "macroeconomic" in text.lower()
 
 
 def test_handles_malformed_html() -> None:
     """BeautifulSoup is forgiving — extraction should still produce text."""
-    text = _extract_section(_malformed_html_with_section(), section_id="Item 1")
+    text = extract_section(_malformed_html_with_section(), section_id="Item 1")
     # Malformed HTML may not always produce >500 chars depending on how BS4
     # recovers, so we accept either a successful extraction or graceful None.
     if text is not None:
@@ -263,7 +266,7 @@ def test_handles_malformed_html() -> None:
 
 
 def test_item_1a_ends_at_item_2_when_no_item_1b() -> None:
-    text = _extract_section(_html_item_1a_to_item_2_no_1b(), section_id="Item 1A")
+    text = extract_section(_html_item_1a_to_item_2_no_1b(), section_id="Item 1A")
     assert text is not None
     assert "macroeconomic" in text.lower()
     # Item 2's content shouldn't bleed in.
@@ -273,7 +276,7 @@ def test_item_1a_ends_at_item_2_when_no_item_1b() -> None:
 def test_unsupported_section_id_raises() -> None:
     """Only Item 1 and Item 1A are wired up in v1."""
     with pytest.raises(ValueError, match="Unsupported section_id"):
-        _extract_section(_clean_html_with_item_1_only(), section_id="Item 7")
+        extract_section(_clean_html_with_item_1_only(), section_id="Item 7")
 
 
 # ── End-to-end tests (fetch_edgar mocked) ─────────────────────────────
@@ -545,22 +548,22 @@ def _wrap_risks_html(paragraphs: list[str]) -> str:
     """)
 
 
-# ── _flatten_html_to_paragraphs ────────────────────────────────────────
+# ── flatten_html_to_paragraphs ────────────────────────────────────────
 
 
 def test_flatten_html_to_paragraphs_preserves_block_structure() -> None:
     html = "<html><body><p>First para.</p><p>Second para.</p></body></html>"
-    assert _flatten_html_to_paragraphs(html) == ["First para.", "Second para."]
+    assert flatten_html_to_paragraphs(html) == ["First para.", "Second para."]
 
 
 def test_flatten_html_to_paragraphs_drops_empty_blocks() -> None:
     html = "<html><body><p>First.</p><p>   </p><p>Last.</p></body></html>"
-    assert _flatten_html_to_paragraphs(html) == ["First.", "Last."]
+    assert flatten_html_to_paragraphs(html) == ["First.", "Last."]
 
 
 def test_flatten_html_to_paragraphs_normalizes_internal_whitespace() -> None:
     html = "<html><body><p>Multiple  \n  spaces\tinside.</p></body></html>"
-    assert _flatten_html_to_paragraphs(html) == ["Multiple spaces inside."]
+    assert flatten_html_to_paragraphs(html) == ["Multiple spaces inside."]
 
 
 def test_flatten_html_to_paragraphs_handles_div_and_li() -> None:
@@ -571,18 +574,18 @@ def test_flatten_html_to_paragraphs_handles_div_and_li() -> None:
         "<ul><li>Item one.</li><li>Item two.</li></ul>"
         "</body></html>"
     )
-    paras = _flatten_html_to_paragraphs(html)
+    paras = flatten_html_to_paragraphs(html)
     assert "Block A." in paras
     assert "Item one." in paras
     assert "Item two." in paras
 
 
-# ── _extract_section_paragraphs ────────────────────────────────────────
+# ── extract_section_paragraphs ────────────────────────────────────────
 
 
 def test_extract_section_paragraphs_returns_list_of_paragraphs() -> None:
     html = _wrap_risks_html([_FILLER_PARA_1, _FILLER_PARA_2, _NEW_PARA_AI])
-    paras = _extract_section_paragraphs(html, section_id="Item 1A")
+    paras = extract_section_paragraphs(html, section_id="Item 1A")
     assert paras is not None
     # Three content paragraphs go in; the heading paragraphs are excluded.
     assert len(paras) == 3
@@ -593,25 +596,25 @@ def test_extract_section_paragraphs_returns_list_of_paragraphs() -> None:
 
 
 def test_extract_section_paragraphs_returns_none_when_section_missing() -> None:
-    assert _extract_section_paragraphs(
+    assert extract_section_paragraphs(
         _html_with_only_item_2(), section_id="Item 1A"
     ) is None
 
 
 def test_extract_section_paragraphs_returns_none_when_below_threshold() -> None:
     """TOC-only HTML matches anchors but content is too short."""
-    assert _extract_section_paragraphs(
+    assert extract_section_paragraphs(
         _html_toc_only_below_threshold(), section_id="Item 1A"
     ) is None
 
 
-# ── _paragraph_diff ────────────────────────────────────────────────────
+# ── paragraph_diff ────────────────────────────────────────────────────
 
 
 def test_paragraph_diff_identifies_added_and_removed() -> None:
     prior = [_FILLER_PARA_1, _FILLER_PARA_2, _REMOVED_PARA_CLIMATE]
     current = [_FILLER_PARA_1, _FILLER_PARA_2, _NEW_PARA_AI]
-    added, removed, kept = _paragraph_diff(current, prior)
+    added, removed, kept = paragraph_diff(current, prior)
 
     assert added == [_NEW_PARA_AI]
     assert removed == [_REMOVED_PARA_CLIMATE]
@@ -622,7 +625,7 @@ def test_paragraph_diff_treats_cosmetic_edit_as_kept() -> None:
     """Slightly reworded paragraph >= 0.6 similarity is kept, not flagged."""
     prior = [_FILLER_PARA_2]
     current = [_FILLER_PARA_2_REWORDED]
-    added, removed, kept = _paragraph_diff(current, prior)
+    added, removed, kept = paragraph_diff(current, prior)
 
     assert added == []
     assert removed == []
@@ -649,21 +652,21 @@ def test_paragraph_diff_preserves_input_order() -> None:
         "Geopolitical tensions in the Taiwan Strait could disrupt foundry "
         "capacity that the Company depends on for advanced-node silicon.",
     ]
-    added, removed, _ = _paragraph_diff(current, prior)
+    added, removed, _ = paragraph_diff(current, prior)
 
     assert added == [current[0], current[2]]
     assert removed == [prior[0], prior[2]]
 
 
 def test_paragraph_diff_handles_empty_inputs() -> None:
-    assert _paragraph_diff([], []) == ([], [], 0)
+    assert paragraph_diff([], []) == ([], [], 0)
 
-    added, removed, kept = _paragraph_diff(["new only"], [])
+    added, removed, kept = paragraph_diff(["new only"], [])
     assert added == ["new only"]
     assert removed == []
     assert kept == 0
 
-    added, removed, kept = _paragraph_diff([], ["dropped only"])
+    added, removed, kept = paragraph_diff([], ["dropped only"])
     assert added == []
     assert removed == ["dropped only"]
     assert kept == 0
@@ -671,7 +674,7 @@ def test_paragraph_diff_handles_empty_inputs() -> None:
 
 # 2026-11: RIVN's Item 1A has ~550 paragraphs per year, and the original
 # all-pairs scan (one SequenceMatcher.ratio() per pair, both directions)
-# took ~300 s. The faster _paragraph_diff must return exactly what that
+# took ~300 s. The faster paragraph_diff must return exactly what that
 # scan returned — these tests pin both the equivalence and the speedup.
 
 
@@ -730,7 +733,7 @@ def test_paragraph_diff_matches_all_pairs_reference(seed: int) -> None:
     current.append(current[0])  # a duplicated paragraph
     rng.shuffle(current)
 
-    assert _paragraph_diff(current, prior) == _reference_paragraph_diff(current, prior)
+    assert paragraph_diff(current, prior) == _reference_paragraph_diff(current, prior)
 
 
 def test_paragraph_diff_skips_fuzzy_matching_for_verbatim_paragraphs(
@@ -740,7 +743,6 @@ def test_paragraph_diff_skips_fuzzy_matching_for_verbatim_paragraphs(
     not pay for any SequenceMatcher.ratio() call."""
     from difflib import SequenceMatcher
 
-    from app.services import ten_k
 
     calls = {"ratio": 0}
 
@@ -749,10 +751,10 @@ def test_paragraph_diff_skips_fuzzy_matching_for_verbatim_paragraphs(
             calls["ratio"] += 1
             return super().ratio()
 
-    monkeypatch.setattr(ten_k, "SequenceMatcher", CountingMatcher)
+    monkeypatch.setattr(ten_k_diff, "SequenceMatcher", CountingMatcher)
 
     paragraphs = [f"Risk factor number {i}: " + "x" * (i % 50) for i in range(300)]
-    added, removed, kept = ten_k._paragraph_diff(list(paragraphs), list(paragraphs))
+    added, removed, kept = ten_k_diff.paragraph_diff(list(paragraphs), list(paragraphs))
 
     assert (added, removed, kept) == ([], [], 300)
     assert calls["ratio"] == 0
@@ -796,7 +798,6 @@ def test_a_pair_whose_common_subsequence_is_too_short_costs_no_ratio_call(
     on that bound can't match and needn't be compared."""
     from difflib import SequenceMatcher
 
-    from app.services import ten_k
 
     for a, b in ((_SUPPLY_RISK, _RATES_RISK), (_RATES_RISK, _SUPPLY_RISK)):
         today = SequenceMatcher(None, a, b)
@@ -810,9 +811,9 @@ def test_a_pair_whose_common_subsequence_is_too_short_costs_no_ratio_call(
             calls["ratio"] += 1
             return super().ratio()
 
-    monkeypatch.setattr(ten_k, "SequenceMatcher", CountingMatcher)
+    monkeypatch.setattr(ten_k_diff, "SequenceMatcher", CountingMatcher)
 
-    assert ten_k._paragraph_diff([_SUPPLY_RISK], [_RATES_RISK]) == (
+    assert ten_k_diff.paragraph_diff([_SUPPLY_RISK], [_RATES_RISK]) == (
         [_SUPPLY_RISK],
         [_RATES_RISK],
         0,
@@ -825,7 +826,7 @@ def test_a_pair_exactly_at_the_threshold_is_kept() -> None:
     from difflib import SequenceMatcher
 
     assert SequenceMatcher(None, "abcde", "abcxy").ratio() == 0.6
-    assert _paragraph_diff(["abcde"], ["abcxy"]) == ([], [], 1)
+    assert paragraph_diff(["abcde"], ["abcxy"]) == ([], [], 1)
 
 
 # ── extract_10k_risks_diff (fetch_edgar mocked) ────────────────────────
@@ -1200,13 +1201,13 @@ def _unique_risks_filings() -> tuple[EdgarFiling, EdgarFiling]:
 def _record_parses(monkeypatch: pytest.MonkeyPatch) -> list[int]:
     """Wrap the one HTML parse; returns the thread id of every call."""
     threads: list[int] = []
-    real_parse = ten_k_module._parse_filing_html
+    real_parse = ten_k_parse.parse_filing_html
 
     def _counting(html: str) -> Any:
         threads.append(threading.get_ident())
         return real_parse(html)
 
-    monkeypatch.setattr(ten_k_module, "_parse_filing_html", _counting)
+    monkeypatch.setattr(ten_k_parse, "parse_filing_html", _counting)
     return threads
 
 
@@ -1245,7 +1246,7 @@ async def test_10k_parsing_runs_off_the_event_loop(
 
 def test_script_text_is_dropped_but_the_text_after_it_kept() -> None:
     html = _wrap_html("<p>Before<script>var x = 1;</script>after.</p>")
-    assert _flatten_html_to_paragraphs(html) == ["Before after."]
+    assert flatten_html_to_paragraphs(html) == ["Before after."]
 
 
 def test_an_xml_encoding_declaration_does_not_garble_text() -> None:
@@ -1255,7 +1256,7 @@ def test_an_xml_encoding_declaration_does_not_garble_text() -> None:
         '<?xml version="1.0" encoding="ASCII"?>'
         + _wrap_html("<p>Nestlé’s café costs €5.</p>")
     )
-    assert _flatten_html_to_paragraphs(html) == ["Nestlé’s café costs €5."]
+    assert flatten_html_to_paragraphs(html) == ["Nestlé’s café costs €5."]
 
 
 async def test_a_whitespace_only_10k_extracts_nothing(
@@ -1273,13 +1274,13 @@ async def test_the_risk_paragraph_diff_runs_off_the_event_loop(
     current, prior = _unique_risks_filings()
     _patch_fetch_edgar(monkeypatch, [current, prior])
     threads: list[int] = []
-    real_diff = ten_k_module._paragraph_diff
+    real_diff = ten_k_module.paragraph_diff
 
     def _recording(*args: Any, **kwargs: Any) -> Any:
         threads.append(threading.get_ident())
         return real_diff(*args, **kwargs)
 
-    monkeypatch.setattr(ten_k_module, "_paragraph_diff", _recording)
+    monkeypatch.setattr(ten_k_module, "paragraph_diff", _recording)
 
     await extract_10k_risks_diff("AAPL")
 
@@ -1324,13 +1325,13 @@ async def test_the_risk_paragraph_diff_runs_on_the_10k_thread(
     _patch_fetch_edgar(monkeypatch, [current, prior])
     parses = _record_parses(monkeypatch)
     diffs: list[int] = []
-    real_diff = ten_k_module._paragraph_diff
+    real_diff = ten_k_module.paragraph_diff
 
     def _recording(*args: Any, **kwargs: Any) -> Any:
         diffs.append(threading.get_ident())
         return real_diff(*args, **kwargs)
 
-    monkeypatch.setattr(ten_k_module, "_paragraph_diff", _recording)
+    monkeypatch.setattr(ten_k_module, "paragraph_diff", _recording)
 
     await extract_10k_risks_diff("AAPL")
 
@@ -1342,7 +1343,7 @@ def test_script_and_style_with_child_elements_are_emptied_cleanly() -> None:
     html = _wrap_html(
         "<p>Before</p><style><div>hidden</div>also hidden</style><p>After</p>"
     )
-    assert _flatten_html_to_paragraphs(html) == ["Before", "After"]
+    assert flatten_html_to_paragraphs(html) == ["Before", "After"]
 
 
 # ── The streaming parse, exactly ───────────────────────────────────────
@@ -1365,7 +1366,7 @@ _TRICKY_HTML = """<?xml version="1.0" encoding="ASCII"?>
 
 
 def test_the_parse_gives_exactly_the_text_and_paragraphs_of_the_full_tree() -> None:
-    flat = ten_k_module._parse_filing_html(_TRICKY_HTML)
+    flat = ten_k_parse.parse_filing_html(_TRICKY_HTML)
 
     assert flat.text == (
         "JPM 10-K Loose text before any block. Outer bold text Inner one after break "
@@ -1389,11 +1390,11 @@ def test_the_parse_does_not_depend_on_where_the_feed_splits(
     html = _TRICKY_HTML.replace(
         "</body>", "<p>Caf&eacute; &amp; Nestlé’s €5</p></body>"
     )
-    whole = ten_k_module._parse_filing_html(html)
+    whole = ten_k_parse.parse_filing_html(html)
 
-    monkeypatch.setattr(ten_k_module, "_FEED_CHARS", 7)
+    monkeypatch.setattr(ten_k_parse, "_FEED_CHARS", 7)
 
-    assert ten_k_module._parse_filing_html(html) == whole
+    assert ten_k_parse.parse_filing_html(html) == whole
     assert whole.paragraphs[-1] == "Café & Nestlé’s €5"
 
 
@@ -1406,7 +1407,7 @@ def _full_tree_reference(html: str) -> tuple[str, tuple[str, ...]]:
     import lxml.html
 
     whitespace = re.compile(r"\s+")
-    blocks = ten_k_module._PARAGRAPH_BLOCK_TAGS
+    blocks = ten_k_parse._PARAGRAPH_BLOCK_TAGS
     parser = lxml.html.HTMLParser(
         encoding="utf-8", huge_tree=True, remove_comments=True, remove_pis=True
     )
@@ -1461,7 +1462,7 @@ def _random_markup(rng: Any, depth: int = 0) -> str:
 def test_the_streaming_parse_equals_the_full_tree_on_every_fixture(fixture: str) -> None:
     value = globals()[fixture]
     html = value if isinstance(value, str) else value()
-    flat = ten_k_module._parse_filing_html(html)
+    flat = ten_k_parse.parse_filing_html(html)
     assert (flat.text, flat.paragraphs) == _full_tree_reference(html)
 
 
@@ -1470,5 +1471,5 @@ def test_the_streaming_parse_equals_the_full_tree_on_random_markup(seed: int) ->
     import random
 
     html = _wrap_html(_random_markup(random.Random(seed)))
-    flat = ten_k_module._parse_filing_html(html)
+    flat = ten_k_parse.parse_filing_html(html)
     assert (flat.text, flat.paragraphs) == _full_tree_reference(html)

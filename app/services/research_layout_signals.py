@@ -46,8 +46,8 @@ from app.schemas.research import (
 )
 
 # Description strings — kept in sync with the producer modules:
-#   - app/services/fundamentals.py::_DESCRIPTIONS
-#   - app/services/earnings.py::_DESCRIPTIONS
+#   - app/services/fundamentals_catalog.py::DESCRIPTIONS
+#   - app/services/earnings_catalog.py::DESCRIPTIONS
 # Drift fails loudly because the derivation returns the healthy default
 # when the description doesn't match — the dashboard would render as
 # healthy regardless of the underlying distress. The orchestrator unit

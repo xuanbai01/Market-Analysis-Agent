@@ -59,6 +59,15 @@ export function pairFromSearch(search: string): ComparePair | null {
 }
 
 /**
+ * Whether a watchlist row's link is the page on screen. A row opens its
+ * ticker's options page, so on that ticker's research dashboard the row
+ * is highlighted as the ticker in view, but isn't the current page.
+ */
+export function rowIsCurrentPage(ticker: string, currentTicker: string | null, pathname: string): boolean {
+  return ticker === currentTicker && pathname.startsWith("/options/");
+}
+
+/**
  * The ticker Options opens: the one on screen, else the last one opened
  * (on its options page or its research dashboard), else SPY.
  */

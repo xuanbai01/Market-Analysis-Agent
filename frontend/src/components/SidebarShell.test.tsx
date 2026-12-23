@@ -151,15 +151,18 @@ describe("SidebarShell — watchlist", () => {
     expect(screen.queryByRole("button", { name: "Clear recent tickers" })).toBeNull();
   });
 
-  it("marks the ticker on screen as the current page", () => {
-    renderSidebar({
-      pathname: "/symbol/KO",
-      currentTicker: "KO",
-      watchlist: ["NVDA", "KO"],
-    });
+  it("marks a row current on its options page, and only highlights it on its dashboard", () => {
+    const { unmount } = renderSidebar({ pathname: "/options/KO", currentTicker: "KO", watchlist: ["NVDA", "KO"] });
     expect(screen.getByRole("link", { name: "KO" })).toHaveAttribute("aria-current", "page");
     expect(screen.getByRole("link", { name: "NVDA" })).not.toHaveAttribute("aria-current");
     expect(screen.getByRole("link", { name: "Home" })).not.toHaveAttribute("aria-current");
+    unmount();
+    // The row links to the options page, so on the dashboard it isn't the page on screen.
+    renderSidebar({ pathname: "/symbol/KO", currentTicker: "KO", watchlist: ["NVDA", "KO"] });
+    const ko = screen.getByRole("link", { name: "KO" });
+    expect(ko).not.toHaveAttribute("aria-current");
+    expect(ko).toHaveAttribute("data-on-screen", "true");
+    expect(screen.getByRole("link", { name: "NVDA" })).not.toHaveAttribute("data-on-screen");
   });
 
   it("removes a ticker from the watchlist with its row button", () => {

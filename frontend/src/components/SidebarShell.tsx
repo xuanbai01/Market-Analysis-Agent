@@ -32,7 +32,7 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 
-import type { ComparePair } from "../lib/sidebar";
+import { rowIsCurrentPage, type ComparePair } from "../lib/sidebar";
 import { ROUTES } from "../lib/routes";
 import {
   BrandMark,
@@ -175,6 +175,7 @@ export function SidebarShell(props: SidebarShellProps) {
         <Watchlist
           tickers={watchlist}
           currentTicker={currentTicker}
+          pathname={pathname}
           collapsed={collapsed}
           onUnwatch={onUnwatch}
         />
@@ -302,11 +303,12 @@ const ROW_ACTION =
 interface WatchlistProps {
   tickers: readonly string[];
   currentTicker: string | null;
+  pathname: string;
   collapsed: boolean;
   onUnwatch: (ticker: string) => void;
 }
 
-function Watchlist({ tickers, currentTicker, collapsed, onUnwatch }: WatchlistProps) {
+function Watchlist({ tickers, currentTicker, pathname, collapsed, onUnwatch }: WatchlistProps) {
   const isEmpty = tickers.length === 0;
   // The rail has no room for an empty-state sentence: hide the section.
   if (isEmpty && collapsed) return null;
@@ -330,13 +332,16 @@ function Watchlist({ tickers, currentTicker, collapsed, onUnwatch }: WatchlistPr
       ) : (
         <ul className="flex flex-col gap-0.5">
           {tickers.map((ticker) => {
+            // Highlighted while its ticker is on screen; the current page
+            // only on its own options page, which is where it links.
             const active = ticker === currentTicker;
             return (
               <li key={ticker} className="group relative">
                 <Link
                   to={ROUTES.options(ticker)}
                   aria-label={ticker}
-                  aria-current={active ? "page" : undefined}
+                  aria-current={rowIsCurrentPage(ticker, currentTicker, pathname) ? "page" : undefined}
+                  data-on-screen={active || undefined}
                   title={collapsed ? `${ticker} options` : undefined}
                   className={[
                     "flex h-8 w-full items-center rounded-md px-2.5 font-mono transition-colors",

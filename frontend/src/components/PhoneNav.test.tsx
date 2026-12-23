@@ -65,7 +65,7 @@ describe("PhoneNav", () => {
   });
 
   it("opens More: the pages not in the bar by group, the watchlist and sign out", () => {
-    renderNav({ owner: true, currentTicker: "KO" });
+    renderNav({ owner: true, currentTicker: "KO", pathname: "/options/KO" });
     expect(screen.queryByRole("dialog")).toBeNull();
     fireEvent.click(bar().getByRole("button", { name: "More" }));
     const sheet = within(screen.getByRole("dialog", { name: "More" }));
@@ -79,6 +79,14 @@ describe("PhoneNav", () => {
     expect(watchlist.getByRole("link", { name: "KO" })).toHaveAttribute("aria-current", "page");
     expect(sheet.queryByRole("region", { name: "Recent" })).toBeNull();
     expect(sheet.getByRole("button", { name: "Sign out" })).toBeInTheDocument();
+  });
+
+  it("doesn't mark a row current on the dashboard, where it links elsewhere", () => {
+    renderNav({ currentTicker: "KO", pathname: "/symbol/KO" });
+    fireEvent.click(bar().getByRole("button", { name: "More" }));
+    const ko = within(screen.getByRole("region", { name: "Watchlist" })).getByRole("link", { name: "KO" });
+    expect(ko).not.toHaveAttribute("aria-current");
+    expect(ko).toHaveAttribute("data-on-screen", "true");
   });
 
   it("keeps Lenses in More without an owner key, and no Trade group", () => {

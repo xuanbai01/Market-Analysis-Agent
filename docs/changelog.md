@@ -818,4 +818,5 @@ Per-PR task checklists for Phases 1–5 are in [tasks/archive-phases-1-5.md](../
   - **Recent tickers** moved into search, which lists them first and now clears them. The sidebar's Recent section and `sidebarRecent` are gone.
   - **The pages:** the dashboard shows its Options link and star before the report is in. The options page gets the star and a "Research dashboard" link, and records its ticker as recent once a report comes back.
   - **Kept "Trades"** rather than the plan's "Journal": the page is titled "Your trades". Today, Walls and Research › Companies come with their own steps.
-  - **Checked:** frontend tests 1133 (5 more), all 22 browser runs (axe, contrast, 12 px), and the sidebar and phone sheet by eye in the browser. The main chunk is 93.25 KB.
+  - **Checked:** frontend tests 1135 (7 more), all 22 browser runs (axe, contrast, 12 px), and the sidebar and phone sheet by eye in the browser. The main chunk is 93.25 KB.
+  - **From #185's AI review (finding 4):** a watchlist row links to the options page, so it's marked the current page only there (`rowIsCurrentPage`); on the ticker's research dashboard it's highlighted without claiming to be the page on screen. The other 16 findings didn't hold: the replies on #185 say why.

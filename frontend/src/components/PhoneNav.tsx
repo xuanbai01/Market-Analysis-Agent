@@ -15,7 +15,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 
-import type { ComparePair } from "../lib/sidebar";
+import { rowIsCurrentPage, type ComparePair } from "../lib/sidebar";
 import { ROUTES } from "../lib/routes";
 import {
   IconClose,
@@ -119,7 +119,7 @@ export function PhoneNav(props: PhoneNavProps) {
               <SheetLink to={ROUTES.trades} label="Trades" icon={<IconTrades />} active={pathname.startsWith(ROUTES.trades)} onPick={close} />
             </nav>
           )}
-          <Watchlist tickers={watchlist} currentTicker={currentTicker} onPick={close} onRemove={onUnwatch} />
+          <Watchlist tickers={watchlist} currentTicker={currentTicker} pathname={pathname} onPick={close} onRemove={onUnwatch} />
           <nav aria-label="Research" className="mb-4 flex flex-col gap-0.5">
             <h3 className="mb-1 text-label text-strata-muted">Research</h3>
             {owner && (
@@ -244,11 +244,13 @@ function SheetLink({
 function Watchlist({
   tickers,
   currentTicker,
+  pathname,
   onPick,
   onRemove,
 }: {
   tickers: readonly string[];
   currentTicker: string | null;
+  pathname: string;
   onPick: () => void;
   onRemove: (ticker: string) => void;
 }) {
@@ -267,7 +269,8 @@ function Watchlist({
                 <Link
                   to={ROUTES.options(ticker)}
                   aria-label={ticker}
-                  aria-current={active ? "page" : undefined}
+                  aria-current={rowIsCurrentPage(ticker, currentTicker, pathname) ? "page" : undefined}
+                  data-on-screen={active || undefined}
                   onClick={onPick}
                   className={`flex h-9 items-center rounded-md px-3 font-mono text-sm ${active ? "text-strata-hi" : "text-strata-fg hover:bg-strata-raise"} ${FOCUS}`}
                 >

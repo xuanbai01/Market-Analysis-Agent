@@ -6,6 +6,7 @@ import {
   DEFAULT_OPTIONS_TICKER,
   optionsTicker,
   pairFromSearch,
+  rowIsCurrentPage,
   readSidebarCollapsed,
   searchShortcutLabel,
   writeSidebarCollapsed,
@@ -56,6 +57,14 @@ describe("optionsTicker", () => {
     expect(optionsTicker(null, ["NVDA", "KO"])).toBe("NVDA");
     expect(optionsTicker(null, [])).toBe(DEFAULT_OPTIONS_TICKER);
     expect(DEFAULT_OPTIONS_TICKER).toBe("SPY");
+  });
+});
+
+describe("rowIsCurrentPage", () => {
+  it("is the row's own options page only", () => {
+    expect(rowIsCurrentPage("KO", "KO", "/options/KO")).toBe(true);
+    expect(rowIsCurrentPage("KO", "KO", "/symbol/KO")).toBe(false);
+    expect(rowIsCurrentPage("NVDA", "KO", "/options/KO")).toBe(false);
   });
 });
 

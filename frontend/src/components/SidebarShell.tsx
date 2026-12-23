@@ -1,27 +1,30 @@
 /**
  * SidebarShell — the left sidebar on every signed-in page.
  *
- * Rewritten 2026-11. It answers two questions and nothing else:
+ * Regrouped 2026-12-22 around the trading loop (ADR 0010, amended), top
+ * to bottom:
  *
- *   Where can I go?        Search (opens the ⌘K modal), Home, Compare,
- *                          Lenses (cross-company views)
- *   What was I looking at? Watchlist (starred tickers), Recent (opened
- *                          tickers not already starred)
+ *   Search     opens the ⌘K modal, which also lists recent tickers
+ *   Trade      Home, Options (the ticker on screen, else the last one
+ *              opened, else SPY), and with an owner key Positions, Trades
+ *   Watchlist  starred tickers; a row opens its options page, and its
+ *              hover actions open the research dashboard or unstar it
+ *   Research   Compare, Lenses: quieter, at the bottom
  *
- * plus Sign out and a collapse toggle in the footer.
+ * plus Collapse and Sign out in the footer. Until 2026-12-22 every ticker
+ * row opened the research dashboard, Options had no entry, and Recent
+ * had a section of its own.
  *
  * Rules:
  *   - Navigation is a link (real href: middle-click, copy link work);
- *     an action (search, remove, clear, sign out, collapse) is a button.
- *   - Active state comes from the URL: Home on "/", Compare on
- *     "/compare", a ticker row on "/symbol/<it>".
- *   - Compare shows the pair it will open ("AAPL vs MSFT"), so the
- *     click is never a surprise.
+ *     an action (search, remove, sign out, collapse) is a button.
+ *   - Active state comes from the URL: Home on "/", Options on
+ *     "/options/…", Compare on "/compare", a ticker row when its ticker
+ *     is on screen (its options page or its dashboard).
  *   - Expanded (224 px) on md+ screens unless the user collapsed it to
  *     the 64 px rail. The rail keeps every item — icons get tooltips,
- *     ticker rows stay as compact symbols.
- *   - Hidden below md, where PhoneNav's bottom bar takes over (since
- *     2026-12-22; until then the rail took about 15% of a phone's width).
+ *     ticker rows stay as compact symbols, group names go.
+ *   - Hidden below md, where PhoneNav's bottom bar takes over.
  *
  * Presentational: AppShell owns the URL, storage and modal wiring and
  * passes plain values in, so this component renders the same in tests.
@@ -33,18 +36,19 @@ import type { ComparePair } from "../lib/sidebar";
 import { ROUTES } from "../lib/routes";
 import {
   BrandMark,
-  IconClock,
   IconClose,
   IconCollapse,
   IconCompare,
   IconExpand,
   IconHome,
   IconLens,
+  IconOptions,
   IconPositions,
-  IconTrades,
+  IconResearch,
   IconSearch,
   IconSignOut,
   IconStar,
+  IconTrades,
 } from "./icons";
 
 export interface SidebarShellProps {
@@ -52,17 +56,16 @@ export interface SidebarShellProps {
   collapsed: boolean;
   onToggleCollapsed: () => void;
   pathname: string;
-  /** Ticker of the symbol page on screen, else null. */
+  /** Ticker of the options page or dashboard on screen, else null. */
   currentTicker: string | null;
   compare: ComparePair;
   compareHref: string;
+  /** Where Options goes (`optionsTicker` in lib/sidebar). */
+  optionsHref: string;
   watchlist: readonly string[];
-  /** Recent tickers to list — already capped and without starred ones. */
-  recent: readonly string[];
   searchShortcut: string;
   onSearch: () => void;
   onUnwatch: (ticker: string) => void;
-  onClearRecent: () => void;
   onSignOut: () => void;
   /** An owner key is stored: link the owner's pages. */
   owner?: boolean;
@@ -76,17 +79,15 @@ export function SidebarShell(props: SidebarShellProps) {
     currentTicker,
     compare,
     compareHref,
+    optionsHref,
     watchlist,
-    recent,
     searchShortcut,
     onSearch,
     onUnwatch,
-    onClearRecent,
     onSignOut,
     owner = false,
   } = props;
   const layout = layoutClasses(collapsed);
-  const compareLabel = `${compare.a} vs ${compare.b}`;
 
   return (
     <aside
@@ -135,6 +136,7 @@ export function SidebarShell(props: SidebarShellProps) {
             </>
           )}
         </button>
+        <GroupLabel title="Trade" collapsed={collapsed} />
         <NavItem
           to={ROUTES.landing}
           label="Home"
@@ -143,19 +145,10 @@ export function SidebarShell(props: SidebarShellProps) {
           collapsed={collapsed}
         />
         <NavItem
-          to={compareHref}
-          label="Compare"
-          ariaLabel={`Compare ${compareLabel}`}
-          detail={compareLabel}
-          icon={<IconCompare />}
-          active={pathname.startsWith(ROUTES.compare)}
-          collapsed={collapsed}
-        />
-        <NavItem
-          to={ROUTES.lenses}
-          label="Lenses"
-          icon={<IconLens />}
-          active={pathname.startsWith(ROUTES.lenses)}
+          to={optionsHref}
+          label="Options"
+          icon={<IconOptions />}
+          active={pathname.startsWith("/options/")}
           collapsed={collapsed}
         />
         {owner && (
@@ -178,47 +171,33 @@ export function SidebarShell(props: SidebarShellProps) {
         )}
       </nav>
 
-      <div className="mt-5 flex flex-1 flex-col gap-5 overflow-y-auto px-2 pb-4">
-        <TickerSection
-          title="Watchlist"
-          icon={<IconStar />}
+      <div className="mt-5 flex flex-1 flex-col overflow-y-auto px-2 pb-4">
+        <Watchlist
           tickers={watchlist}
           currentTicker={currentTicker}
           collapsed={collapsed}
-          emptyText="Star a ticker's page to pin it here."
-          rowAction={(ticker) => (
-            <button
-              type="button"
-              onClick={() => onUnwatch(ticker)}
-              aria-label={`Remove ${ticker} from watchlist`}
-              title="Remove from watchlist"
-              className="absolute right-1 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded text-strata-muted opacity-0 transition hover:bg-strata-line hover:text-strata-fg focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-strata-highlight group-hover:opacity-100"
-            >
-              <IconClose />
-            </button>
-          )}
-        />
-        <TickerSection
-          title="Recent"
-          icon={<IconClock />}
-          tickers={recent}
-          currentTicker={currentTicker}
-          collapsed={collapsed}
-          emptyText="Tickers you open show up here."
-          headerAction={
-            recent.length > 0 ? (
-              <button
-                type="button"
-                onClick={onClearRecent}
-                aria-label="Clear recent tickers"
-                className="rounded px-1 text-label text-strata-muted transition hover:text-strata-fg focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-strata-highlight"
-              >
-                Clear
-              </button>
-            ) : null
-          }
+          onUnwatch={onUnwatch}
         />
       </div>
+
+      <nav aria-label="Research" className="flex flex-col gap-0.5 px-2 pb-3">
+        <GroupLabel title="Research" collapsed={collapsed} />
+        <NavItem
+          to={compareHref}
+          label="Compare"
+          ariaLabel={`Compare ${compare.a} vs ${compare.b}`}
+          icon={<IconCompare />}
+          active={pathname.startsWith(ROUTES.compare)}
+          collapsed={collapsed}
+        />
+        <NavItem
+          to={ROUTES.lenses}
+          label="Lenses"
+          icon={<IconLens />}
+          active={pathname.startsWith(ROUTES.lenses)}
+          collapsed={collapsed}
+        />
+      </nav>
 
       <div className="flex flex-col gap-0.5 border-t border-strata-line px-2 py-3">
         <button
@@ -286,18 +265,22 @@ function itemClass(active: boolean, align: string): string {
   ].join(" ");
 }
 
+/** A group's name above its links; the rail draws a rule instead. */
+function GroupLabel({ title, collapsed }: { title: string; collapsed: boolean }) {
+  if (collapsed) return <div aria-hidden="true" className="mx-2.5 my-2 border-t border-strata-line" />;
+  return <h2 className="mt-4 hidden px-2.5 pb-1 text-label text-strata-muted md:block">{title}</h2>;
+}
+
 interface NavItemProps {
   to: string;
   label: string;
   ariaLabel?: string;
-  /** Muted second line, e.g. the pair Compare will open. */
-  detail?: string;
   icon: ReactNode;
   active: boolean;
   collapsed: boolean;
 }
 
-function NavItem({ to, label, ariaLabel, detail, icon, active, collapsed }: NavItemProps) {
+function NavItem({ to, label, ariaLabel, icon, active, collapsed }: NavItemProps) {
   const layout = layoutClasses(collapsed);
   return (
     <Link
@@ -308,39 +291,22 @@ function NavItem({ to, label, ariaLabel, detail, icon, active, collapsed }: NavI
       className={itemClass(active, layout.align)}
     >
       <span className={active ? "text-strata-highlight" : undefined}>{icon}</span>
-      {layout.labelRow && (
-        <span className={`${layout.labelRow} min-w-0 flex-1 items-baseline justify-between gap-2`}>
-          <span>{label}</span>
-          {detail && (
-            <span className="truncate text-xs text-strata-muted">{detail}</span>
-          )}
-        </span>
-      )}
+      {layout.label && <span className={layout.label}>{label}</span>}
     </Link>
   );
 }
 
-interface TickerSectionProps {
-  title: string;
-  icon: ReactNode;
+const ROW_ACTION =
+  "flex h-6 w-6 items-center justify-center rounded text-strata-muted opacity-0 transition hover:bg-strata-line hover:text-strata-fg focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-strata-highlight group-hover:opacity-100";
+
+interface WatchlistProps {
   tickers: readonly string[];
   currentTicker: string | null;
   collapsed: boolean;
-  emptyText: string;
-  headerAction?: ReactNode;
-  rowAction?: (ticker: string) => ReactNode;
+  onUnwatch: (ticker: string) => void;
 }
 
-function TickerSection({
-  title,
-  icon,
-  tickers,
-  currentTicker,
-  collapsed,
-  emptyText,
-  headerAction,
-  rowAction,
-}: TickerSectionProps) {
+function Watchlist({ tickers, currentTicker, collapsed, onUnwatch }: WatchlistProps) {
   const isEmpty = tickers.length === 0;
   // The rail has no room for an empty-state sentence: hide the section.
   if (isEmpty && collapsed) return null;
@@ -348,29 +314,19 @@ function TickerSection({
 
   return (
     <section
-      aria-label={title}
-      data-section={title.toLowerCase()}
+      aria-label="Watchlist"
+      data-section="watchlist"
       className={isEmpty ? "hidden md:block" : undefined}
     >
       <div className={`mb-1 flex h-6 items-center px-2.5 ${layout.align}`}>
         {/* Rail: the icon names the section (tooltip on hover). */}
-        <span
-          title={title}
-          className={`text-strata-muted ${collapsed ? "" : "md:hidden"}`}
-        >
-          {icon}
+        <span title="Watchlist" className={`text-strata-muted ${collapsed ? "" : "md:hidden"}`}>
+          <IconStar />
         </span>
-        {layout.label && (
-          <>
-            <h2 className="hidden flex-1 text-label text-strata-muted md:block">
-              {title}
-            </h2>
-            {headerAction && <span className="hidden md:block">{headerAction}</span>}
-          </>
-        )}
+        {layout.label && <h2 className="hidden flex-1 text-label text-strata-muted md:block">Watchlist</h2>}
       </div>
       {isEmpty ? (
-        <p className="px-2.5 text-xs leading-relaxed text-strata-muted">{emptyText}</p>
+        <p className="px-2.5 text-xs leading-relaxed text-strata-muted">{"Star a ticker's page to pin it here."}</p>
       ) : (
         <ul className="flex flex-col gap-0.5">
           {tickers.map((ticker) => {
@@ -378,8 +334,10 @@ function TickerSection({
             return (
               <li key={ticker} className="group relative">
                 <Link
-                  to={ROUTES.symbol(ticker)}
+                  to={ROUTES.options(ticker)}
+                  aria-label={ticker}
                   aria-current={active ? "page" : undefined}
+                  title={collapsed ? `${ticker} options` : undefined}
                   className={[
                     "flex h-8 w-full items-center rounded-md px-2.5 font-mono transition-colors",
                     "focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-strata-highlight",
@@ -392,8 +350,26 @@ function TickerSection({
                   <span className="truncate">{ticker}</span>
                 </Link>
                 {/* Row actions need the expanded width. */}
-                {rowAction && layout.label && (
-                  <span className="hidden md:block">{rowAction(ticker)}</span>
+                {layout.label && (
+                  <span className="absolute right-1 top-1/2 hidden -translate-y-1/2 items-center gap-0.5 md:flex">
+                    <Link
+                      to={ROUTES.symbol(ticker)}
+                      aria-label={`${ticker} research dashboard`}
+                      title="Research dashboard"
+                      className={ROW_ACTION}
+                    >
+                      <IconResearch />
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={() => onUnwatch(ticker)}
+                      aria-label={`Remove ${ticker} from watchlist`}
+                      title="Remove from watchlist"
+                      className={ROW_ACTION}
+                    >
+                      <IconClose />
+                    </button>
+                  </span>
                 )}
               </li>
             );

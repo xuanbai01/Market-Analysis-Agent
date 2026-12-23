@@ -3,11 +3,11 @@ import { describe, expect, it } from "vitest";
 import {
   comparePair,
   compareHref,
+  DEFAULT_OPTIONS_TICKER,
+  optionsTicker,
   pairFromSearch,
   readSidebarCollapsed,
   searchShortcutLabel,
-  sidebarRecent,
-  SIDEBAR_RECENT_MAX,
   writeSidebarCollapsed,
 } from "./sidebar";
 
@@ -47,15 +47,15 @@ describe("compareHref / pairFromSearch", () => {
   });
 });
 
-describe("sidebarRecent", () => {
-  it("skips tickers already in the watchlist", () => {
-    expect(sidebarRecent(["NVDA", "KO", "JPM"], ["KO"])).toEqual(["NVDA", "JPM"]);
+describe("optionsTicker", () => {
+  it("opens the ticker on screen", () => {
+    expect(optionsTicker("KO", ["NVDA"])).toBe("KO");
   });
 
-  it("caps the rows", () => {
-    const many = Array.from({ length: 10 }, (_, i) => `T${i}`);
-    expect(sidebarRecent(many, [])).toHaveLength(SIDEBAR_RECENT_MAX);
-    expect(sidebarRecent(many, [])[0]).toBe("T0");
+  it("else the last ticker opened, else SPY", () => {
+    expect(optionsTicker(null, ["NVDA", "KO"])).toBe("NVDA");
+    expect(optionsTicker(null, [])).toBe(DEFAULT_OPTIONS_TICKER);
+    expect(DEFAULT_OPTIONS_TICKER).toBe("SPY");
   });
 });
 

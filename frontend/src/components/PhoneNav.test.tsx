@@ -10,12 +10,11 @@ function renderNav(over: Partial<PhoneNavProps> = {}) {
     currentTicker: null,
     compare: { a: "NVDA", b: "AAPL" },
     compareHref: "/compare?a=NVDA&b=AAPL",
+    optionsHref: "/options/SPY",
     watchlist: ["NVDA", "KO"],
-    recent: ["SPY"],
     onSearch: vi.fn(),
     onSignOut: vi.fn(),
     onUnwatch: vi.fn(),
-    onClearRecent: vi.fn(),
     owner: false,
     ...over,
   };
@@ -30,21 +29,27 @@ function renderNav(over: Partial<PhoneNavProps> = {}) {
 const bar = () => within(screen.getByTestId("phone-nav"));
 
 describe("PhoneNav", () => {
-  it("puts the places a visitor goes in the bar: Home, Search, Compare, Lenses, More", () => {
+  it("puts the trading loop in the bar: Home, Options, Search, Compare, More", () => {
     renderNav();
     expect(bar().getByRole("link", { name: "Home" })).toHaveAttribute("href", "/");
+    expect(bar().getByRole("link", { name: "Options" })).toHaveAttribute("href", "/options/SPY");
     expect(bar().getByRole("button", { name: "Search tickers" })).toBeInTheDocument();
     expect(bar().getByRole("link", { name: "Compare NVDA vs AAPL" })).toHaveAttribute("href", "/compare?a=NVDA&b=AAPL");
-    expect(bar().getByRole("link", { name: "Lenses" })).toBeInTheDocument();
     expect(bar().getByRole("button", { name: "More" })).toBeInTheDocument();
+    expect(bar().queryByRole("link", { name: "Lenses" })).toBeNull();
     expect(bar().queryByRole("link", { name: "Positions" })).toBeNull();
   });
 
-  it("puts the owner's pages in the bar when an owner key is stored", () => {
+  it("puts Positions in the bar when an owner key is stored, and Trades and Compare in More", () => {
     renderNav({ owner: true });
     expect(bar().getByRole("link", { name: "Positions" })).toHaveAttribute("href", "/positions");
-    expect(bar().getByRole("link", { name: "Trades" })).toHaveAttribute("href", "/trades");
-    expect(bar().queryByRole("link", { name: "Lenses" })).toBeNull();
+    expect(bar().queryByRole("link", { name: "Trades" })).toBeNull();
+    expect(bar().queryByRole("link", { name: /^compare/i })).toBeNull();
+  });
+
+  it("marks Options on any options page", () => {
+    renderNav({ pathname: "/options/NVDA", optionsHref: "/options/NVDA" });
+    expect(bar().getByRole("link", { name: "Options" })).toHaveAttribute("aria-current", "page");
   });
 
   it("marks the page on screen", () => {
@@ -59,25 +64,35 @@ describe("PhoneNav", () => {
     expect(props.onSearch).toHaveBeenCalledOnce();
   });
 
-  it("opens More: the watchlist, recent tickers and sign out, and the pages not in the bar", () => {
+  it("opens More: the pages not in the bar by group, the watchlist and sign out", () => {
     renderNav({ owner: true, currentTicker: "KO" });
     expect(screen.queryByRole("dialog")).toBeNull();
     fireEvent.click(bar().getByRole("button", { name: "More" }));
     const sheet = within(screen.getByRole("dialog", { name: "More" }));
-    expect(sheet.getByRole("link", { name: "Compare NVDA vs AAPL" })).toBeInTheDocument();
-    expect(sheet.getByRole("link", { name: "Lenses" })).toBeInTheDocument();
+    expect(within(sheet.getByRole("navigation", { name: "Trade" })).getByRole("link", { name: "Trades" })).toHaveAttribute("href", "/trades");
+    const research = within(sheet.getByRole("navigation", { name: "Research" }));
+    expect(research.getByRole("link", { name: "Compare NVDA vs AAPL" })).toBeInTheDocument();
+    expect(research.getByRole("link", { name: "Lenses" })).toHaveAttribute("href", "/lens");
     const watchlist = within(sheet.getByRole("region", { name: "Watchlist" }));
-    expect(watchlist.getByRole("link", { name: "NVDA" })).toHaveAttribute("href", "/symbol/NVDA");
+    expect(watchlist.getByRole("link", { name: "NVDA" })).toHaveAttribute("href", "/options/NVDA");
+    expect(watchlist.getByRole("link", { name: "NVDA research dashboard" })).toHaveAttribute("href", "/symbol/NVDA");
     expect(watchlist.getByRole("link", { name: "KO" })).toHaveAttribute("aria-current", "page");
-    expect(within(sheet.getByRole("region", { name: "Recent" })).getByRole("link", { name: "SPY" })).toBeInTheDocument();
+    expect(sheet.queryByRole("region", { name: "Recent" })).toBeNull();
     expect(sheet.getByRole("button", { name: "Sign out" })).toBeInTheDocument();
   });
 
-  it("says so when the watchlist and recent are empty", () => {
-    renderNav({ watchlist: [], recent: [] });
+  it("keeps Lenses in More without an owner key, and no Trade group", () => {
+    renderNav();
+    fireEvent.click(bar().getByRole("button", { name: "More" }));
+    const sheet = within(screen.getByRole("dialog", { name: "More" }));
+    expect(sheet.queryByRole("navigation", { name: "Trade" })).toBeNull();
+    expect(sheet.getByRole("link", { name: "Lenses" })).toBeInTheDocument();
+  });
+
+  it("says how to fill an empty watchlist", () => {
+    renderNav({ watchlist: [] });
     fireEvent.click(bar().getByRole("button", { name: "More" }));
     expect(screen.getByRole("dialog")).toHaveTextContent("Star a ticker's page to pin it here.");
-    expect(screen.getByRole("dialog")).toHaveTextContent("Tickers you open show up here.");
   });
 
   it("closes More on Escape, on the close button, on the backdrop and on a link, giving focus back", () => {
@@ -98,7 +113,7 @@ describe("PhoneNav", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
 
     fireEvent.click(more);
-    fireEvent.click(within(screen.getByRole("dialog")).getByRole("link", { name: "SPY" }));
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("link", { name: "NVDA" }));
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
@@ -122,13 +137,11 @@ describe("PhoneNav", () => {
     expect(close).toHaveFocus();
   });
 
-  it("removes a watchlist ticker and clears recent from the sheet", () => {
+  it("removes a watchlist ticker from the sheet", () => {
     const props = renderNav();
     fireEvent.click(bar().getByRole("button", { name: "More" }));
     fireEvent.click(screen.getByRole("button", { name: "Remove NVDA from watchlist" }));
     expect(props.onUnwatch).toHaveBeenCalledWith("NVDA");
-    fireEvent.click(screen.getByRole("button", { name: "Clear recent tickers" }));
-    expect(props.onClearRecent).toHaveBeenCalledOnce();
   });
 
   it("signs out from More", () => {

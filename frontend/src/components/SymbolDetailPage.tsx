@@ -153,31 +153,39 @@ export function SymbolDetailPage() {
       data-testid="dashboard-container"
       className="mx-auto w-full max-w-screen-2xl px-6 py-8 lg:px-8 xl:px-10"
     >
+      {/* Report age + Regenerate, overall confidence, diagnostic pills
+          once the report is in; the options page and the watchlist star
+          from the start, so neither waits on a build (an ETF's report
+          is thin, and a fresh one takes a minute). */}
+      {(report || !demo) && (
+        <div className="mb-3 flex flex-wrap items-center justify-end gap-2">
+          {report && (
+            <>
+              <ReportFreshness ticker={upperTicker} generatedAt={report.generated_at} readOnly={demo} />
+              <span className="flex items-center gap-1.5 text-label text-strata-muted">
+                Confidence
+                <ConfidenceBadge confidence={report.overall_confidence} size="sm" />
+              </span>
+              <HeaderPills signals={report.layout_signals} />
+            </>
+          )}
+          {!demo && (
+            <Link
+              to={ROUTES.options(upperTicker)}
+              className="rounded-md border border-strata-border px-2 py-1 text-label text-strata-dim hover:border-strata-highlight hover:text-strata-hi"
+            >
+              Options
+            </Link>
+          )}
+          {!demo && <WatchlistButton ticker={upperTicker} />}
+        </div>
+      )}
       {reportQuery.isPending && <LoadingState symbol={upperTicker} />}
       {reportQuery.error && !(reportQuery.error instanceof ApiError && reportQuery.error.status === 401) && (
         <ErrorBanner error={reportQuery.error} />
       )}
       {report && (
         <>
-          {/* Report age + Regenerate, overall confidence, diagnostic
-              pills, watchlist star. */}
-          <div className="mb-3 flex items-center justify-end gap-2">
-            <ReportFreshness ticker={upperTicker} generatedAt={report.generated_at} readOnly={demo} />
-            <span className="flex items-center gap-1.5 text-label text-strata-muted">
-              Confidence
-              <ConfidenceBadge confidence={report.overall_confidence} size="sm" />
-            </span>
-            <HeaderPills signals={report.layout_signals} />
-            {!demo && (
-              <Link
-                to={ROUTES.options(upperTicker)}
-                className="rounded-md border border-strata-border px-2 py-1 text-label text-strata-dim hover:border-strata-highlight hover:text-strata-hi"
-              >
-                Options
-              </Link>
-            )}
-            {!demo && <WatchlistButton ticker={upperTicker} />}
-          </div>
 
           {/* A card with no data draws nothing; this names what's absent. */}
           <MissingDataNote audit={report.tool_calls_audit} />

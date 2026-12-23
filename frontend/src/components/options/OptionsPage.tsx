@@ -5,14 +5,17 @@
  * open interest, chain), a strategy builder on that expiry, and a cited AI
  * read of the figures. Signed in only; not in the public demo.
  */
+import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "react-router";
 
 import { fetchOptionsReport } from "../../lib/options-api";
 import type { ExpirySummary, OptionsReport } from "../../lib/options-schemas";
 import { GLOSSARY, acrossSentence, compactCount, coneSentence, daysLabel, openInterestHistorySentence, termSentence } from "../../lib/options-text";
+import { pushRecent } from "../../lib/recent";
 import { ROUTES } from "../../lib/routes";
 import { ErrorBanner } from "../ErrorBanner";
+import { WatchlistButton } from "../WatchlistButton";
 import { InfoTip, money, pct, shortDate } from "./chart-kit";
 import { drawsCone, drawsEarnings, drawsTerm } from "./draws";
 import { AcrossExpiries, drawsAcross } from "./AcrossExpiries";
@@ -170,6 +173,12 @@ export default function OptionsPage() {
 
   const report = query.data;
   const unauthorized = useSignOutOn401(query.error);
+
+  // Once a report comes back the ticker is real (a typo is a 404): it
+  // joins the recent list that search shows and Options opens.
+  useEffect(() => {
+    if (report) pushRecent(symbol);
+  }, [report, symbol]);
   const eventDays =
     report?.earnings?.reaction_date ? daysBetween(report.quoted_at, report.earnings.reaction_date) : null;
   // A panel only for a chart that will draw (each chart's own check).
@@ -178,12 +187,20 @@ export default function OptionsPage() {
 
   return (
     <div className="mx-auto w-full max-w-screen-2xl px-6 py-8 lg:px-8 xl:px-10">
-      <Link to={ROUTES.symbol(symbol)} className="text-caption text-strata-dim hover:text-strata-hi">
-        ← {symbol} dashboard
-      </Link>
-      <h1 data-testid="options-title" className="mt-2 font-mono text-xl text-strata-hi">
-        {symbol} options
-      </h1>
+      <div className="flex items-start justify-between gap-3">
+        <h1 data-testid="options-title" className="font-mono text-xl text-strata-hi">
+          {symbol} options
+        </h1>
+        <div className="flex items-center gap-2">
+          <Link
+            to={ROUTES.symbol(symbol)}
+            className="rounded-md border border-strata-border px-2 py-1 text-label text-strata-dim hover:border-strata-highlight hover:text-strata-hi"
+          >
+            Research dashboard
+          </Link>
+          <WatchlistButton ticker={symbol} />
+        </div>
+      </div>
       {report?.name && <p className="text-sm text-strata-dim">{report.name}</p>}
       {report && (
         <p data-testid="options-asof" className="mb-6 text-caption text-strata-muted">

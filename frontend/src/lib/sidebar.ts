@@ -1,17 +1,18 @@
 /**
- * sidebar — the pure rules behind the app sidebar, kept out of the
- * component so each one is tested on its own.
+ * sidebar — the pure rules behind the app's navigation (the sidebar and
+ * the phone bar), kept out of the components so each one is tested on
+ * its own.
  *
- * The sidebar answers two questions: "where can I go?" (Home, Compare,
- * Search) and "what was I looking at?" (Watchlist, Recent). These
- * helpers decide what Compare opens, which recent tickers are worth a
- * row, and whether the user wants the sidebar collapsed.
+ * The navigation follows the trading loop first (ADR 0010, amended
+ * 2026-12-22): Trade, then the watchlist, then Research. These helpers
+ * decide which ticker Options and Compare open, and whether the user
+ * wants the sidebar collapsed. Recent tickers live in the search modal.
  */
 import { POPULAR_TICKERS } from "./popular-tickers";
 import { ROUTES } from "./routes";
 
-/** Recent rows shown in the sidebar (the stored list keeps more). */
-export const SIDEBAR_RECENT_MAX = 5;
+/** What Options opens for someone who hasn't opened a ticker yet. */
+export const DEFAULT_OPTIONS_TICKER = "SPY";
 
 const COLLAPSED_KEY = "market-agent.sidebar-collapsed";
 
@@ -58,16 +59,11 @@ export function pairFromSearch(search: string): ComparePair | null {
 }
 
 /**
- * Recent tickers worth a sidebar row: the most recent few that are not
- * already listed under Watchlist (one row per ticker, never two).
+ * The ticker Options opens: the one on screen, else the last one opened
+ * (on its options page or its research dashboard), else SPY.
  */
-export function sidebarRecent(
-  recent: readonly string[],
-  watchlist: readonly string[],
-  max: number = SIDEBAR_RECENT_MAX,
-): string[] {
-  const watched = new Set(watchlist);
-  return recent.filter((t) => !watched.has(t)).slice(0, max);
+export function optionsTicker(currentTicker: string | null, recent: readonly string[]): string {
+  return currentTicker ?? recent[0] ?? DEFAULT_OPTIONS_TICKER;
 }
 
 export function readSidebarCollapsed(): boolean {

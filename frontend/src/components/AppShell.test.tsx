@@ -30,6 +30,11 @@ function SymbolStub() {
   );
 }
 
+function OptionsStub() {
+  const { ticker = "" } = useParams();
+  return <div data-testid="options-page">{ticker}</div>;
+}
+
 function BrokenPage(): never {
   throw new Error("bad data shape");
 }
@@ -49,6 +54,7 @@ function renderShell(path: string) {
           <Route element={<AppShell />}>
             <Route path="/" element={<div data-testid="landing-page" />} />
             <Route path="/symbol/:ticker" element={<SymbolStub />} />
+            <Route path="/options/:ticker" element={<OptionsStub />} />
             <Route path="/compare" element={<CompareStub />} />
             <Route path="/broken" element={<BrokenPage />} />
           </Route>
@@ -58,8 +64,8 @@ function renderShell(path: string) {
   );
 }
 
-const watchlistSection = () => screen.getByRole("region", { name: "Watchlist" });
-const recentSection = () => screen.getByRole("region", { name: "Recent" });
+const sidebar = () => within(document.getElementById("app-sidebar") as HTMLElement);
+const watchlistSection = () => sidebar().getByRole("region", { name: "Watchlist" });
 
 describe("AppShell — sidebar stays in step with the page", () => {
   it("shows a ticker under Watchlist the moment its star is clicked", () => {
@@ -84,45 +90,47 @@ describe("AppShell — sidebar stays in step with the page", () => {
     expect(listWatchlist()).toEqual([]);
   });
 
-  it("adds a ticker to Recent when a page records it", () => {
-    renderShell("/");
+  it("points Options at SPY, then at the last ticker a page records, then at the one on screen", () => {
+    const { unmount } = renderShell("/");
+    expect(sidebar().getByRole("link", { name: "Options" })).toHaveAttribute("href", "/options/SPY");
     act(() => {
       pushRecent("RIVN");
     });
-    expect(within(recentSection()).getByRole("link", { name: "RIVN" })).toBeInTheDocument();
-  });
-
-  it("lists a starred ticker once — under Watchlist, not Recent too", () => {
-    pushRecent("JPM");
-    pushRecent("KO");
-    addToWatchlist("KO");
-    renderShell("/");
-    expect(within(watchlistSection()).getByRole("link", { name: "KO" })).toBeInTheDocument();
-    expect(within(recentSection()).getAllByRole("link").map((a) => a.textContent)).toEqual([
-      "JPM",
-    ]);
-  });
-
-  it("clears Recent from its header", () => {
-    pushRecent("JPM");
-    renderShell("/");
-    fireEvent.click(screen.getByRole("button", { name: "Clear recent tickers" }));
-    expect(within(recentSection()).queryAllByRole("link")).toHaveLength(0);
+    expect(sidebar().getByRole("link", { name: "Options" })).toHaveAttribute("href", "/options/RIVN");
+    unmount();
+    renderShell("/symbol/KO");
+    expect(sidebar().getByRole("link", { name: "Options" })).toHaveAttribute("href", "/options/KO");
+    expect(within(screen.getByTestId("phone-nav")).getByRole("link", { name: "Options" })).toHaveAttribute("href", "/options/KO");
   });
 });
 
 describe("AppShell — navigation", () => {
-  it("opens a ticker from the sidebar and marks it current", () => {
-    pushRecent("JPM");
+  it("opens a watched ticker's options page from the sidebar and marks it current", () => {
+    addToWatchlist("JPM");
     renderShell("/");
-    fireEvent.click(within(recentSection()).getByRole("link", { name: "JPM" }));
-    expect(screen.getByTestId("symbol-page")).toHaveTextContent("JPM");
-    expect(screen.getByRole("link", { name: "JPM" })).toHaveAttribute("aria-current", "page");
+    fireEvent.click(within(watchlistSection()).getByRole("link", { name: "JPM" }));
+    expect(screen.getByTestId("options-page")).toHaveTextContent("JPM");
+    expect(within(watchlistSection()).getByRole("link", { name: "JPM" })).toHaveAttribute("aria-current", "page");
+    expect(sidebar().getByRole("link", { name: "Options" })).toHaveAttribute("aria-current", "page");
+  });
+
+  it("opens a searched ticker's options page on Enter, its research dashboard on Shift+Enter", async () => {
+    renderShell("/");
+    fireEvent.keyDown(window, { key: "k", ctrlKey: true });
+    let input = await screen.findByRole("textbox", { name: "Ticker search input" });
+    fireEvent.change(input, { target: { value: "amd" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(screen.getByTestId("options-page")).toHaveTextContent("AMD");
+    expect(screen.queryByRole("dialog", { name: /ticker search/i })).toBeNull();
+    fireEvent.keyDown(window, { key: "k", ctrlKey: true });
+    input = await screen.findByRole("textbox", { name: "Ticker search input" });
+    fireEvent.change(input, { target: { value: "amd" } });
+    fireEvent.keyDown(input, { key: "Enter", shiftKey: true });
+    expect(screen.getByTestId("symbol-page")).toHaveTextContent("AMD");
   });
 
   // Both navigations are in the DOM here (no CSS hides either): the
   // sidebar from md up, the phone bar below it.
-  const sidebar = () => within(document.getElementById("app-sidebar") as HTMLElement);
   const phoneBar = () => within(screen.getByTestId("phone-nav"));
 
   it("offers the ticker on screen against the user's previous one", () => {
@@ -180,12 +188,12 @@ describe("AppShell — navigation", () => {
 
   it("keeps the sidebar working when a page crashes, and recovers on navigation", () => {
     const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
-    pushRecent("JPM");
+    addToWatchlist("JPM");
     renderShell("/broken");
     expect(screen.getByTestId("page-error")).toBeInTheDocument();
-    fireEvent.click(within(recentSection()).getByRole("link", { name: "JPM" }));
+    fireEvent.click(within(watchlistSection()).getByRole("link", { name: "JPM" }));
     expect(screen.queryByTestId("page-error")).toBeNull();
-    expect(screen.getByTestId("symbol-page")).toHaveTextContent("JPM");
+    expect(screen.getByTestId("options-page")).toHaveTextContent("JPM");
     consoleError.mockRestore();
   });
 });

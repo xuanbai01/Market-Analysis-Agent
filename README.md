@@ -4,9 +4,20 @@ An **AI Equity Research Assistant**. Open a ticker and get a research dashboard:
 
 - **Demo, no sign-in:** <https://market-analysis-agent-red.vercel.app/demo> (a few pre-built reports, read-only)
 - **Dashboard:** <https://market-analysis-agent-red.vercel.app> (sign-in with the shared secret; any ticker)
-- **API:** <https://market-analysis-agent.fly.dev/docs>
+- **API:** <https://market-analysis-agent.fly.dev> (behind the shared secret; the docs pages are off in production, so run it locally for Swagger UI)
 
 > **Status — Phases 1–5 done (2026-11).** The symbol-centric dashboard ([ADR 0005](docs/adr/0005-symbol-centric-dashboard.md)) is deployed: React on Vercel, FastAPI on Fly, Postgres on Neon, DeepSeek V4.1 Flash for the prose ([ADR 0006](docs/adr/0006-pluggable-llm-provider.md)). The Phase 4.8 dogfood gate sent the project into the narrative layer: card prose that interprets instead of listing, a cited analyst view, and cross-company lenses built from SEC XBRL ([ADR 0007](docs/adr/0007-analytical-narratives.md)). Live golden eval: factuality 1.000 on all five golden tickers. Test counts are in [docs/testing.md](docs/testing.md), bundle sizes in [frontend/README.md](frontend/README.md), the open plan in [tasks/todo.md](tasks/todo.md) and the history in [docs/changelog.md](docs/changelog.md).
+
+## Screenshots
+
+Made-up data only: the browser tests' fixtures, with no real account, holding or trade. Regenerate them with `npm run screenshots` in `frontend/`.
+
+| | |
+|---|---|
+| ![The dashboard for a made-up company](docs/images/readme-dashboard.png) | ![The options page](docs/images/readme-options.png) |
+| **The dashboard** (`/symbol/:ticker`): the hero, the cited analyst view, then a card per section | **The options page** (`/options/:ticker`): implied against realized volatility, the expected move, the term structure |
+| ![The positions page](docs/images/readme-positions.png) | ![The trades journal](docs/images/readme-journal.png) |
+| **Positions** (owner only): P&L, Greeks in dollars, the payoff and what-ifs, the chance of profit | **The trades journal** (owner only): realized P&L, the scorecard, what works, habits |
 
 ## What this is (and isn't)
 

@@ -1,12 +1,12 @@
 # Market Analysis Agent
 
-An **AI Equity Research Assistant**. Open a ticker and get a research dashboard: price, quality, earnings, valuation against peers, per-share growth, cash and capital returns, the year-over-year change in 10-K risk factors, macro context, business and news, plus an **analyst view** (headline, bull case, bear case, what changed, what to watch). Every number on the page, and every number the AI writes, cites the data it came from. Free data only, on ~$5/mo of infrastructure.
+Options analysis for one trader, beside the equity research it grew from. The pages follow a trade from idea to review ([ADR 0010](docs/adr/0010-trading-loop-center.md)): an **options page** (our own implied volatilities from Yahoo's free chains, the term structure and expected move, positioning, the implied earnings move, a strategy builder and a cited AI read), the owner's **positions** at live tastytrade quotes, and a **trade journal** that reads their history for what works. Beside them, a **research dashboard**: open a ticker and get price, quality, earnings, valuation against peers and its own history, per-share growth, cash and capital returns, the year-over-year change in 10-K risk factors, insider activity, macro, business and news, plus an **analyst view** (bull case, bear case, what changed, what to watch). Code computes every figure, and every number the AI writes cites the data it came from. Free data plus the owner's own brokerage account, on ~$5/mo of infrastructure.
 
-- **Demo, no sign-in:** <https://market-analysis-agent-red.vercel.app/demo> (a few pre-built reports, read-only)
+- **Demo, no sign-in:** <https://market-analysis-agent-red.vercel.app/demo> (the research dashboard for a few pre-built reports, read-only; the trading pages need the owner's account)
 - **Dashboard:** <https://market-analysis-agent-red.vercel.app> (sign-in with the shared secret; any ticker)
 - **API:** <https://market-analysis-agent.fly.dev> (behind the shared secret; the docs pages are off in production, so run it locally for Swagger UI)
 
-> **Status — Phases 1–5 done (2026-11).** The symbol-centric dashboard ([ADR 0005](docs/adr/0005-symbol-centric-dashboard.md)) is deployed: React on Vercel, FastAPI on Fly, Postgres on Neon, DeepSeek V4.1 Flash for the prose ([ADR 0006](docs/adr/0006-pluggable-llm-provider.md)). The Phase 4.8 dogfood gate sent the project into the narrative layer: card prose that interprets instead of listing, a cited analyst view, and cross-company lenses built from SEC XBRL ([ADR 0007](docs/adr/0007-analytical-narratives.md)). Live golden eval: factuality 1.000 on all five golden tickers. Test counts are in [docs/testing.md](docs/testing.md), bundle sizes in [frontend/README.md](frontend/README.md), the open plan in [tasks/todo.md](tasks/todo.md) and the history in [docs/changelog.md](docs/changelog.md).
+> **Status (2026-12).** The owner's options trading loop is the product's center ([ADR 0010](docs/adr/0010-trading-loop-center.md)): options from free chains through our own IV code ([ADR 0008](docs/adr/0008-options-from-free-snapshots.md)), and the owner's tastytrade account, live and read-only ([ADR 0009](docs/adr/0009-tastytrade-live-personal.md)). The research dashboard (Phases 1–5: [ADR 0005](docs/adr/0005-symbol-centric-dashboard.md), [ADR 0007](docs/adr/0007-analytical-narratives.md)) is kept working but not extended. Deployed: React on Vercel, FastAPI on Fly, Postgres on Neon, DeepSeek V4.1 Flash for the prose ([ADR 0006](docs/adr/0006-pluggable-llm-provider.md)). Test counts are in [docs/testing.md](docs/testing.md), bundle sizes in [frontend/README.md](frontend/README.md), the open plan in [tasks/todo.md](tasks/todo.md) and the history in [docs/changelog.md](docs/changelog.md).
 
 ## Screenshots
 
@@ -14,26 +14,30 @@ Made-up data only: the browser tests' fixtures, with no real account, holding or
 
 | | |
 |---|---|
-| ![The dashboard for a made-up company](docs/images/readme-dashboard.png) | ![The options page](docs/images/readme-options.png) |
-| **The dashboard** (`/symbol/:ticker`): the hero, the cited analyst view, then a card per section | **The options page** (`/options/:ticker`): implied against realized volatility, the expected move, the term structure |
-| ![The positions page](docs/images/readme-positions.png) | ![The trades journal](docs/images/readme-journal.png) |
-| **Positions** (owner only): P&L, Greeks in dollars, the payoff and what-ifs, the chance of profit | **The trades journal** (owner only): realized P&L, the scorecard, what works, habits |
+| ![The options page](docs/images/readme-options.png) | ![The positions page](docs/images/readme-positions.png) |
+| **The options page** (`/options/:ticker`): implied against realized volatility, the expected move, the term structure | **Positions** (owner only): P&L, Greeks in dollars, the payoff and what-ifs, the chance of profit |
+| ![The trades journal](docs/images/readme-journal.png) | ![The dashboard for a made-up company](docs/images/readme-dashboard.png) |
+| **The trades journal** (owner only): realized P&L, the scorecard, what works, habits | **The research dashboard** (`/symbol/:ticker`): the hero, the cited analyst view, then a card per section |
 
 ## What this is (and isn't)
 
 | | |
 |---|---|
-| **Is** | A FastAPI backend whose primary endpoint, `POST /v1/research/{symbol}`, returns a Pydantic-typed research report, and a React + Vite dashboard at `/symbol/:ticker` that renders it. Single agent + well-designed tools; code picks the claims and computes every comparison, the LLM only writes prose under a forced schema. |
-| **Is** | Built on **free data only** — yfinance, SEC EDGAR (filings + XBRL), NewsAPI free tier + Yahoo RSS, FRED — and free-tier infrastructure (Fly.io, Neon, Vercel). Real cost: ~$0–5/mo; a fresh report costs about a cent of LLM on DeepSeek Flash. |
-| **Is** | **Visual-first, delta-driven** per [ADR 0004](docs/adr/0004-visual-first-product-shape.md): history drawn as charts, prose short and interpretive. Layouts adapt to distressed names (cash runway and risk lift above valuation). |
-| **Isn't** | A real-time market platform. The original v1 vision (15-min news firehose, Discord bot, multi-agent-as-architecture) was [explicitly cut](docs/adr/0003-pivot-equity-research.md) in favour of depth over freshness. |
-| **Isn't** | A Morningstar-shaped analyst note. No DCF, fair-value estimates or letter grades (ADR 0004). The analyst view argues from the report's own numbers; it never computes a number or brings in outside facts. |
-| **Isn't** | A trading signal generator. Research synthesis, not buy/sell recommendations. Every claim cites its source so a human can verify before acting. |
+| **Is** | A tool for one options trader's loop: find (watchlist, market strip), decide (`/options/:ticker`), manage (`/positions`) and review (`/trades`). Every figure is computed in code: implied volatilities are Black-76 on a put-call-parity forward from bid and ask, never Yahoo's column. |
+| **Is** | A research dashboard beside it: `POST /v1/research/{symbol}` returns a Pydantic-typed report that `/symbol/:ticker` draws. Code runs every tool, picks the claims and computes every comparison; the LLM only writes prose into a fixed schema, and code checks it. A pipeline, not an agent loop, whatever the repo's name says. |
+| **Is** | Built on free data (yfinance, SEC EDGAR filings + XBRL, NewsAPI free tier + Yahoo RSS, FRED) plus the owner's own tastytrade account, and free-tier infrastructure (Fly.io, Neon, Vercel). Real cost: ~$0–5/mo; a fresh report costs about a cent of LLM on DeepSeek Flash. |
+| **Is** | **Visual-first** per [ADR 0004](docs/adr/0004-visual-first-product-shape.md): history drawn as charts, prose short. Layouts adapt to distressed names (cash runway and risk lift above valuation). |
+| **Isn't** | Advice. The pages show figures and history, never a pick or a ranking: the strategy builder offers templates, unranked, and the AI never recommends. |
+| **Isn't** | Public about the owner. tastytrade's data is live, read-only and never stored, put in a prompt or shown in the demo; the owner's trades are stored encrypted per row ([ADR 0009](docs/adr/0009-tastytrade-live-personal.md)). |
+| **Isn't** | A real-time market platform or a Morningstar-shaped analyst note. The v1 vision (news firehose, Discord bot, multi-agent architecture) was [cut](docs/adr/0003-pivot-equity-research.md); there are no DCFs, fair values or letter grades (ADR 0004). |
 
-## The dashboard
+## The pages
 
 | Route | What it shows |
 |---|---|
+| `/options/:ticker` | IV30 against realized volatility, the expected-move cone and term structure, the smile, open interest and positioning (max pain, gamma and delta exposure, walls, the gamma flip), the next report's implied move against past ones, one expiry's chain, a strategy builder (seven templates: cost, max profit and loss, breakevens, the chance of profit, the payoff) and a cited AI read. With the owner key: the expiry at tastytrade's live quotes, ten years of IV history, and every expiry live. |
+| `/positions` | Owner only. Each holding's P&L, its legs at live marks, Greeks in dollars, the payoff and what-ifs with max pain and walls marked, and the chance of profit two ways (option prices, and five years of moves). |
+| `/trades` | Owner only. The journal: realized P&L, a scorecard, what works (by structure, ticker, days to expiry, time held and time of day), habits, and what the positions closed early would have made held to expiry; the transactions and a CSV. |
 | `/symbol/:ticker` | Sticky section nav; **Hero** (price chart with axes + hover, featured stats; distress pills and a metric swap for unprofitable names); **Analyst view** (headline, then bull / bear and what changed / what to watch as one line each: a short title and its key figure, opening to the full reasoning and the claims behind it, each jumping to its card); full-width **Quality**, **Earnings** (20Q EPS bars, beat rate, recent prints), **Valuation** (multiples vs peer median + peer scatter, and P/E, P/S and P/FCF against the company's own fiscal year-ends), **Per-share growth**; one equal-height row of **Cash & capital**, **Capital returns**, **10-K risk diff** and **Macro** (only the cards with data); **Insider activity** (officer and director buying and selling, 10% holders apart); **Business** + **News**. "Generated 2 days ago · Regenerate" replaces a stale cached report. |
 | `/compare?a=X&b=Y` | Two tickers side by side: hero, valuation and quality rows, operating-margin and per-share growth overlays, risk diffs. |
 | `/lens/:id` | One metric across a group of companies over 10 years from SEC XBRL, with a cited AI read. First lens: **megacap tech capex** (AAPL, MSFT, GOOGL, AMZN, META, NVDA, TSLA) — capex intensity distribution by year, capex dollars by company, capex ÷ operating cash flow. |
@@ -73,12 +77,15 @@ Verify with `curl http://localhost:8000/v1/health` → `{"status":"ok","db":true
 | `GET /v1/research?limit=20&offset=0&symbol=...` | ✅ Paginated report summaries for the past-reports list. |
 | `GET /v1/market/{symbol}/prices?range={60D\|1Y\|5Y}` | ✅ OHLCV from the `candles` cache, falling through to a yfinance ingest on a miss. |
 | `GET /v1/market/overview` | ✅ The market strip: headline quotes + our fear & greed estimate. In-memory cache, serves stale on provider failure. |
+| `GET /v1/options/{symbol}`, `/chain/{expiry}`, `/read` | ✅ The options page: Yahoo's chains through our own IV code, and its cited read. Cached 15 min; cache misses rate-limited per IP. |
+| `POST /v1/options/snapshots`, `GET /v1/options/snapshots/coverage` | ✅ The daily IV history, triggered each weeknight by a Fly machine, and its alarm. |
+| `/v1/owner/*` | ✅ Owner only (`X-Owner-Key` on top of the shared secret; left out of the schema): positions, live chains and IV history from tastytrade, the encrypted trade copy, its journal, CSV and held-to-expiry comparison. |
 | `GET /v1/lens`, `GET /v1/lens/{id}` | ✅ Cross-company lenses from SEC XBRL. |
 | `GET /v1/demo`, `/v1/demo/research/{symbol}`, `/v1/demo/market/{symbol}/prices` | ✅ Public, read-only: stored reports and prices for the tickers in `DEMO_SYMBOLS`. Never generates anything. |
 | `GET /v1/health` | ✅ Pings the DB. |
 | `GET/POST /v1/symbols`, `GET /v1/news`, `GET /v1/news/{id}`, `POST /v1/news/ingest`, `POST /v1/market/ingest`, `GET /v1/market/{symbol}`, `GET /v1/market/{symbol}/history` | ✅ Phase 1 data routes. |
 
-With `BACKEND_SHARED_SECRET` set (production), research, prices, overview, lenses and every write or quota-spending route require `Authorization: Bearer <secret>`; CORS allows only `FRONTEND_ORIGIN`. Errors are [RFC 7807 problem+json](https://www.rfc-editor.org/rfc/rfc7807) via [app/core/errors.py](app/core/errors.py).
+With `BACKEND_SHARED_SECRET` set (production), every route except `/`, `/v1/health` and the three demo routes requires `Authorization: Bearer <secret>`; CORS allows only `FRONTEND_ORIGIN`. Errors are [RFC 7807 problem+json](https://www.rfc-editor.org/rfc/rfc7807) via [app/core/errors.py](app/core/errors.py).
 
 ```bash
 # Cold call: ~20–90 s (tool fan-out + two LLM calls; uncached 10-K filings take longest)
@@ -102,7 +109,7 @@ POST /v1/research/{symbol}?focus=full
    Cache lookup (research_reports, default 7 days) ── hit ──▶ return (no LLM, no token)
         │ miss
         ▼
-   Rate limit (per-IP token bucket; default 3/h, 30/h in production)
+   Rate limit (per-IP token bucket; default 3/h, 10/h in production)
         │
         ▼
    Orchestrator — deterministic everything except prose
@@ -152,7 +159,7 @@ A research agent that produces well-formatted hallucinations is worse than none.
 
 ### Rate limit posture
 
-The rate limit on `/v1/research/{symbol}` runs **after** the cache lookup: cache hits are free, only fresh reports consume tokens, because the limit exists to bound LLM cost. The code default is 3 fresh reports per IP per hour; production runs 30/h during dogfooding (`RESEARCH_RATE_LIMIT_PER_HOUR` in `fly.toml`) and should drop before the URL is shared. To make every request consume a token, move `enforce_research_rate_limit` into the route decorator's `dependencies` in [`app/api/v1/routers/research.py`](app/api/v1/routers/research.py) and invert `test_cache_hits_do_not_consume_rate_limit_tokens` / `test_rate_limit_runs_after_cache_miss_only`.
+The rate limit on `/v1/research/{symbol}` runs **after** the cache lookup: cache hits are free, only fresh reports consume tokens, because the limit exists to bound LLM cost. The code default is 3 fresh reports per IP per hour; production runs 10/h (`RESEARCH_RATE_LIMIT_PER_HOUR` in `fly.toml`). To make every request consume a token, move `enforce_research_rate_limit` into the route decorator's `dependencies` in [`app/api/v1/routers/research.py`](app/api/v1/routers/research.py) and invert `test_cache_hits_do_not_consume_rate_limit_tokens` / `test_rate_limit_runs_after_cache_miss_only`.
 
 ## Repository layout
 
@@ -161,13 +168,13 @@ The rate limit on `/v1/research/{symbol}` runs **after** the cache lookup: cache
 ├── app/                         # FastAPI application
 │   ├── main.py                  # app factory, CORS, error handlers, router mounting
 │   ├── core/                    # settings, auth (shared secret), cors, errors, observability
-│   ├── api/v1/routers/          # health, symbols, news, market, research, lens
+│   ├── api/v1/routers/          # health, symbol, news, market, research, lens, options, owner, demo
 │   ├── db/models/               # Symbol, NewsItemModel, NewsSymbol, Candle, ResearchReportRow
 │   ├── schemas/                 # Pydantic request/response (research.py is the report schema)
 │   └── services/                # data tools, orchestrator, derived claims, thesis, layout
 │                                # signals, cache, rate limit, LLM adapters, xbrl + lens,
-│                                # market overview + sentiment
-├── alembic/versions/            # 0001 baseline, 0002 news_symbols, 0003 research_reports
+│                                # market overview + sentiment, options_*, tastytrade + owner_*
+├── alembic/versions/            # 0001 baseline … 0006 owner_transactions
 ├── frontend/                    # Vite + React 18 + TS dashboard (see frontend/README.md)
 │   └── src/
 │       ├── components/          # AppShell, SidebarShell, MarketStrip, SymbolDetailPage (lazy)
@@ -175,7 +182,7 @@ The rate limit on `/v1/research/{symbol}` runs **after** the cache lookup: cache
 │       └── lib/                 # Zod schemas, API client, per-card extractors, formatters,
 │                                # watchlist / recent storage
 ├── tests/                       # pytest-asyncio, per-test SAVEPOINT rollback; tests/evals/
-├── docs/                        # architecture, deployment, security, testing, commands, ADRs 0001–0007
+├── docs/                        # architecture, deployment, security, testing, commands, ADRs 0001–0010
 ├── tasks/                       # todo.md, lessons.md, dogfood logs
 ├── scripts/smoke.py             # every data tool against live providers
 ├── design_doc.md                # long-form system design
@@ -197,20 +204,20 @@ More in [docs/commands.md](docs/commands.md).
 
 ## CI and deployment
 
-Every PR runs ([.github/workflows/ci.yml](.github/workflows/ci.yml)): backend `ruff` + `pytest` against a Postgres service; frontend lint, typecheck, vitest and build; a production-image job that builds the Dockerfile and boots it against Postgres (`alembic upgrade` + `/v1/health`); and Gitleaks. A separate workflow ([.github/workflows/ai-review.yml](.github/workflows/ai-review.yml)) has DeepSeek review the PR and post one comment ([scripts/ai_review.py](scripts/ai_review.py)): a full review in parts when it opens, then each push's changes.
+Every PR runs ([.github/workflows/ci.yml](.github/workflows/ci.yml)): backend `ruff` + `pytest` against a Postgres service; frontend lint, typecheck, vitest and build; the browser tests (Playwright and axe, every page at a desktop and a phone size); a production-image job that builds the Dockerfile and boots it against Postgres (`alembic upgrade` + `/v1/health`); and Gitleaks. A separate workflow ([.github/workflows/ai-review.yml](.github/workflows/ai-review.yml)) has DeepSeek review the PR and post one comment ([scripts/ai_review.py](scripts/ai_review.py)): a full review in parts when it opens, then each push's changes.
 
-A push to `main` deploys both halves: [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml) runs `flyctl deploy` (the container applies migrations before `uvicorn` starts) and Vercel builds `frontend/`. Setup, secrets and operations are in [docs/deployment.md](docs/deployment.md); rationale in [ADR 0002](docs/adr/0002-deployment.md).
+A push to `main` deploys both halves: [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml) runs `flyctl deploy` (each deploy migrates once, `release_command` in `fly.toml`) and Vercel builds `frontend/`. Setup, secrets and operations are in [docs/deployment.md](docs/deployment.md); rationale in [ADR 0002](docs/adr/0002-deployment.md).
 
 ## Roadmap
 
+- **Now: the trading loop** ([ADR 0010](docs/adr/0010-trading-loop-center.md)) Built: the options page with tastytrade's live views ([ADR 0008](docs/adr/0008-options-from-free-snapshots.md), [ADR 0009](docs/adr/0009-tastytrade-live-personal.md)), `/positions`, and `/trades` with its journal. Next ([tasks/todo.md](tasks/todo.md)): the owner's checks against tastytrade, then a pre-trade check in the strategy builder, a watchlist screener, and roll and manage.
 - **Phase 1 — Core infrastructure** ✅ FastAPI, Alembic, tests, yfinance ingest, technicals, Fly + Neon, push-to-deploy.
 - **Phase 2 — Research assistant** ✅ Citation-enforcing schema, free-data tools, deterministic orchestrator, cache, rate limit, golden eval.
 - **Phase 3 — Visual-first depth** ✅ `Claim.history` on fundamentals, earnings and macro; history-aware rubric.
 - **Phase 4 — Symbol-centric dashboard** ✅ ([ADR 0005](docs/adr/0005-symbol-centric-dashboard.md)) Strata design, dedicated cards and SVG charts, adaptive layouts for distressed names, Compare, search / watchlist / recent; 4.8 deployed it and ran the dogfood gate, which also brought readable chart axes, the sidebar rewrite, the market strip, Regenerate, error boundaries and the layout pass.
 - **Phase 5 — Narrative layer** ✅ (the 4.8 gate's outcome, [ADR 0007](docs/adr/0007-analytical-narratives.md)) Derived comparison claims and interpretive card prose, the cited analyst view, and the megacap capex lens.
-- **Phase 6 — XBRL Tier 2** ⏸ Segment and geography revenue, RPO. Dogfooding hasn't asked for it yet; the XBRL client the lenses use is the starting point.
-- **Next** ([tasks/todo.md](tasks/todo.md)) README screenshots, more lenses.
-- **Indefinitely deferred** ⏸ `search_history` (pgvector RAG), options / IV, Reddit sentiment, real auth + per-user cost caps.
+- **Phase 6 — XBRL Tier 2** ⏸ Segment and geography revenue, RPO. Under ADR 0010 the research dashboard is kept working but not extended, so this waits for the owner to return to value diligence.
+- **Indefinitely deferred** ⏸ `search_history` (pgvector RAG), Reddit sentiment, real auth + per-user cost caps.
 
 [design_doc.md](design_doc.md) has the system design; the [ADRs](docs/adr/) have the reasoning behind each pivot.
 

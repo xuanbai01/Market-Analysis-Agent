@@ -25,12 +25,13 @@ You don't need an ADR for "I picked Postgres because it's the default". You do n
 | 0000 | [Template (copy me)](0000-template.md) | n/a |
 | 0001 | [FastAPI + async SQLAlchemy + PostgreSQL](0001-stack-choice.md) | Accepted |
 | 0002 | [Deploy to Fly.io, Postgres on Neon](0002-deployment.md) | Accepted |
-| 0003 | [Pivot to AI Equity Research Assistant](0003-pivot-equity-research.md) | Accepted |
+| 0003 | [Pivot to AI Equity Research Assistant](0003-pivot-equity-research.md) | Accepted; scope partly superseded by 0010 |
 | 0004 | [Visual-First, Delta-Driven Report Shape](0004-visual-first-product-shape.md) | Accepted |
 | 0005 | [Pivot from Generated Report to Symbol-Centric Dashboard](0005-symbol-centric-dashboard.md) | Accepted |
 | 0006 | [Make the LLM provider switchable, and add DeepSeek](0006-pluggable-llm-provider.md) | Accepted |
 | 0007 | [Card prose interprets the data, from comparisons computed in code](0007-analytical-narratives.md) | Accepted |
 | 0008 | [Options analysis from free chain snapshots, with our own daily IV history](0008-options-from-free-snapshots.md) | Accepted |
 | 0009 | [tastytrade as a live, personal, read-only data source](0009-tastytrade-live-personal.md) | Accepted |
+| 0010 | [Center the product on the owner's trading loop](0010-trading-loop-center.md) | Accepted |
 
 <!-- Add rows as you add ADRs. -->

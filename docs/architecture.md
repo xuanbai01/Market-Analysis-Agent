@@ -4,7 +4,9 @@ Read this before opening source files. The [design_doc.md](../design_doc.md) at 
 
 ## Project Overview
 
-The **AI Equity Research Assistant** — a FastAPI backend that exposes one primary endpoint (`POST /v1/research/{symbol}`) returning a Pydantic-typed citation-backed structured research report, plus a React + Vite + TypeScript frontend that renders it. Single agent + well-designed tools, free data only, citation discipline non-negotiable. Visual-first, delta-driven product shape per [ADR 0004](adr/0004-visual-first-product-shape.md).
+A FastAPI backend and a React + Vite + TypeScript frontend that serve the owner's **options trading loop** ([ADR 0010](adr/0010-trading-loop-center.md)): find (watchlist, market strip), decide (the options page and its strategy builder), manage (`/positions`) and review (`/trades`). The options figures come from Yahoo's free chains through our own IV code (ADR 0008), and live ones from the owner's tastytrade account, read-only and never stored or sent to a model (ADR 0009).
+
+Beside it sits the **research dashboard** it grew from (ADR 0003): `POST /v1/research/{symbol}` returns a Pydantic-typed, citation-backed report, drawn at `/symbol/:ticker`, with `/compare`, `/lens` and the public demo. It's kept working but not extended. Code runs every tool and computes every figure; the model writes prose into a fixed schema, checked in code. There's no agent loop. Visual-first, delta-driven per [ADR 0004](adr/0004-visual-first-product-shape.md).
 
 The original v1 vision (real-time multi-agent platform with scheduled news firehose, Discord bot, Pinecone vector store, Polygon paid feed) was [explicitly cut](adr/0003-pivot-equity-research.md) in favour of depth-over-freshness on free data.
 
@@ -25,7 +27,7 @@ Real operating cost: ~$0–5/mo (Fly auto-stop + Neon free tier + per-call LLM b
 | News | NewsAPI free tier + Yahoo per-ticker RSS | ✅ |
 | Filings | SEC EDGAR (with disk cache + polite-crawl) | ✅ |
 | Macro | FRED API | ✅ |
-| Broker data | tastytrade Open API, the owner's own account: read-only, live only, never stored or sent to an LLM ([ADR 0009](adr/0009-tastytrade-live-personal.md)) | PR A: client, DXLink, probe |
+| Broker data | tastytrade Open API, the owner's own account: read-only, live only, never stored or sent to an LLM ([ADR 0009](adr/0009-tastytrade-live-personal.md)) | ✅ |
 | Hosting | Fly.io (auto-stop machines) + Neon (Postgres) + Vercel (frontend) | ✅ API https://market-analysis-agent.fly.dev, dashboard https://market-analysis-agent-red.vercel.app |
 | Frontend stack | Vite + React 18 + Tailwind + TanStack Query + Zod | ✅ |
 | Tests | pytest + pytest-asyncio (backend), vitest + happy-dom (frontend) | ✅ counts in [testing.md](testing.md) |
@@ -194,3 +196,4 @@ ADRs in [docs/adr/](adr/):
 - [0008](adr/0008-options-from-free-snapshots.md) — Options analysis from free yfinance chains on a separate page, our own IVs (Black-76 on a parity forward), and a daily IV snapshot (amended 2026-12: triggered by a Fly machine, with GitHub's cron as backup and alarm).
 - [0007](adr/0007-analytical-narratives.md) — Card prose interprets: derived comparison claims (`research_derived.py`), history in the prompt, sector-aware framing; citation rule unchanged.
 - [0009](adr/0009-tastytrade-live-personal.md) — tastytrade as a live, personal, read-only source: never stored, never in a prompt or the demo, within its Open API terms.
+- [0010](adr/0010-trading-loop-center.md) — **Read this before proposing new work.** The owner's options trading loop (find, decide, manage, review) is the product's center; the research dashboard is kept working, not extended.

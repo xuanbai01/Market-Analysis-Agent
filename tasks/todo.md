@@ -2,7 +2,7 @@
 
 Active sprint for the Market Analysis Agent.
 
-> **Scope:** v2 per [ADR 0003](../docs/adr/0003-pivot-equity-research.md). The v2 product is the **AI Equity Research Assistant**: free data only, citation discipline non-negotiable. Phase 1 infrastructure complete.
+> **Scope:** [ADR 0010](../docs/adr/0010-trading-loop-center.md) (2026-12-22). The owner's options trading loop (find, decide, manage, review) is the center, and new work names the stage it serves. The research dashboard ([ADR 0003](../docs/adr/0003-pivot-equity-research.md)) is kept working, not extended. Free data plus the owner's tastytrade account; code computes, the model writes; citation discipline non-negotiable.
 >
 > **Product shape:** [ADR 0004](../docs/adr/0004-visual-first-product-shape.md) — visual-first, delta-driven. Multi-year history rendered as charts; LLM commentary stays short. **Not** chasing Morningstar-depth analyst narrative.
 >
@@ -35,11 +35,17 @@ The owner: "the overall picture of the dashboard is good, but the detail and the
    - [x] **Dashboard** (`feature/dashboard-readability`): the peer scatter spends a large box on four points with small labels; the holes under short cards, the hero's abbreviations and the insider figures came up on the way.
    - [x] **Home, compare, lenses and the demo's list** (`test/more-page-checks`): browser tests first, since none had one; see the cleanups above.
 3. [x] **Phones** (`feature/phone-layout`): the 64 px icon rail took about 15% of a phone's width on every page; a bottom bar and a More sheet instead.
-4. [ ] **ADR 0010** (the trading loop at the center): drafted as `docs/adr/0010-trading-loop-center.md`, not yet committed, waiting on the owner. Whether readability work on the research dashboard counts as upkeep goes into it.
+4. [x] **ADR 0010** (the trading loop at the center): accepted 2026-12-22 (`docs/adr-0010-trading-loop`), with CLAUDE.md, the README, the design doc and architecture.md following it. Readability work on the research pages counts as upkeep when it applies a rule every page meets.
+
+## Open after ADR 0010 (2026-12-22)
+
+- [ ] **What a visitor sees** (the owner's pick; ADR 0010 lists four ways): rebuild the demo's reports on a schedule, put the options page in the demo from stored data only, a sample-data mode of `/positions` and `/trades` from made-up figures, or README screenshots (done: `npm run screenshots`). The pick goes in an amendment to ADR 0010.
+- [ ] **The research side's monthly check** (Claude): `uv run python scripts/smoke.py AAPL --skip-13f` against the live providers, since nobody opens the dashboard and CI mocks them. First: January 2027. A scheduled demo rebuild would take this over.
+- [ ] **`AGENTS.md`, `.agents/`, `.codex/`** (untracked): `AGENTS.md` is a 2026-11-13 copy of CLAUDE.md that still describes the research assistant. Commit it as a pointer to CLAUDE.md, or delete it. `frontend/ux-out/` belongs in `.gitignore`.
 
 ## In progress: four features from the owner's trading (2026-12-20)
 
-Step 6 of the plan below, picked together: the owner chose all four candidates, one for each stage of a trade. The order follows the plan's rule that nothing is built on figures nobody has checked: the journal matched tastytrade to the cent, while the live pages wait on the owner's checks (step 4). Each is two PRs, backend then page. Nothing here is stored or sent to a model; the owner's trades stay out of prompts.
+ADR 0010's order of work. Step 6 of the plan below, picked together: the owner chose all four candidates, one for each stage of a trade. The order follows the plan's rule that nothing is built on figures nobody has checked: the journal matched tastytrade to the cent, while the live pages wait on the owner's checks (step 4). Each is two PRs, backend then page. Nothing here is stored or sent to a model; the owner's trades stay out of prompts.
 
 1. [x] **Held to expiry** (done 2026-12-20; now: the journal and Yahoo's daily closes only). For each option position closed early, what it would have made held to its expiry, beside what it made, so the Journal shows whether early exits help.
    - [x] **Backend** (#163, deployed 2026-12-20 as release v143): `held_to_expiry.py` and `GET /v1/owner/trades/held-to-expiry`.
@@ -270,7 +276,7 @@ ADR 0004 called "is this expensive versus its own history" the most-cited gap; t
 ### D. After those (unordered)
 
 - [x] **More lenses** *(#103)* — the lens takes a metric (`lens_catalog.py`), and the megacap group has stock-based compensation and R&D lenses beside capex. Checked against SEC first: SBC is tagged by all seven companies every year 2015–2025; R&D by all but Amazon, which reports technology and infrastructure spending instead, so the R&D lens leaves it out and says so.
-- [ ] **Buybacks vs dividends lens** — not built: Amazon and Tesla tag neither, Alphabet and Meta started dividends recently, and a missing value can't be told apart from a zero. Needs a rule for "no tag means $0" checked company by company. A trailing-12-month point for the partial year is the other open lens idea.
+- [ ] **Buybacks vs dividends lens** — deferred by ADR 0010 (no research extensions); not built: Amazon and Tesla tag neither, Alphabet and Meta started dividends recently, and a missing value can't be told apart from a zero. Needs a rule for "no tag means $0" checked company by company. A trailing-12-month point for the partial year is the other open lens idea.
 - [x] **Insider activity** *(#96)* — `form_4.py` rewritten into `fetch_insider_activity`: officer and director purchases and sales over six months, 10% holders apart, the share sold under 10b5-1 plans, the top traders; an Insider Activity section (`REPORT_VERSION` 5) and a full-width card. `holdings_13f.py` stays unsurfaced: 13F holdings are quarterly and 45 days stale, a weaker signal than Form 4s; decide again if someone asks who the big holders are.
 - [x] **Predecessor registrants for older reorganizations** *(#98)* — checked against SEC: DIS (← TWDC Enterprises 18, 2019), CI (← Cigna Holding, 2018) and AVGO (← Broadcom Ltd, 2018 ← Avago, 2016) now link back and get their eleventh annual point (2015). The gap was one year, not the whole history: a new registrant's first 10-K carries a few years back. CHTR needed nothing (the ticker resolves to the registrant with 10-Ks back to 2000); LIN neither (the Praxair–Linde share-count jump cuts its history at 2019 whichever registrant holds it).
 - [x] **Split modules past the 400-line convention when next touched** *(the five below split 2026-12-22, `refactor/split-services`; still past 400: `edgar` 538, `dxlink` 461, `form_4` 444, `macro` 437, `holdings_13f` 433, `tastytrade_probe` 429, `research_tool_registry` 427, for when they're next touched)* — `research_orchestrator.py`, `ten_k.py`, `earnings.py`, `fundamentals.py` and `research_derived.py` (the last grew past 500 lines with the own-history claims). The Yahoo retry went into its own `yahoo_info.py` rather than grow `fundamentals.py`; peers still read Yahoo's `info` without it.
@@ -410,7 +416,7 @@ These were sketched during Phase 3 but never landed; either Phase 4 absorbs them
 
 - [ ] **`search_history`** — pgvector RAG over stored news + filings. Was the original "Phase 3" sketch in ADR 0003. Demoted by ADR 0004 because it doesn't address the perceived-shallowness gap. Revisit if a recurring eval query genuinely benefits from semantic search across our corpus.
 - [ ] **LLM-driven section composition** (was 2.2d) — replace the static `SECTION_TO_CLAIM_KEYS` map with LLM triage. No signal yet that the deterministic catalog is too rigid.
-- [ ] **Supervisor mode** (was 2.3) — multi-symbol comparative queries via specialist sub-agents. No signal that it adds factuality / structure benefit over the single-agent default.
+- [x] ~~**Supervisor mode**~~ (was 2.3) — dropped by ADR 0010, under ADR 0003's own rule: never used, so cut. Multi-symbol comparative queries via specialist sub-agents never showed a benefit over the pipeline.
 - [ ] **Reddit / r/wallstreetbets sentiment** — narrow signal, high noise. Per ADR 0003 cut from must-have.
 - [ ] **Discord bot client** — was original v1 vision; deferred indefinitely.
 - [ ] **Real-time / 15-min scheduled ingest, Celery, Redis** — cut by ADR 0003.

@@ -4,6 +4,7 @@ from fastapi import FastAPI, Request, Response
 
 from app.api.v1.routers import demo, lens, market, news, options, owner, research, symbol
 from app.api.v1.routers.health import router as health_router
+from app.core.api_docs import docs_routes
 from app.core.cors import configure_cors
 from app.core.errors import add_problem_handlers
 from app.core.logging import configure_logging
@@ -12,11 +13,14 @@ from app.core.settings import settings
 # app.* INFO to stderr, so `fly logs` shows each external call's latency.
 configure_logging()
 
+# The docs pages and the schema are off in production (app/core/api_docs.py).
+_docs = docs_routes(settings.APP_ENV)
 app = FastAPI(
     title="Market Analysis Agent API",
     version="1.0.0",
-    docs_url="/docs",
-    openapi_url="/openapi.json",
+    docs_url=_docs.docs_url,
+    redoc_url=_docs.redoc_url,
+    openapi_url=_docs.openapi_url,
 )
 
 # CORS for the React frontend (Phase 3). No-op when FRONTEND_ORIGIN is

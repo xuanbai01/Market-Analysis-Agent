@@ -21,12 +21,18 @@ import time
 from collections import OrderedDict
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime
-from typing import Any
+from typing import Any, Literal, TypedDict
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.observability import log_external_call
-from app.schemas.options import ExpiryChain, OpenInterestTotal, OptionsReport
+from app.schemas.options import (
+    EarningsBlock,
+    ExpiryChain,
+    ExpirySummary,
+    OpenInterestTotal,
+    OptionsReport,
+)
 from app.services import earnings_calendar, options_chain
 from app.services import market_calendar as mc
 from app.services import options_analysis as oa
@@ -46,7 +52,6 @@ HISTORY_PERIOD = "2y"  # past earnings moves
 # After a failed rebuild the stale copy is served this long before Yahoo
 # is asked again, so an outage isn't a dozen calls per request.
 RETRY_AFTER_FAILURE_SECONDS = 120
-_SINGLE_EXPIRY_HISTORY = "5d"
 _EQUITY = "EQUITY"
 
 # Swapped in tests.
@@ -65,12 +70,39 @@ class NoUsableQuotes(Exception):
     """The expiry has no two-sided quotes to price."""
 
 
+class _Parts(TypedDict):
+    """The report's fields worked out in the build: every ``OptionsReport``
+    field but the stored history, the claims and ``generated_at``, which
+    ``_assemble`` adds on the event loop."""
+
+    symbol: str
+    name: str | None
+    status: Literal["ok", "no_options", "no_usable_quotes"]
+    spot: float | None
+    quoted_at: datetime
+    at_close: bool
+    rate: float
+    rate_assumed: bool
+    iv30: float | None
+    iv30_extrapolated: bool
+    iv90: float | None
+    skew25: float | None
+    rv20: float | None
+    rv60: float | None
+    put_call_open_interest: float | None
+    put_call_volume: float | None
+    expiries: list[ExpirySummary]
+    listed_expiries: list[date]
+    chain: ExpiryChain | None
+    earnings: EarningsBlock | None
+
+
 @dataclass
 class _Built:
     symbol: str
     fetched: ChainFetch | None
     smiles: dict[date, Smile]
-    parts: dict[str, Any]  # OptionsReport fields but history, claims and generated_at
+    parts: _Parts
     unusable: set[date] = field(default_factory=set)  # expiries read with nothing to price
 
 
@@ -135,8 +167,8 @@ def _parts(
     quoted_at: datetime,
     rate: float,
     rate_assumed: bool,
-) -> dict[str, Any]:
-    empty: dict[str, Any] = {
+) -> _Parts:
+    empty: _Parts = {
         "symbol": symbol, "name": None, "status": "no_options", "spot": None, "quoted_at": quoted_at,
         "at_close": mc.is_close(quoted_at),
         "rate": rate, "rate_assumed": rate_assumed, "iv30": None, "iv30_extrapolated": False, "iv90": None,
@@ -146,7 +178,7 @@ def _parts(
     if fetched is None:
         return empty
     spot = fetched.spot if fetched.spot > 0 else None
-    metrics = om.snapshot_metrics(fetched, quoted_at, rate, rate_assumed=rate_assumed, smiles=smiles)
+    metrics = om.snapshot_metrics(fetched, quoted_at, rate, rate_assumed=rate_assumed, smiles=smiles, detail=False)
     default = oa.default_smile(smiles)
     put_call_oi, put_call_volume = oa.put_call_ratios(fetched.chains.values())
     earnings = None
@@ -194,7 +226,7 @@ def build(symbol: str, now: datetime) -> _Built:
     not_found = False
     with log_external_call("yfinance.options", {"symbol": symbol, "purpose": "page"}) as call:
         try:
-            fetched = options_chain.fetch_chain(symbol, pick, history_period=HISTORY_PERIOD, read_calendar=False)
+            fetched = options_chain.fetch_chain(symbol, pick, history_period=HISTORY_PERIOD)
         except SymbolNotFound:
             # An ordinary 404: logged as an outcome, not an error with a traceback.
             call.record_output({"status": "not_found"})
@@ -306,16 +338,17 @@ async def _get_report_locked(session: AsyncSession, symbol: str, now: datetime |
 
 
 def _fetch_expiry(symbol: str, expiry: date, built: _Built) -> Smile:
-    """Read one more listed expiry into the cached build. Blocking."""
+    """Read one more listed expiry into the cached build: its quotes alone,
+    priced on the build's spot and rate. Blocking."""
     quoted_at = built.parts["quoted_at"]
-    one = options_chain.fetch_chain(
-        symbol, lambda _listed, _quote: [expiry], history_period=_SINGLE_EXPIRY_HISTORY, read_calendar=False
-    )
-    if one is None or expiry not in one.chains or built.fetched is None:
+    with log_external_call("yfinance.options", {"symbol": symbol, "purpose": "expiry"}) as call:
+        quotes = options_chain.fetch_expiry(symbol, expiry)
+        call.record_output({"status": "ok" if quotes is not None else "no_quotes"})
+    if quotes is None or built.fetched is None:
         built.unusable.add(expiry)  # not asked again while the report is cached
         raise NoUsableQuotes(expiry)
-    built.fetched.chains[expiry] = one.chains[expiry]
-    s = om.smile(one.chains[expiry], built.fetched.spot, quoted_at, built.parts["rate"], built.fetched.dividend_yield)
+    built.fetched.chains[expiry] = quotes
+    s = om.smile(quotes, built.fetched.spot, quoted_at, built.parts["rate"], built.fetched.dividend_yield)
     if s is None:
         built.unusable.add(expiry)
         raise NoUsableQuotes(expiry)

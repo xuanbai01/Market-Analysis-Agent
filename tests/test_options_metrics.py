@@ -3,6 +3,7 @@
 vols back exactly."""
 from __future__ import annotations
 
+import dataclasses
 import math
 from collections.abc import Callable
 from datetime import date, datetime, timedelta
@@ -145,6 +146,15 @@ def test_iv30_interpolates_total_variance_between_the_bracketing_expiries() -> N
     expected, _ = om.constant_maturity_vol([(t1, 0.20), (t2, 0.30)], 30 / 365, max_extrapolation=0.0)
     assert result.iv30 == pytest.approx(expected, abs=1e-6)
     assert result.iv30_extrapolated is False
+
+
+def test_the_detail_can_be_skipped_without_moving_a_figure() -> None:
+    """The page asks for the figures only: the detail is the stored row's."""
+    fetched = _fetch({EXP_20: _chain(EXP_20, _flat(0.20)), EXP_48: _chain(EXP_48, _flat(0.30))})
+    full = metrics.snapshot_metrics(fetched, QUOTED_AT, RATE)
+    bare = metrics.snapshot_metrics(fetched, QUOTED_AT, RATE, detail=False)
+    assert full.detail["expiries"] and bare.detail == {}
+    assert dataclasses.replace(full, detail={}) == bare
 
 
 def test_skew_reads_the_25_delta_wings_of_the_expiry_nearest_30_days() -> None:

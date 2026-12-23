@@ -21,14 +21,12 @@ CLOSES = tuple((date(2026, 8, 1) + timedelta(days=i), 100.0 + (i % 3)) for i in 
 class _Yahoo:
     def __init__(self) -> None:
         self.calls: list[str] = []
+        self.alone: list[date] = []  # expiries read with fetch_expiry
         self.broken = False
         self.skip: set[date] = set()
         self.listed = (EXP_20, EXP_48)
 
-    def fetch_chain(
-        self, symbol: str, pick: Any, *, history_period: str = "6mo", read_calendar: bool = True,
-        provider: str = "yfinance",
-    ) -> Any:
+    def fetch_chain(self, symbol: str, pick: Any, *, history_period: str = "6mo", provider: str = "yfinance") -> Any:
         self.calls.append(symbol)
         if symbol == "ZZZZQ":
             raise SymbolNotFound(symbol)
@@ -42,6 +40,13 @@ class _Yahoo:
             expiries=self.listed, chains={d: _chain(d, _flat(0.25)) for d in chosen}, closes=CLOSES,
             name="Test Co", quote_type="EQUITY",
         )
+
+    def fetch_expiry(self, symbol: str, expiry: date, *, provider: str = "yfinance") -> Any:
+        self.calls.append(symbol)
+        self.alone.append(expiry)
+        if self.broken:
+            raise RuntimeError("yahoo down")
+        return None if expiry in self.skip or expiry not in self.listed else _chain(expiry, _flat(0.25))
 
 
 class _Store:
@@ -65,6 +70,7 @@ def world(monkeypatch: pytest.MonkeyPatch) -> tuple[_Yahoo, _Store, list[float]]
     yahoo, store, clock = _Yahoo(), _Store(), [0.0]
     orp.clear_cache()
     monkeypatch.setattr(orp.options_chain, "fetch_chain", yahoo.fetch_chain)
+    monkeypatch.setattr(orp.options_chain, "fetch_expiry", yahoo.fetch_expiry)
     monkeypatch.setattr(orp.options_chain, "risk_free_rate", lambda: (0.04, False))
     monkeypatch.setattr(orp.earnings_calendar, "fetch_schedule", lambda _s: Schedule(next=None, past=()))
     monkeypatch.setattr(orp.store, "iv30_history", store.iv30_history)
@@ -242,6 +248,8 @@ async def test_a_listed_expiry_not_read_yet_costs_one_fetch(world: Any) -> None:
     chain = await orp.get_chain(None, "TEST", EXP_FAR, now=NOW)  # type: ignore[arg-type]
     assert chain.expiry == EXP_FAR
     assert yahoo.calls == ["TEST", "TEST"]
+    # Read alone: not the front chain and two years of closes again.
+    assert yahoo.alone == [EXP_FAR]
 
 
 async def test_an_expiry_that_failed_is_not_fetched_again(world: Any) -> None:
@@ -319,19 +327,20 @@ async def test_concurrent_requests_for_a_new_expiry_share_one_fetch(world: Any) 
     assert yahoo.calls == ["TEST", "TEST"]
 
 
-async def test_the_page_does_not_read_the_earnings_calendar(world: Any, monkeypatch: pytest.MonkeyPatch) -> None:
-    """DeepSeek on PR 110: the schedule has the date; the calendar call was wasted."""
-    yahoo, _store, _clock = world
-    seen: list[bool] = []
-    real = yahoo.fetch_chain
+async def test_the_page_skips_the_snapshots_detail(world: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Each expiry's forward, smile and raw quotes are for the stored row;
+    the page computed them and threw them away."""
+    asked: list[bool] = []
+    real = orp.om.snapshot_metrics
 
-    def spy(symbol: str, pick: Any, **kw: Any) -> Any:
-        seen.append(kw.get("read_calendar", True))
-        return real(symbol, pick, **{k: v for k, v in kw.items() if k != "read_calendar"})
+    def spy(*args: Any, **kw: Any) -> Any:
+        asked.append(kw.get("detail", True))
+        return real(*args, **kw)
 
-    monkeypatch.setattr(orp.options_chain, "fetch_chain", spy)
-    await _report()
-    assert seen == [False]
+    monkeypatch.setattr(orp.om, "snapshot_metrics", spy)
+    report = await _report()
+    assert asked == [False]
+    assert report.iv30 is not None  # the figures the page shows are still there
 
 
 async def test_the_live_chain_reads_the_cached_price_and_yield(world: Any) -> None:

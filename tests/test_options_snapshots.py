@@ -378,6 +378,71 @@ def test_a_ticker_is_keyed_on_the_session_not_its_last_print(monkeypatch: pytest
     assert row["detail"]["underlying_date"] == "2026-11-12"
 
 
+def _stock_fetch(quote_type: str) -> Any:
+    from app.services.options_chain import ChainFetch
+
+    return ChainFetch(
+        symbol="ACME", spot=50.0, market_time=0, dividend_yield=0.0, expiries=(), chains={}, closes=(),
+        quote_type=quote_type,
+    )
+
+
+def _canned() -> Any:
+    return snaps.om.SnapshotMetrics(
+        status="ok", iv30=0.4, iv30_extrapolated=False, iv90=None, iv90_extrapolated=False, skew25=None,
+        rv20=None, rv60=None, call_open_interest=0, put_open_interest=0, call_volume=0, put_volume=0,
+        detail={"method_version": 1, "expiries": []},
+    )
+
+
+def test_the_next_report_date_is_the_one_the_page_shows(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The stored date comes from earnings_calendar's shared rule, as the page's
+    does. It was the calendar's first upcoming date, which Yahoo can leave on a
+    report already made."""
+    from app.services.earnings_calendar import Announcement, Schedule
+
+    report = Announcement(datetime(2026, 12, 3, 16, 5, tzinfo=mc.ET), "after", False)
+    asked: list[str] = []
+
+    def schedule(symbol: str) -> Schedule:
+        asked.append(symbol)
+        return Schedule(next=report, past=())
+
+    monkeypatch.setattr(snaps.options_chain, "fetch_chain", lambda *_a, **_k: _stock_fetch("EQUITY"))
+    monkeypatch.setattr(snaps.om, "snapshot_metrics", lambda *_a, **_k: _canned())
+    monkeypatch.setattr(snaps.earnings_calendar, "fetch_schedule", schedule)
+
+    status, row = snaps.snapshot_one("ACME", FRIDAY, mc.session_close(FRIDAY), 0.04, False)
+
+    assert status == "ok" and row is not None
+    assert row["next_earnings"] == date(2026, 12, 3)
+    assert asked == ["ACME"]
+
+
+@pytest.mark.parametrize(("quote_type", "found"), [("ETF", None), ("EQUITY", "nothing scheduled")])
+def test_no_report_date_for_a_fund_or_a_stock_with_none_scheduled(
+    monkeypatch: pytest.MonkeyPatch, quote_type: str, found: str | None
+) -> None:
+    """A fund has no earnings and its schedule isn't asked for (Yahoo answers
+    a fund's calendar with a 404); a stock with nothing scheduled stores none."""
+    from app.services.earnings_calendar import Schedule
+
+    asked: list[str] = []
+
+    def schedule(symbol: str) -> Schedule:
+        asked.append(symbol)
+        return Schedule(next=None, past=())
+
+    monkeypatch.setattr(snaps.options_chain, "fetch_chain", lambda *_a, **_k: _stock_fetch(quote_type))
+    monkeypatch.setattr(snaps.om, "snapshot_metrics", lambda *_a, **_k: _canned())
+    monkeypatch.setattr(snaps.earnings_calendar, "fetch_schedule", schedule)
+
+    status, row = snaps.snapshot_one("ACME", FRIDAY, mc.session_close(FRIDAY), 0.04, False)
+
+    assert status == "ok" and row is not None and row["next_earnings"] is None
+    assert asked == ([] if found is None else ["ACME"])
+
+
 async def test_a_failed_insert_does_not_lose_the_rest_of_the_day(world: _World) -> None:
     """DeepSeek on PR 109: a failed statement left the session needing a
     rollback, and every later ticker's insert failed with it."""
@@ -534,7 +599,6 @@ def test_chain_totals_sum_every_expiry_listed(monkeypatch: pytest.MonkeyPatch) -
     def fetch(symbol: str, pick: Any, **kwargs: Any) -> ChainFetch:
         chosen = list(pick(listed, {}))
         asked.append(chosen)
-        assert kwargs.get("read_calendar") is False
         chains = {d: ExpiryQuotes(d, quotes(10 * (i + 1), 1), quotes(5 * (i + 1), 2)) for i, d in enumerate(chosen)}
         return ChainFetch(symbol=symbol, spot=100.0, market_time=0, dividend_yield=0.0, expiries=listed, chains=chains, closes=())
 

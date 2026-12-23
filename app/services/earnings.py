@@ -50,7 +50,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from app.core.observability import log_external_call
-from app.schemas.research import Claim, ClaimHistoryPoint, ClaimUnit, ClaimValue, Source
+from app.schemas.research import Claim, ClaimHistoryPoint, ClaimValue, Source
 from app.services.earnings_calendar import (
     get_earnings_dates,
     next_report_date,
@@ -58,6 +58,13 @@ from app.services.earnings_calendar import (
 )
 from app.services.earnings_calendar import safe_attr as _safe_attr
 from app.services.earnings_calendar import safe_float as _safe_float
+from app.services.earnings_catalog import (
+    CLAIM_KEYS,
+    DESCRIPTIONS,
+    DETAILS,
+    HISTORY_KEYS,
+    UNITS,
+)
 
 # How far back to keep in ``Claim.history``. yfinance can return more
 # than this; we cap so the chart stays readable and JSONB cache rows
@@ -65,89 +72,7 @@ from app.services.earnings_calendar import safe_float as _safe_float
 HISTORY_LIMIT_QUARTERS: int = 20
 
 
-# ── Stable claim contract ─────────────────────────────────────────────
-
-# History-bearing claims. The frontend renders sparklines next to these;
-# the snapshot value matches ``history[-1].value`` by construction.
-HISTORY_KEYS: tuple[str, ...] = (
-    "eps_actual",
-    "eps_estimate",
-    "eps_surprise_pct",
-)
-
-# All claim keys this tool produces. Ordered for deterministic iteration;
-# the agent reads by key, not position.
-CLAIM_KEYS: tuple[str, ...] = (
-    # Latest-quarter snapshot label.
-    "latest_report_date",
-    # History-bearing per-quarter metrics.
-    *HISTORY_KEYS,
-    # Forward consensus (no history — revision drift is noisy).
-    "next.report_date",
-    "next.eps_estimate",
-    "next.revenue_estimate",
-    # Computed summaries over the history.
-    "last_20q.beat_count",
-    "last_20q.avg_surprise_pct",
-)
-
-
-_DESCRIPTIONS: dict[str, str] = {
-    "latest_report_date": "Most recent earnings report date",
-    "eps_actual": "Reported EPS (latest quarter)",
-    "eps_estimate": "Consensus EPS estimate (latest quarter, going in)",
-    "eps_surprise_pct": "EPS surprise % (latest quarter)",
-    "next.report_date": "Next earnings report date (expected)",
-    "next.eps_estimate": "Next quarter consensus EPS estimate",
-    "next.revenue_estimate": "Next quarter consensus revenue estimate",
-    "last_20q.beat_count": (
-        "Number of EPS beats over the last 20 quarters (or fewer if"
-        " history is shorter)"
-    ),
-    "last_20q.avg_surprise_pct": (
-        "Average EPS surprise (%) over the last 20 quarters of history"
-    ),
-}
-
-
-_DETAILS: dict[str, str] = {
-    "latest_report_date": "earnings_dates index (newest non-null Reported EPS)",
-    "eps_actual": "earnings_dates[Reported EPS]",
-    "eps_estimate": "earnings_dates[EPS Estimate]",
-    "eps_surprise_pct": "earnings_dates[Surprise(%)] (or computed)",
-    "next.report_date": (
-        "calendar[Earnings Date] when after the latest report,"
-        " else the next scheduled row in earnings_dates"
-    ),
-    "next.eps_estimate": (
-        "earnings_estimate[0q].avg (the quarter the next report covers),"
-        " else the scheduled row's EPS Estimate"
-    ),
-    "next.revenue_estimate": "earnings_estimate[0q].revenueAvg",
-    "last_20q.beat_count": (
-        "computed: count of past quarters with surprise > 0,"
-        " capped at last 20"
-    ),
-    "last_20q.avg_surprise_pct": (
-        "computed: mean of past quarters' non-null surprises, capped at last 20"
-    ),
-}
-
-# Display units (ADR 0007): the synthesis prompt prints values the way the
-# reader sees them ("$0.89", "7.74%") instead of raw floats like 0.89071.
-# Surprise percentages are already percent-form.
-_UNITS: dict[str, ClaimUnit] = {
-    "latest_report_date": "date",
-    "eps_actual": "usd_per_share",
-    "eps_estimate": "usd_per_share",
-    "eps_surprise_pct": "percent",
-    "next.report_date": "date",
-    "next.eps_estimate": "usd_per_share",
-    "next.revenue_estimate": "usd",
-    "last_20q.beat_count": "count",
-    "last_20q.avg_surprise_pct": "percent",
-}
-assert set(_UNITS) == set(CLAIM_KEYS), "every earnings claim needs a display unit"
+# The claim catalog (keys, descriptions, details, units) is ``earnings_catalog``'s.
 
 
 # Provider signature: returns ``(values, history_map)``. Sync — yfinance
@@ -430,14 +355,14 @@ async def fetch_earnings(
     out: dict[str, Claim] = {}
     for key in CLAIM_KEYS:
         out[key] = Claim(
-            description=_DESCRIPTIONS[key],
+            description=DESCRIPTIONS[key],
             value=raw.get(key),
             source=Source(
                 tool=service_id,
                 fetched_at=fetched_at,
-                detail=_DETAILS[key],
+                detail=DETAILS[key],
             ),
             history=history_map.get(key, []),
-            unit=_UNITS[key],
+            unit=UNITS[key],
         )
     return out

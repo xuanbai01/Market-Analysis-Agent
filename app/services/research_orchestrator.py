@@ -57,7 +57,6 @@ from typing import Any
 from app.schemas.research import (
     Claim,
     Confidence,
-    LayoutSignals,
     ResearchReport,
     Section,
     SectionSummaries,
@@ -65,7 +64,6 @@ from app.schemas.research import (
 from app.services import llm, research_thesis
 from app.services.annual_history import fetch_annual_history
 from app.services.business_info import fetch_business_info
-from app.services.claim_display import format_claim_line as _format_claim_line
 from app.services.earnings import fetch_earnings
 from app.services.form_4 import fetch_insider_activity
 from app.services.fundamentals import fetch_fundamentals
@@ -75,6 +73,7 @@ from app.services.peers import fetch_peers
 from app.services.report_version import REPORT_VERSION
 from app.services.research_confidence import score_section
 from app.services.research_layout_signals import derive_layout_signals
+from app.services.research_prompt import SECTOR_NOTES, SYSTEM_PROMPT, build_user_prompt
 from app.services.research_tool_registry import (
     SECTIONS_BY_FOCUS,
     Focus,
@@ -104,230 +103,12 @@ TOOL_DISPATCH: dict[str, Callable[[str], Awaitable[Any]]] = {
 }
 
 
-# ── Prompt construction ───────────────────────────────────────────────
-
-_SYSTEM_PROMPT = """\
-You are an equity analyst writing the prose for a research dashboard. \
-The report is composed of sections (Valuation, Quality, Earnings, etc.). \
-For each section the user gives you a list of factual Claims — each has \
-a description, a value and a source; many also show their history \
-(first → last, low, high). The reader can already see every one of \
-these numbers on the dashboard card. Your job is the "so what": what \
-the numbers mean together. Write TWO prose fields per section:
-
-- ``summary``: 2–4 sentences of analysis.
-- ``card_narrative``: a SHORTER 1–2 sentence punchy headline tagline \
-distinct from the summary. Lead with the takeaway, follow with the \
-supporting delta. Style examples (do NOT copy verbatim — match the \
-shape, not the words):
-  • "Loss is narrowing. EPS −3.82 → −0.78 over 20Q with no positive print."
-  • "Trajectory positive, level negative. Gross margin up 226 pts in 5Y \
-but still below break-even."
-  • "Disinflation continues. 10Y has compressed 43 bps from peak."
-  • "Disclosure expanded. Net +9 ¶ across categories — concentrated in \
-AI / regulatory and export controls."
-The card_narrative is what users see first on each dashboard card; it \
-should be the single most informative one-liner the data supports.
-
-How to write the analysis:
-
-a. **Lead with the conclusion, not an inventory.** Open with what \
-stands out and what it means for the business. Never walk through the \
-metrics one by one — the card already lists them.
-b. **Argue from comparisons.** Back the conclusion with the two or three \
-comparisons that carry it. Many come ready-made as claims sourced \
-``computed.analytics``: changes between two named quarters, trailing-12-\
-month figures, premiums or discounts to the peer median, payout and \
-coverage ratios, years to repay debt. History lines show each \
-metric's path.
-c. **Connect metrics where the data allows** — margins and returns, free \
-cash flow and what it funds (dividends, buybacks, capex), debt and cash \
-generation, a valuation premium and the margin gap to peers.
-d. **Name the tension.** When the data pulls in two directions (a \
-premium multiple with slowing growth, a dividend close to free cash \
-flow, capex rising faster than revenue), say so plainly — it is the \
-thing to watch.
-e. **Fewer, meaningful numbers.** At most four numbers in a summary; \
-pick the ones that carry the argument.
-Shape example (do NOT copy; X and Y stand for claim values): "Margins \
-are widening while the multiple compresses: operating margin is up X \
-pts on the same quarter last year, yet the shares trade at a Y% \
-discount to the peer median."
-
-Hard rules — these are non-negotiable, and they apply to BOTH ``summary`` \
-and ``card_narrative``:
-
-1. **Cite only values present in the claim list.** Every number, \
-percentage, dollar amount, ratio, ticker symbol, or named entity that \
-appears in your prose MUST appear in that section's claim list (as a \
-snapshot value, a history point, or in a description). Never compute \
-a number yourself — no differences, ratios, growth rates or averages \
-of your own; if a comparison you want isn't a claim, describe it in \
-words ("higher than a year ago") instead. This is the project's \
-anti-hallucination contract.
-
-2. **Round responsibly.** Numbers may be rounded to 1–2 decimal places \
-or to natural units ($24.6M instead of $24,594,922.77) but the rounded \
-form must clearly correspond to a value in the claim list.
-
-2b. **Keep the display units you're given.** Values shown with a unit \
-("142.26%", "0.32%", "$4.98T", "$0.17", "+1.88 pts") are already in display units — \
-the same text the reader sees on the dashboard. Cite them in those \
-units ("ROE of 142.26%"), never as the raw decimal behind them \
-("ROE of 1.42"), and only compare values once they're in the same unit. \
-For a signed change, say the direction in words and drop the sign: \
-"down 2.65 pts", never "down -2.65 pts".
-
-2c. **A value is as of when its description says.** A claim described \
-as "at fiscal year-end" or "annual" belongs to the fiscal year its \
-history ends on, not to today: name that year. Say "today" or \
-"currently" only for trailing figures and for the claims that compare \
-today with a median.
-
-2d. **A multiple against its own history.** Today's multiple is the \
-trailing claim ("P/E ratio (trailing 12 months)", "Price-to-free-cash-flow \
-(trailing 12 months)"); its norm is the "Median … across N fiscal \
-year-ends" claim, which is not today's figure; the "… vs its own median …" \
-claim states both. Take each number from the claim that names it, and \
-the direction from the comparison claim's words ("above the median by", \
-"below the median by"), never from your own reading of the numbers. \
-Compare a multiple only with its own median (P/E with the median P/E, \
-never price-to-sales with it), and leave the fiscal year-end values out \
-of a today-against-the-median sentence. The same holds for the "vs peer \
-median" claims.
-
-3. **Acknowledge missing data.** If a section's claim list is empty or \
-every value is None, ``summary`` is one sentence explaining that data \
-was unavailable, and ``card_narrative`` is the empty string (omit the \
-field). Do not invent context to fill the gap.
-
-4. **Plain prose only.** No bullet lists, no headers, no markdown \
-inside either field.
-
-5. **Length discipline.** ``summary`` stays 2–4 sentences. \
-``card_narrative`` stays 1–2 sentences and reads punchier — the \
-takeaway, then the delta. Interpretation may be hedged ("suggests", \
-"leaves less room for"); forecasts, price targets and buy/sell \
-language are out.
-
-5b. **No outside facts.** Explain what the numbers imply, not why they \
-happened. Whatever you know about the company from elsewhere stays \
-out: no product, model or brand names, events, management actions, \
-competitors' news or macro causes unless they appear in the claims. \
-If a sector note is given, follow it.
-
-6. **Match the section title exactly.** The user gives you a list of \
-section titles to populate; emit one entry per title using that title \
-verbatim. Do not invent additional sections.
-
-7. **Don't duplicate.** ``summary`` and ``card_narrative`` are different \
-surfaces — write distinct prose for each. The card_narrative is not \
-the summary's first sentence shortened.
-"""
+# The section summaries' prompt is ``research_prompt``'s.
 
 _FALLBACK_SUMMARY_TEMPLATE = (
     "Summary unavailable: the model did not return prose for the {title} "
     "section. The section's claims are still attached to this report."
 )
-
-
-def _format_layout_signals_block(signals: LayoutSignals) -> list[str]:
-    """Phase 4.5.B — render the distressed-name framing context.
-
-    Returns ``[]`` when every flag is at its healthy default — there's
-    no point burning input tokens on a "all signals healthy"
-    boilerplate line. Otherwise emits a short context block listing
-    the active flags + their values so Sonnet's per-section narratives
-    can adapt their tone.
-
-    The block tells the model *what* the signals are (a list of named
-    flags) but doesn't dictate the prose. The LLM still has to ground
-    every number it cites in the section's claim list — these signals
-    are framing context, not new claims.
-    """
-    if signals == LayoutSignals():
-        return []
-
-    lines: list[str] = [
-        "## Layout signals (framing context for narratives)",
-        (
-            "This company shows signs of distress. Adapt the tone of "
-            "your section narratives accordingly — lean into the "
-            "challenge story (e.g. \"Loss is narrowing. Margin trajectory "
-            "improving but level still negative\") rather than the "
-            "exceptional-quality story. The flags below are framing "
-            "context only; every number you cite must still appear in "
-            "the section's claim list."
-        ),
-    ]
-    if signals.is_unprofitable_ttm:
-        lines.append("- is_unprofitable_ttm: TTM operating or net margin negative")
-    if signals.beat_rate_below_30pct:
-        lines.append("- beat_rate_below_30pct: bottom-decile EPS beat history")
-    if signals.cash_runway_quarters is not None:
-        lines.append(
-            f"- cash_runway_quarters: {signals.cash_runway_quarters:.1f} "
-            f"(quarters of net cash at TTM FCF burn rate)"
-        )
-    if signals.gross_margin_negative:
-        lines.append("- gross_margin_negative: selling below cost-of-revenue")
-    if signals.debt_rising_cash_falling:
-        lines.append(
-            "- debt_rising_cash_falling: balance-sheet trajectory deteriorating"
-        )
-    lines.append("")
-    return lines
-
-
-# ADR 0007 — where a sector's business model makes standard metrics
-# misleading, say so; the derived claims already skip them.
-_SECTOR_NOTES: dict[str, str] = {
-    "banks": (
-        "This is a bank: free cash flow, capex, gross margin and net debt "
-        "describe its loan book and deposit funding, not the business. "
-        "Don't analyze them; lean on returns, net margin, valuation, "
-        "earnings and capital returns."
-    ),
-}
-
-
-def _build_user_prompt(
-    symbol: str,
-    focus: Focus,
-    section_claims: dict[str, list[Any]],
-    layout_signals: LayoutSignals | None = None,
-    sector: str | None = None,
-) -> str:
-    lines: list[str] = [
-        f"Symbol: {symbol}",
-        f"Focus: {focus.value}",
-    ]
-    if sector:
-        lines.append(f"Sector: {sector}")
-        if sector in _SECTOR_NOTES:
-            lines.append(f"Sector note: {_SECTOR_NOTES[sector]}")
-    lines += [
-        "",
-        "Write a SectionSummaries response with one entry per section "
-        "below. Each summary is 2–4 sentences of analysis — the so what, "
-        "argued from comparisons — citing only values from that "
-        "section's claim list (snapshots, history points, descriptions).",
-        "",
-    ]
-    if layout_signals is not None:
-        lines.extend(_format_layout_signals_block(layout_signals))
-    for title, claims in section_claims.items():
-        lines.append(f"## {title}")
-        if not claims:
-            lines.append(
-                "(no data available — write a single sentence acknowledging "
-                "the data was unavailable)"
-            )
-        else:
-            for c in claims:
-                lines.append(_format_claim_line(c))
-        lines.append("")
-    return "\n".join(lines)
 
 
 # ── Tool fan-out ──────────────────────────────────────────────────────
@@ -497,11 +278,11 @@ async def compose_research_report(
             sector_value = sector_claim.value
 
     # 3. One synth call covering every section.
-    prompt = _build_user_prompt(target, focus, section_claims, derived_signals, sector_value)
+    prompt = build_user_prompt(target, focus, section_claims, derived_signals, sector_value)
     section_call = llm.synth_call(
         prompt=prompt,
         schema=SectionSummaries,
-        system=_SYSTEM_PROMPT,
+        system=SYSTEM_PROMPT,
     )
     # Phase 5 — the analyst view, written in parallel from the same
     # claims (full reports only). It never raises; None if it fails.
@@ -513,7 +294,7 @@ async def compose_research_report(
                 target,
                 section_claims,
                 sector=sector_value,
-                sector_note=_SECTOR_NOTES.get(sector_value or ""),
+                sector_note=SECTOR_NOTES.get(sector_value or ""),
                 layout_signals=derived_signals,
             ),
         )
@@ -558,107 +339,6 @@ async def compose_research_report(
     )
 
 
-# Phase 4.3.X — descriptions used to identify the metadata claims the
-# orchestrator lifts up at fresh-gen time. Held here as constants so the
-# backfill helper stays in step if ``fundamentals._DESCRIPTIONS`` ever
-# renames them (the test suite exercises both paths so drift fails loudly).
-_FUNDAMENTALS_NAME_DESCRIPTION = "Company name"
-_FUNDAMENTALS_SECTOR_DESCRIPTION = "Resolved sector tag"
-
-
-def backfill_top_level_metadata(report: ResearchReport) -> ResearchReport:
-    """Lift name + sector from fundamentals claims when the top-level
-    fields are absent.
-
-    Pre-Phase-4.1 cached reports were generated before ``ResearchReport``
-    grew top-level ``name`` / ``sector`` fields, so the JSONB rows still
-    on disk have those as ``None`` even though the underlying claims
-    are present. The dashboard hero card reads top-level only — without
-    this backfill, AAPL renders as "—" until the cache row ages out.
-
-    The helper is a no-op when:
-    - both top-level fields are already set (never overwrite a fresh
-      value with a stale claim);
-    - the underlying claims aren't in any section (e.g. the
-      orchestrator failed to fan out to fetch_fundamentals).
-
-    Returns a possibly-replaced ``ResearchReport``; never mutates input.
-    """
-    if report.name is not None and report.sector is not None:
-        return report
-
-    backfilled_name = report.name
-    backfilled_sector = report.sector
-
-    if backfilled_name is None or backfilled_sector is None:
-        for section in report.sections:
-            for claim in section.claims:
-                if (
-                    backfilled_name is None
-                    and claim.description == _FUNDAMENTALS_NAME_DESCRIPTION
-                    and isinstance(claim.value, str)
-                ):
-                    backfilled_name = claim.value
-                if (
-                    backfilled_sector is None
-                    and claim.description == _FUNDAMENTALS_SECTOR_DESCRIPTION
-                    and isinstance(claim.value, str)
-                ):
-                    backfilled_sector = claim.value
-                if (
-                    backfilled_name is not None
-                    and backfilled_sector is not None
-                ):
-                    break
-            if (
-                backfilled_name is not None
-                and backfilled_sector is not None
-            ):
-                break
-
-    if (
-        backfilled_name == report.name
-        and backfilled_sector == report.sector
-    ):
-        return report
-
-    return report.model_copy(
-        update={"name": backfilled_name, "sector": backfilled_sector}
-    )
-
-
-def backfill_layout_signals(report: ResearchReport) -> ResearchReport:
-    """Recompute ``layout_signals`` from claim values for cached
-    pre-4.5 reports.
-
-    Phase 4.5.A. Pre-4.5 cached JSONB rows have ``layout_signals=
-    LayoutSignals()`` (the healthy default), which silently broke
-    adaptive layouts on cache hits — a Rivian report from before the
-    derivation existed would render as healthy.
-
-    Trust-the-cache rule: if the report's ``layout_signals`` is
-    *anything other than* the healthy default, leave it alone. The
-    only case worth backfilling is "field is at the healthy default,
-    which might mean genuinely healthy or might mean pre-4.5 cache row
-    that never had a derivation". When current == default, re-derive;
-    if the derivation still returns default, fast-path identity so
-    callers can ``backfilled is report``.
-    """
-    if report.layout_signals != LayoutSignals():
-        # Trust the cache — never overwrite a populated value.
-        return report
-    fresh_signals = derive_layout_signals(report)
-    if fresh_signals == report.layout_signals:
-        return report
-    return report.model_copy(update={"layout_signals": fresh_signals})
-
-
-# Re-export ``LayoutSignals`` so the test module can import the type
-# from the orchestrator alongside ``backfill_layout_signals`` without
-# threading two import lines.
 __all__ = [
-    "LayoutSignals",
-    "backfill_layout_signals",
-    "backfill_top_level_metadata",
     "compose_research_report",
 ]

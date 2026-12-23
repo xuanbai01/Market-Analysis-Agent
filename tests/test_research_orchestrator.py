@@ -35,10 +35,10 @@ from app.schemas.research import (
 )
 from app.schemas.ten_k import Extracted10KSection, Risk10KDiff
 from app.services import research_orchestrator as orch_module
-from app.services.research_orchestrator import (
-    backfill_top_level_metadata,
-    compose_research_report,
-)
+from app.services import research_prompt
+from app.services.claim_display import format_claim_line
+from app.services.research_backfill import backfill_top_level_metadata
+from app.services.research_orchestrator import compose_research_report
 from app.services.research_tool_registry import Focus
 
 # ── Tool output factories ─────────────────────────────────────────────
@@ -1043,7 +1043,7 @@ def test_backfill_layout_signals_for_pre_4_5_cached_report() -> None:
     helper recomputes them from the section claims so the dashboard's
     adaptive UI works on cache hits without re-running the LLM."""
     from app.schemas.research import LayoutSignals
-    from app.services.research_orchestrator import backfill_layout_signals
+    from app.services.research_backfill import backfill_layout_signals
 
     distressed_claim = Claim(
         description="Operating margin",
@@ -1071,7 +1071,7 @@ def test_backfill_layout_signals_no_op_when_already_distressed() -> None:
     cache row), the backfill is a no-op — never overwrite a fresh
     derivation with another from the same data."""
     from app.schemas.research import LayoutSignals
-    from app.services.research_orchestrator import backfill_layout_signals
+    from app.services.research_backfill import backfill_layout_signals
 
     report = ResearchReport(
         symbol="RIVN",
@@ -1174,7 +1174,7 @@ def test_system_prompt_documents_card_narrative_as_distinct_field() -> None:
     ``card_narrative`` is a 1-2 sentence headline distinct from the
     longer ``summary`` — otherwise the model writes the same prose
     into both slots."""
-    prompt = orch_module._SYSTEM_PROMPT
+    prompt = research_prompt.SYSTEM_PROMPT
     lower = prompt.lower()
     # Both surfaces are referenced by name.
     assert "card_narrative" in prompt
@@ -1285,7 +1285,7 @@ async def test_user_prompt_keeps_raw_values_for_unannotated_claims(
 def test_system_prompt_says_values_are_in_display_units() -> None:
     """The model is told to cite values in the units shown, not to
     convert them back to raw decimals."""
-    lower = orch_module._SYSTEM_PROMPT.lower()
+    lower = research_prompt.SYSTEM_PROMPT.lower()
     assert "display units" in lower
 
 
@@ -1306,7 +1306,7 @@ def test_claim_line_carries_its_history_in_display_units() -> None:
             ClaimHistoryPoint(period="2026-Q3", value=0.34),
         ],
     )
-    line = orch_module._format_claim_line(claim)
+    line = format_claim_line(claim)
     assert line.startswith("- Operating margin = 34.00% (yfinance.fundamentals)")
     assert "5 periods: 2025-Q3 30.00% → 2026-Q3 34.00%" in line
     assert "low 25.00% (2025-Q4)" in line
@@ -1320,7 +1320,7 @@ def test_claim_line_without_history_is_unchanged() -> None:
         unit="fraction",
         source=Source(tool="yfinance.fundamentals", fetched_at=datetime.now(UTC)),
     )
-    assert orch_module._format_claim_line(claim) == "- Return on equity = 142.26% (yfinance.fundamentals)"
+    assert format_claim_line(claim) == "- Return on equity = 142.26% (yfinance.fundamentals)"
 
 
 async def test_prompt_includes_derived_comparison_claims(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -1347,7 +1347,7 @@ async def test_prompt_includes_derived_comparison_claims(monkeypatch: pytest.Mon
 
 
 def test_system_prompt_asks_for_interpretation_without_new_numbers() -> None:
-    lower = orch_module._SYSTEM_PROMPT.lower()
+    lower = research_prompt.SYSTEM_PROMPT.lower()
     assert "so what" in lower
     assert "never compute" in lower
     # Grounding: no causes or events the claims don't contain.
@@ -1355,17 +1355,17 @@ def test_system_prompt_asks_for_interpretation_without_new_numbers() -> None:
 
 
 def test_prompt_names_the_sector_and_adds_the_bank_note() -> None:
-    prompt = orch_module._build_user_prompt("JPM", Focus.FULL, {"Quality": []}, None, "banks")
+    prompt = research_prompt.build_user_prompt("JPM", Focus.FULL, {"Quality": []}, None, "banks")
     assert "Sector: banks" in prompt
     assert "Sector note: This is a bank" in prompt
-    plain = orch_module._build_user_prompt("KO", Focus.FULL, {"Quality": []}, None, "consumer_staples")
+    plain = research_prompt.build_user_prompt("KO", Focus.FULL, {"Quality": []}, None, "consumer_staples")
     assert "Sector: consumer_staples" in plain
     assert "Sector note" not in plain
-    assert "Sector:" not in orch_module._build_user_prompt("ZZZ", Focus.FULL, {"Quality": []})
+    assert "Sector:" not in research_prompt.build_user_prompt("ZZZ", Focus.FULL, {"Quality": []})
 
 
 def test_system_prompt_keeps_outside_knowledge_out() -> None:
-    lower = orch_module._SYSTEM_PROMPT.lower()
+    lower = research_prompt.SYSTEM_PROMPT.lower()
     assert "no product, model or brand names" in lower
     assert "never \"down -2.65 pts\"" in lower
 
@@ -1542,7 +1542,7 @@ def test_both_prompts_say_a_year_end_figure_is_not_todays() -> None:
     prose called the fiscal-2025 price-to-free-cash-flow "today"."""
     from app.services import research_thesis
 
-    for prompt in (orch_module._SYSTEM_PROMPT, research_thesis.THESIS_SYSTEM_PROMPT):
+    for prompt in (research_prompt.SYSTEM_PROMPT, research_thesis.THESIS_SYSTEM_PROMPT):
         assert "A value is as of when its description says" in prompt
         assert "at fiscal year-end" in prompt
 
@@ -1552,7 +1552,7 @@ def test_both_prompts_say_how_to_read_a_multiple_against_its_own_median() -> Non
     price-to-free-cash-flow and set price-to-sales against the median P/E."""
     from app.services import research_thesis
 
-    for prompt in (orch_module._SYSTEM_PROMPT, research_thesis.THESIS_SYSTEM_PROMPT):
+    for prompt in (research_prompt.SYSTEM_PROMPT, research_thesis.THESIS_SYSTEM_PROMPT):
         assert "A multiple against its own history" in prompt
         assert "only with its own median" in prompt
         assert "direction from the comparison claim's words" in prompt

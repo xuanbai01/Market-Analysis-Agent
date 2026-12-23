@@ -19,7 +19,7 @@ from app.schemas.research import (
     Thesis,
     ThesisPoint,
 )
-from app.services import research_derived
+from app.services import research_derived, research_derived_history
 from tests.evals.rubric import (
     _comparisons,
     grade,
@@ -937,7 +937,7 @@ def test_attribution_reads_peers_named_after_the_median() -> None:
 def test_attribution_reads_every_comparison_research_derived_writes() -> None:
     """The rubric finds comparisons by their formulas; if research_derived
     rewords one, the check for that multiple would silently stop."""
-    claims = research_derived.valuation_claims(FUND, PEERS) + research_derived.valuation_history_claims(FUND, ANNUAL)
+    claims = research_derived.valuation_claims(FUND, PEERS) + research_derived_history.valuation_history_claims(FUND, ANNUAL)
     own, peer = _comparisons(_report([Section(title="Valuation", claims=claims)]))
     assert set(own) == {"P/E", "price-to-sales", "price-to-free-cash-flow"}
     assert set(peer) == {"P/E", "price-to-sales", "EV/EBITDA"}

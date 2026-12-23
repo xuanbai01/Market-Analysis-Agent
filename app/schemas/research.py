@@ -206,7 +206,7 @@ class LayoutSignals(BaseModel):
     not by the LLM. The orchestrator runs the derivation as a final
     step before returning the report; cached pre-4.5 rows hydrate
     with the healthy default and can be backfilled in-place via
-    ``research_orchestrator.backfill_layout_signals``.
+    ``research_backfill.backfill_layout_signals``.
 
     Defaults are the healthy values so the dashboard's adaptive UI
     stays in its non-distressed mode when the field is absent or any

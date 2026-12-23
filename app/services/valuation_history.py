@@ -25,7 +25,7 @@ later) is skipped. Price-to-sales has no such cap.
 
 Pure functions: ``annual_history`` fetches the inputs and wraps the
 series in claims. The comparisons with today's multiples are derived
-claims in ``research_derived.py``.
+claims in ``research_derived_history.py``.
 """
 from __future__ import annotations
 

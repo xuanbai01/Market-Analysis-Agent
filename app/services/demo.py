@@ -40,7 +40,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.settings import settings
 from app.schemas.demo import DemoIndex, DemoSymbol
-from app.services import market_prices, research_cache, research_orchestrator
+from app.services import market_prices, research_backfill, research_cache
 
 # The demo shows full reports only: the dashboard never asks for another.
 FOCUS = "full"
@@ -103,8 +103,8 @@ async def stored_report(session: AsyncSession, symbol: str) -> StoredReport | No
         if report is None:
             return None
         # The same repairs the signed-in route applies to an older row.
-        report = research_orchestrator.backfill_top_level_metadata(report)
-        report = research_orchestrator.backfill_layout_signals(report)
+        report = research_backfill.backfill_top_level_metadata(report)
+        report = research_backfill.backfill_layout_signals(report)
         return StoredReport(
             body=report.model_dump_json().encode("utf-8"),
             name=report.name,

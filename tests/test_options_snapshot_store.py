@@ -11,7 +11,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import settings as settings_module
-from app.db.models.options import OptionIvSnapshot, OptionOiTotal, OptionsTracked
+from app.db.models.options import OptionIvSnapshot, OptionOiStrikes, OptionOiTotal, OptionsTracked
 from app.services import options_snapshot_store as store
 from app.services import options_snapshots as snaps
 
@@ -172,3 +172,82 @@ async def test_the_coverage_route_bounds_how_far_back_it_reads(
     monkeypatch.setattr(settings_module.settings, "BACKEND_SHARED_SECRET", "")
     response = await client.get("/v1/options/snapshots/coverage", params={"sessions": sessions})
     assert response.status_code == 422
+
+
+# --- Open interest by strike: the walls page (ADR 0008, amended 2026-12-23) ---
+
+
+def _expiry(strikes: list[float], calls: list[int], puts: list[int], max_pain: float | None = 100.0) -> dict[str, Any]:
+    return {
+        "call_open_interest": sum(calls), "put_open_interest": sum(puts), "max_pain": max_pain,
+        "strikes": strikes, "calls": calls, "puts": puts,
+    }
+
+
+def _strikes(symbol: str, trade_date: date = FRIDAY, spot: float = 100.0, expiries: dict[str, Any] | None = None) -> dict[str, Any]:
+    return {
+        "symbol": symbol,
+        "trade_date": trade_date,
+        "as_of": datetime(2026, 11, 13, 21, tzinfo=UTC),
+        "spot": spot,
+        "band": 0.3,
+        "expiries": expiries if expiries is not None else {"2026-11-20": _expiry([95.0, 100.0], [1, 2], [3, 4])},
+    }
+
+
+async def test_the_first_strikes_for_a_session_win(db_session: AsyncSession) -> None:
+    assert await store.insert_strikes(db_session, _strikes("SPY", spot=100.0)) is True
+    assert await store.insert_strikes(db_session, _strikes("SPY", spot=999.0)) is False
+    stored = (await db_session.execute(select(OptionOiStrikes))).scalars().all()
+    assert [(r.symbol, r.spot) for r in stored] == [("SPY", 100.0)]
+    assert stored[0].expiries["2026-11-20"]["strikes"] == [95.0, 100.0]
+    assert await store.stored_strikes(db_session, FRIDAY) == {"SPY"}
+    assert await store.stored_strikes(db_session, FRIDAY - timedelta(days=1)) == set()
+
+
+async def test_strike_sessions_are_one_symbols_newest_first(db_session: AsyncSession) -> None:
+    days = [FRIDAY - timedelta(days=n) for n in (2, 0, 1)]
+    for day in days:
+        await store.insert_strikes(db_session, _strikes("NVDA", trade_date=day))
+    await store.insert_strikes(db_session, _strikes("SPY", trade_date=FRIDAY + timedelta(days=3)))
+    assert await store.strike_sessions(db_session, "NVDA", 10) == sorted(days, reverse=True)
+    assert await store.strike_sessions(db_session, "NVDA", 2) == [FRIDAY, FRIDAY - timedelta(days=1)]
+    assert await store.strike_sessions(db_session, "QQQ", 10) == []
+    row = await store.strikes_row(db_session, "NVDA", FRIDAY - timedelta(days=1))
+    assert row is not None and row.trade_date == FRIDAY - timedelta(days=1)
+    assert await store.strikes_row(db_session, "NVDA", FRIDAY + timedelta(days=3)) is None
+
+
+async def test_the_open_interest_route_end_to_end(
+    client: AsyncClient, db_session: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The route, the service and the table are real."""
+    monkeypatch.setattr(settings_module.settings, "BACKEND_SHARED_SECRET", "")
+    thursday = FRIDAY - timedelta(days=1)
+    await store.insert_strikes(db_session, _strikes("SPY", trade_date=thursday, spot=99.0))
+    await store.insert_strikes(db_session, _strikes("SPY", spot=101.0, expiries={
+        # Stored by date; served nearest first, each with its days to expiry.
+        "2026-12-18": _expiry([90.0, 110.0], [5, 50], [40, 4], max_pain=None),
+        "2026-11-16": _expiry([100.0], [7], [8], max_pain=100.0),
+    }))
+
+    response = await client.get("/v1/options/spy/open-interest")
+    assert response.status_code == 200
+    body = response.json()
+    assert (body["symbol"], body["trade_date"], body["spot"], body["band"]) == ("SPY", "2026-11-13", 101.0, 0.3)
+    assert body["sessions"] == ["2026-11-13", "2026-11-12"]
+    assert body["expiries"] == [
+        {"expiry": "2026-11-16", "days": 3, "call_open_interest": 7, "put_open_interest": 8, "max_pain": 100.0,
+         "strikes": [100.0], "calls": [7], "puts": [8]},
+        {"expiry": "2026-12-18", "days": 35, "call_open_interest": 55, "put_open_interest": 44, "max_pain": None,
+         "strikes": [90.0, 110.0], "calls": [5, 50], "puts": [40, 4]},
+    ]
+
+    older = await client.get("/v1/options/SPY/open-interest", params={"date": "2026-11-12"})
+    assert older.status_code == 200 and older.json()["spot"] == 99.0
+
+    for path, params in (("/v1/options/QQQ/open-interest", {}), ("/v1/options/SPY/open-interest", {"date": "2026-11-10"})):
+        missing = await client.get(path, params=params)
+        assert missing.status_code == 404
+        assert "stored" in missing.json()["title"]
+    assert (await client.get("/v1/options/SPY/open-interest", params={"date": "Friday"})).status_code == 422

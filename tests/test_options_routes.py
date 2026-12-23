@@ -1,4 +1,4 @@
-"""GET /v1/options/{symbol}, /chain/{expiry} and /read (ADR 0008), service stubbed."""
+"""GET /v1/options/{symbol}, /chain/{expiry}, /read and /open-interest (ADR 0008), service stubbed."""
 from __future__ import annotations
 
 from collections.abc import AsyncIterator
@@ -16,6 +16,7 @@ from app.core import settings as settings_module
 from app.main import app
 from app.schemas.options import ExpiryChain, IvHistory, OptionsRead, OptionsReport
 from app.services.options_chain import SymbolNotFound
+from app.services.options_open_interest import NotStored
 from app.services.options_read import NothingToRead, ReadUnavailable
 from app.services.options_report import ExpiryNotListed, NoUsableQuotes
 
@@ -229,3 +230,37 @@ async def test_a_page_can_read_without_recording_a_view(setup: tuple[AsyncClient
     await client.get("/v1/options/NVDA/chain/2026-12-18?track=false")
     assert service.tracks == [True, False, False]
 
+
+
+# --- Open interest by strike: the walls page (ADR 0008, amended 2026-12-23) ---
+
+
+async def test_open_interest_maps_its_outcomes(setup: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Stored data only: no rate limit, a 404 when nothing's stored and a
+    503 when the database fails, like the routes beside it."""
+    client, _service = setup
+    asked: list[tuple[str, date | None]] = []
+    outcome: dict[str, Exception | None] = {"error": None}
+
+    async def open_interest(_session: Any, symbol: str, day: date | None = None) -> Any:
+        asked.append((symbol, day))
+        if outcome["error"]:
+            raise outcome["error"]
+        return {
+            "symbol": symbol, "trade_date": "2026-11-13", "as_of": NOW.isoformat(), "spot": 100.0, "band": 0.3,
+            "expiries": [], "sessions": ["2026-11-13"],
+        }
+
+    monkeypatch.setattr(options_router, "open_interest", open_interest)
+    # Far past the options rate limit of 2: a stored read is never counted.
+    for _ in range(4):
+        assert (await client.get("/v1/options/nvda/open-interest")).status_code == 200
+    assert (await client.get("/v1/options/SPY/open-interest", params={"date": "2026-11-12"})).status_code == 200
+    assert asked[0] == ("NVDA", None) and asked[-1] == ("SPY", date(2026, 11, 12))
+
+    outcome["error"] = NotStored("QQQ")
+    missing = await client.get("/v1/options/QQQ/open-interest")
+    assert missing.status_code == 404 and "QQQ" in missing.json()["title"]
+    outcome["error"] = RuntimeError("connection reset")
+    down = await client.get("/v1/options/QQQ/open-interest")
+    assert down.status_code == 503 and "connection" not in down.text

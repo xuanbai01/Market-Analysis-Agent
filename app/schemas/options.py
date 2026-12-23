@@ -214,6 +214,33 @@ class OpenInterestTotal(BaseModel):
     listed: int
 
 
+class ExpiryOpenInterest(BaseModel):
+    """One expiry's open interest by strike near the price, from the
+    nightly whole-chain read (``option_oi_strikes``)."""
+
+    expiry: date
+    days: int = Field(description="calendar days from the session to the expiry, as a DTE counts them")
+    call_open_interest: int = Field(description="over every strike listed, not only the ones below")
+    put_open_interest: int
+    max_pain: float | None = Field(description="from every strike listed")
+    strikes: list[float] = Field(description="the strikes within the band with anything open, ascending")
+    calls: list[int] = Field(description="call open interest at each strike, in step with strikes")
+    puts: list[int] = Field(description="put open interest at each strike, in step with strikes")
+
+
+class OpenInterestByStrike(BaseModel):
+    """One session's open interest by strike for each expiry read: what
+    the walls page adds up over a window of expiries."""
+
+    symbol: str
+    trade_date: date = Field(description="the session the open interest stands at")
+    as_of: datetime
+    spot: float = Field(description="the price the strikes were kept around: the session's close")
+    band: float = Field(description="strikes within this share of the price are kept, e.g. 0.3")
+    expiries: list[ExpiryOpenInterest] = Field(description="nearest first")
+    sessions: list[date] = Field(description="the sessions stored for the symbol, newest first")
+
+
 class IvHistory(BaseModel):
     """The daily snapshots (ADR 0008). Percentile from 63 sessions, rank
     from 126; both rank today's live IV30 against the stored ones."""

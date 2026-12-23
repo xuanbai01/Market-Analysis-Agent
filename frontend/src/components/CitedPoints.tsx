@@ -28,10 +28,12 @@ function Chips({ point, facts, evidenceTestId }: { point: ThesisPoint; facts: Cl
             key={ref.index}
             data-testid={evidenceTestId}
             title={`${fact.description} = ${value} · ${fact.source.tool}`}
-            className="flex max-w-full items-baseline gap-1.5 rounded border border-strata-border bg-strata-raise px-1.5 py-0.5 font-mono text-xs"
+            className="flex max-w-full items-baseline gap-1.5 rounded border border-strata-border bg-strata-raise px-1.5 py-0.5 text-xs"
           >
-            <span className="text-strata-hi">{value}</span>
-            <span className="max-w-[14rem] truncate text-strata-muted">{fact.description}</span>
+            <span className="shrink-0 font-mono text-strata-hi">{value}</span>
+            {/* Whole and in Inter: cut at 14rem it lost the year it names ("CY202…").
+                A word too long for the card breaks rather than widening it. */}
+            <span className="min-w-0 break-words text-strata-muted">{fact.description}</span>
           </span>
         );
       })}

@@ -306,15 +306,57 @@ export const DISTRESSED_REPORT = {
   },
 };
 
+type Report = typeof REPORT;
+type Section = Report["sections"][number];
+
+/** A figure moved by `factor`: counts stay whole, the rest keeps four digits. */
+function moved(value: number, factor: number, unit: string | undefined): number {
+  const next = value * factor;
+  return unit === "count" ? Math.round(next) : Number(next.toPrecision(4));
+}
+
+/**
+ * Another made-up company with ACME's claims and every number moved by
+ * `factor`, its history flattened (each step back lifted 3%), so the
+ * compare page's lines, bars and growth differ from ACME's. Dates and
+ * words stay as they are.
+ */
+function variant(symbol: string, name: string, factor: number): Report {
+  const move = (c: Section["claims"][number]) => {
+    const claim = c as { value: unknown; unit?: string; history: Point[] };
+    if (typeof claim.value !== "number") return c;
+    return {
+      ...claim,
+      value: moved(claim.value, factor, claim.unit),
+      history: claim.history.map((p, i, all) => ({
+        ...p,
+        value: moved(p.value, factor * (1 + 0.03 * (all.length - 1 - i)), claim.unit),
+      })),
+    };
+  };
+  return {
+    ...REPORT,
+    symbol,
+    name,
+    sections: REPORT.sections.map((s) => ({ ...s, claims: s.claims.map(move) })),
+  };
+}
+
+/** ACME's first peer, for the compare page: smaller figures throughout. */
+export const PEER_REPORT = variant("BOLT", "Bolt Systems Inc.", 0.8);
+
 const RANGE_DAYS: Record<string, number> = { "60D": 60, "1Y": 250, "5Y": 1250 };
 
-/** Daily closes ending 2026-12-18, drifting up with a wobble: made up. */
+/** Daily closes ending 2026-12-18, drifting up with a wobble: made up.
+ *  ACME's path is fixed; another ticker's drifts less and wobbles out of
+ *  step, so two lines on one chart don't sit on top of each other. */
 export function prices(symbol: string, range: string) {
   const days = RANGE_DAYS[range] ?? 60;
+  const other = symbol === "ACME" ? 0 : 1;
   const end = Date.UTC(2026, 11, 18);
   const points = Array.from({ length: days }, (_, i) => {
     const ts = new Date(end - (days - 1 - i) * 86_400_000).toISOString();
-    const close = Math.round((170 + i * (30 / days) + 6 * Math.sin(i / 5)) * 100) / 100;
+    const close = Math.round((170 + i * ((30 - 18 * other) / days) + 6 * Math.sin(i / 5 + 2 * other)) * 100) / 100;
     return { ts, close, volume: 30_000_000 + (i % 7) * 1_000_000 };
   });
   const last = points[points.length - 1];

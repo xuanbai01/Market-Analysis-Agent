@@ -8,16 +8,32 @@ Active sprint for the Market Analysis Agent.
 >
 > **Surface shape:** [ADR 0005](../docs/adr/0005-symbol-centric-dashboard.md) — pivot from "click Generate → static report" to **symbol-centric dashboard** (`/symbol/:ticker`) with adaptive layouts. Same backend; new frontend architecture.
 
+## In progress: four cleanups (2026-12-22)
+
+The owner asked for the four things Claude could do without them, one PR each, in this order, each merged once CI is green and the AI review's real findings are fixed.
+
+1. [x] **Browser tests for the pages without one** (`test/more-page-checks`): `/`, `/compare`, `/lens`, `/lens/:id` and `/demo`, at both sizes, and what they and a look at the screenshots found (the lens charts scrolling on a phone with no keyboard way in, capitals and "MCAP" on the compare page, cited chips cut off).
+2. [ ] **Options cleanups** (`fix/options-followups`), left by the options edge-case review:
+   - the daily snapshot stores `earnings_calendar.next_report_date`, the date the page shows, not the calendar's raw date (new rows only: a stored row is never updated);
+   - an extra expiry costs one Yahoo call, not three (a chains-only fetch);
+   - the page stops computing the snapshot's raw-quote detail, which it throws away;
+   - `_Built.parts` gets a type.
+3. [ ] **#176's three lows** (`fix/backup-lows`): a restore from a file cut short exits non-zero; the parser checks the number columns' types; the batching test counts statements. And tick `tasks/owner-todo.md` §6's first copy (taken 2026-12-22: 143 rows, complete).
+4. [ ] **Split the five service modules past 400 lines** (`refactor/split-services`): `ten_k.py` (770), `research_orchestrator.py` (664), `research_derived.py` (561), `fundamentals.py` (542) and `earnings.py` (443), by responsibility. Reports stay identical, so `REPORT_VERSION` stays; imports keep working through the old module names where tests or callers use them.
+
+The buybacks vs dividends lens stays in the backlog below (the owner's choice, 2026-12-22).
+
 ## In progress: readability (2026-12-22)
 
 The owner: "the overall picture of the dashboard is good, but the detail and the readability is not as good as I thought it would be". Screenshots of every page (made-up data) put most of the text at 10–11 px, in spaced monospace capitals. The plan: the type system once, then each page, then phones.
 
 1. [x] **The type scale** (`feature/readable-type`): `text-label` and `text-caption`, nothing under 12 px (the browser tests check it), monospace for figures and tables.
-2. [ ] **A pass per page**, starting with the one the owner uses most:
+2. [x] **A pass per page**, starting with the one the owner uses most:
    - [x] **Options** (`feature/options-readability`): plain names first for 25Δ skew, IV30 against RV20 and put/call OI (the jargon in the ⓘ); the cone's table wraps each date and range onto two lines; the earnings bars are grey on a grey band with no values.
    - [x] **Positions** (`feature/positions-readability`): the legs table and the payoff chart's marks are still monospace words.
    - [x] **Journal** (`feature/journal-readability`): the tables (what works, held to expiry, the positions) set their row labels in monospace.
    - [x] **Dashboard** (`feature/dashboard-readability`): the peer scatter spends a large box on four points with small labels; the holes under short cards, the hero's abbreviations and the insider figures came up on the way.
+   - [x] **Home, compare, lenses and the demo's list** (`test/more-page-checks`): browser tests first, since none had one; see the cleanups above.
 3. [x] **Phones** (`feature/phone-layout`): the 64 px icon rail took about 15% of a phone's width on every page; a bottom bar and a More sheet instead.
 4. [ ] **ADR 0010** (the trading loop at the center): drafted as `docs/adr/0010-trading-loop-center.md`, not yet committed, waiting on the owner. Whether readability work on the research dashboard counts as upkeep goes into it.
 

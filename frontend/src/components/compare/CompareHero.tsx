@@ -19,7 +19,7 @@ import {
   COMPARE_COLOR_B,
   type CompareHeroData,
 } from "../../lib/compare-extract";
-import { formatClaimValue } from "../../lib/format";
+import { shortLarge } from "../../lib/format";
 import type { LayoutSignals } from "../../lib/schemas";
 import { HeaderPills } from "../HeaderPills";
 
@@ -109,7 +109,7 @@ function CompareHeroColumn({ side, hero, signals }: CompareHeroColumnProps) {
 
       {hero.marketCap && (
         <div className="mt-1 text-label text-strata-dim">
-          MCAP {formatClaimValue(hero.marketCap)}
+          Market cap ${shortLarge(hero.marketCap)}
         </div>
       )}
 

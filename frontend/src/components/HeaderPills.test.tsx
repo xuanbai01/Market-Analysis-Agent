@@ -114,4 +114,21 @@ describe("HeaderPills", () => {
     const pills = container.querySelectorAll("[data-pill='header-pill']");
     expect(pills.length).toBe(3);
   });
+
+  it("names each signal in sentence case, not capitals", () => {
+    const { container } = render(
+      <HeaderPills
+        signals={signals({
+          is_unprofitable_ttm: true,
+          cash_runway_quarters: 4.5,
+          beat_rate_below_30pct: true,
+          debt_rising_cash_falling: true,
+        })}
+      />,
+    );
+    const labels = Array.from(container.querySelectorAll("[data-pill='header-pill']")).map((p) => p.textContent ?? "");
+    expect(labels).toHaveLength(4);
+    for (const label of labels) expect(label).not.toMatch(/[A-Z]{3,}/);
+    expect(labels.join(" | ")).toContain("Debt rising, cash falling");
+  });
 });

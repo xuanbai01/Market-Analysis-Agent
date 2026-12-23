@@ -151,6 +151,12 @@ describe("ComparePage", () => {
     renderAt("/compare?a=NVDA&b=AVGO");
     await waitFor(() => expect(screen.getByText("NVIDIA")).toBeInTheDocument());
     expect(screen.getByText("Broadcom")).toBeInTheDocument();
+    // Spelled out, as on the dashboard's hero (it read "MCAP 2.19T").
+    expect(screen.getByText("Market cap $2.19T")).toBeInTheDocument();
+    expect(screen.getByText("Market cap $858B")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "NVDA vs AVGO" })).toBeInTheDocument();
+    // The page compares two; a disabled "Add ticker" sat here until 2026-12-22.
+    expect(screen.queryByRole("button", { name: /add ticker/i })).toBeNull();
   });
 
   it("renders the 3-metric Valuation row + 4-metric Quality row", async () => {

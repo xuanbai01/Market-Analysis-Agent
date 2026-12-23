@@ -130,9 +130,9 @@ const VALUATION_SPECS: { key: CompareMetricKey; label: string; description: stri
 ];
 
 const QUALITY_SPECS: { key: CompareMetricKey; label: string; description: string }[] = [
-  { key: "gross_margin", label: "GROSS MARGIN", description: DESC_GROSS_MARGIN },
-  { key: "operating_margin", label: "OPERATING MARGIN", description: DESC_OPERATING_MARGIN },
-  { key: "fcf_margin", label: "FCF MARGIN", description: DESC_FCF_MARGIN },
+  { key: "gross_margin", label: "Gross margin", description: DESC_GROSS_MARGIN },
+  { key: "operating_margin", label: "Operating margin", description: DESC_OPERATING_MARGIN },
+  { key: "fcf_margin", label: "FCF margin", description: DESC_FCF_MARGIN },
   { key: "roic", label: "ROIC", description: DESC_ROIC },
 ];
 

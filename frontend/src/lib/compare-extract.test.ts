@@ -125,6 +125,7 @@ describe("extractCompareQualityMetrics", () => {
     const cells = extractCompareQualityMetrics(a, b);
     expect(cells).toHaveLength(4);
     expect(cells.map((c) => c.key)).toEqual(["gross_margin", "operating_margin", "fcf_margin", "roic"]);
+    expect(cells.map((c) => c.label)).toEqual(["Gross margin", "Operating margin", "FCF margin", "ROIC"]);
     expect(cells.every((c) => !c.lowerIsBetter)).toBe(true);
     expect(cells[0]).toMatchObject({ valueA: 0.748, valueB: 0.738 });
     expect(cells[3]).toMatchObject({ valueA: 0.61, valueB: 0.21 });

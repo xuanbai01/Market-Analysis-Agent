@@ -13,9 +13,8 @@
  *     CompareMetricRow for Valuation + Quality, CompareMarginOverlay,
  *     CompareGrowthOverlay and CompareRiskDiff. (The "What survives /
  *     What's cut" footer was a development note and is gone.)
- *   - Swap button mutates the URL (?a, ?b exchange).
- *   - Add-ticker button is rendered but disabled — the search modal
- *     lands in 4.7.
+ *   - Swap button mutates the URL (?a, ?b exchange). (A disabled "Add
+ *     ticker" button sat beside it until 2026-12-22: the page compares two.)
  *
  * Phase 4.6.B may add an LLM compare narrative ("NVDA's op margin
  * overtook AVGO's in Q2-23"). Not in 4.6.A.
@@ -144,30 +143,20 @@ function ComparePageBody({ reportA, reportB, onSwap }: BodyProps) {
       data-testid="compare-container"
       className="mx-auto w-full max-w-screen-2xl px-6 py-8 lg:px-8 xl:px-10"
     >
-      <div className="mb-6 flex items-center justify-between">
+      <div className="mb-6 flex items-center justify-between gap-4">
         <div>
-          <div className="text-label text-strata-muted">
-            Compare
-          </div>
-          <div className="text-xs text-strata-dim">two tickers, side by side</div>
+          <p className="text-label text-strata-muted">Compare</p>
+          <h1 className="mt-0.5 text-xl font-semibold tracking-tight text-strata-hi">
+            {reportA.symbol} vs {reportB.symbol}
+          </h1>
         </div>
-        <div className="flex gap-2">
-          <button
-            type="button"
-            disabled
-            title="Add ticker — coming in Phase 4.7"
-            className="cursor-not-allowed rounded-md border border-strata-border bg-strata-surface px-3 py-1.5 font-mono text-xs text-strata-muted opacity-60"
-          >
-            + Add ticker
-          </button>
-          <button
-            type="button"
-            onClick={onSwap}
-            className="rounded-md border border-strata-border bg-strata-surface px-3 py-1.5 font-mono text-xs text-strata-fg transition hover:border-strata-highlight"
-          >
-            ⇄ Swap
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={onSwap}
+          className="rounded-md border border-strata-border bg-strata-surface px-3 py-1.5 text-xs font-medium text-strata-fg transition hover:border-strata-highlight"
+        >
+          ⇄ Swap
+        </button>
       </div>
 
       <div className="mb-6">

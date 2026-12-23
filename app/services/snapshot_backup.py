@@ -21,7 +21,9 @@ table by table and oldest session first, streamed as read; the last line is
 killed command) is told apart from a whole one. A restore inserts each row
 with ON CONFLICT DO NOTHING, as the daily run does: a stored row is never
 replaced. Lines that aren't rows (a blank line, whatever ``fly ssh`` prints)
-and rows missing a required column are skipped and counted, never inserted.
+and rows missing a required column or holding a value of the wrong type are
+skipped and counted, never inserted: one bad value would fail its whole batch.
+A restore from a file cut short restores what it read and exits 1.
 What's printed besides the export itself is counts only, never a row: the
 symbols include the tickers the owner viewed (security.md A01).
 """
@@ -29,13 +31,14 @@ from __future__ import annotations
 
 import asyncio
 import json
+import math
 import sys
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
 from datetime import date, datetime
 from typing import Any
 
-from sqlalchemy import Date, DateTime, select
+from sqlalchemy import JSON, Boolean, Date, DateTime, Float, Integer, String, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -73,9 +76,40 @@ def end_line(rows: int) -> str:
     return json.dumps({"end": True, "rows": rows}, separators=(",", ":"))
 
 
+class _WrongType(ValueError):
+    """A read value that isn't what its column holds."""
+
+
+def _value(column_type: Any, value: Any) -> Any:
+    """``value`` as its column holds it, or ``_WrongType``. A bool is no
+    number (JSON keeps them apart; Python's bool is an int), a count has no
+    fraction, and json reads NaN and Infinity as floats."""
+    if isinstance(column_type, DateTime):
+        return datetime.fromisoformat(value)
+    if isinstance(column_type, Date):
+        return date.fromisoformat(value)
+    if isinstance(column_type, Boolean):
+        if isinstance(value, bool):
+            return value
+    elif isinstance(column_type, Integer):
+        if isinstance(value, int) and not isinstance(value, bool):
+            return value
+    elif isinstance(column_type, Float):
+        if isinstance(value, int | float) and not isinstance(value, bool) and math.isfinite(value):
+            return float(value)
+    elif isinstance(column_type, String):
+        if isinstance(value, str) and (column_type.length is None or len(value) <= column_type.length):
+            return value
+    elif isinstance(column_type, JSON):
+        if isinstance(value, dict):
+            return value
+    raise _WrongType(type(value).__name__)
+
+
 def _typed(model: type[OptionIvSnapshot] | type[OptionOiTotal], row: dict[str, Any]) -> dict[str, Any] | None:
     """A read row with its dates back as dates and only the table's columns;
-    None when a required column is missing, null or not a date it should be."""
+    None when a required column is missing or null, or any value isn't of
+    its column's type."""
     typed: dict[str, Any] = {}
     for column in model.__table__.columns:
         value = row.get(column.name)
@@ -86,13 +120,9 @@ def _typed(model: type[OptionIvSnapshot] | type[OptionOiTotal], row: dict[str, A
                 typed[column.name] = None
             continue
         try:
-            if isinstance(column.type, DateTime):
-                value = datetime.fromisoformat(value)
-            elif isinstance(column.type, Date):
-                value = date.fromisoformat(value)
+            typed[column.name] = _value(column.type, value)
         except (TypeError, ValueError):
             return None
-        typed[column.name] = value
     return typed
 
 
@@ -183,7 +213,9 @@ async def main(argv: list[str]) -> int:
         async with SessionLocal() as session:
             counts = await restore(session, parsed.rows)
         print(summary({**counts, "skipped": parsed.skipped}), file=sys.stderr)
-        return 0
+        # What was read went in (each row whole, none replacing a stored one);
+        # a script still has to tell this from a whole restore.
+        return 0 if parsed.complete else 1
     print("usage: python -m app.services.snapshot_backup export | restore <file>", file=sys.stderr)
     return 2
 

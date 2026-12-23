@@ -23,7 +23,7 @@ pip install -e ".[dev]"          # project + dev deps once tests exist
 uvicorn app.main:app --reload    # runs on :8000
 ```
 
-- Swagger UI: http://localhost:8000/docs
+- Swagger UI: http://localhost:8000/docs (local only: production serves no docs pages or schema)
 - OpenAPI spec: http://localhost:8000/openapi.json
 - Root healthcheck: `GET /` · DB healthcheck: `GET /v1/health`
 
@@ -90,7 +90,14 @@ uv run alembic revision --autogenerate -m "describe change" # generate from mode
 uv run alembic downgrade -1                                 # roll back one revision
 ```
 
-After `docker compose up -d db` on a fresh machine, always run `alembic upgrade head` before `uvicorn` — the app expects the schema to exist.
+After `docker compose up -d db` on a fresh machine, always run `alembic upgrade head` before `uvicorn` — the app expects the schema to exist. The image no longer migrates on start: production migrates once per deploy (`release_command` in `fly.toml`), and `docker compose up` runs it before uvicorn.
+
+The IV history (the one dataset that can't be fetched again) is copied off Neon and back with `app/services/snapshot_backup.py` (docs/deployment.md, "Back up the IV history"):
+
+```bash
+cmd /c "fly ssh console -C ""python -m app.services.snapshot_backup export"" > iv-history.jsonl"   # from PowerShell
+uv run python -m app.services.snapshot_backup restore iv-history.jsonl   # with DATABASE_URL set to the target database
+```
 
 ## Pre-push sanity check
 

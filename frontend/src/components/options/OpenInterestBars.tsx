@@ -62,13 +62,17 @@ export function OpenInterestBars({ points: given, spot, maxPain = null, walls, d
   // On a phone four labels crowd the bars: only the price keeps one, and
   // the legend names the other lines with their strikes.
   const narrow = W < NARROW;
-  // Marker labels stack down from the top, one line each, so none overlap.
-  const markers = [
+  const lines = [
     { key: "price", value: spot, text: "price", color: COLOR.axis, dash: "4 3" },
     { key: "max-pain", value: maxPain, text: "max pain", color: COLOR.neutral, dash: "1 3" },
     { key: "call-wall", value: calls ? (walls?.call ?? null) : null, text: "call wall", color: COLOR.call, dash: "6 3" },
     { key: "put-wall", value: puts ? (walls?.put ?? null) : null, text: "put wall", color: COLOR.put, dash: "6 3" },
-  ].filter((m) => inRange(m.value));
+  ].filter((m) => m.value !== null);
+  // Marker labels stack down from the top, one line each, so none overlap.
+  const markers = lines.filter((m) => inRange(m.value));
+  // A marker beyond the strikes drawn (a far max pain) is named in the
+  // legend rather than left out without a word (#187's review).
+  const offChart = lines.filter((m) => !inRange(m.value));
   const labelled = markers.filter((m) => !narrow || m.key === "price").map((m) => m.key);
 
   return (
@@ -80,6 +84,7 @@ export function OpenInterestBars({ points: given, spot, maxPain = null, walls, d
           ...(narrow
             ? markers.filter((m) => m.key !== "price").map((m) => ({ label: `${m.text} ${money(m.value as number)}`, color: m.color }))
             : []),
+          ...offChart.map((m) => ({ label: `${m.text} ${money(m.value as number)} (off the chart)`, color: m.color })),
         ]}
       />
       <svg width={W} height={HEIGHT} viewBox={`0 0 ${W} ${HEIGHT}`} role="img" aria-label={label} onMouseLeave={() => setHover(null)}>

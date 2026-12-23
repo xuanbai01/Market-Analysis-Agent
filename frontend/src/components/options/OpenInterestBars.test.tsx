@@ -55,6 +55,14 @@ describe("OpenInterestBars", () => {
     }
   });
 
+  it("names a line beyond the strikes drawn in the legend, at any width", () => {
+    measured.width = 900;
+    render(<OpenInterestBars points={POINTS} spot={100.5} maxPain={155} domain={[90, 110]} label="far" testId="f" />);
+    expect(screen.queryByTestId("f-max-pain")).toBeNull();
+    const legend = screen.getByTestId("f").firstElementChild as HTMLElement;
+    expect(within(legend).getByText("max pain $155.00 (off the chart)")).toBeInTheDocument();
+  });
+
   it("draws one side only when asked, with its wall", () => {
     render(<OpenInterestBars points={POINTS} spot={100.5} walls={{ call: 105, put: 95 }} side="puts" label="puts" testId="p" />);
     expect(screen.queryAllByTestId("p-call")).toHaveLength(0);

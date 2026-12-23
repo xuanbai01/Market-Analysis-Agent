@@ -117,7 +117,7 @@ test("the walls page: SPY, QQQ and NVDA over a window of expiries", async ({ pag
   await expect(page.getByTestId("walls-summary")).toHaveCount(3);
   await expect(page.getByTestId("walls-oi")).toHaveCount(3);
   await page.getByRole("button", { name: "≤30D" }).click();
-  await expect(page.getByRole("region", { name: "SPY walls" }).getByTestId("walls-summary")).toContainText("over 3 expiries");
+  await expect(page.getByRole("region", { name: "SPY walls" }).getByTestId("walls-summary")).toContainText("every strike of 3 expiries");
   await page.getByLabel("One expiry").selectOption("2027-01-15");
   // One expiry has a max pain (marked on the chart; on a phone, named in its legend).
   await expect(page.getByRole("region", { name: "NVDA walls" }).getByTestId("walls-stats")).toContainText(/Max pain\s*\$140/);

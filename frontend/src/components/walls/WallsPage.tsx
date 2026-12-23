@@ -140,9 +140,11 @@ interface ControlsProps {
 }
 
 function Controls({ window, range, side, loaded, session, onWindow, onRange, onSide, onSession }: ControlsProps) {
-  // Every expiry any loaded ticker lists, with its days from that session.
-  const expiries = new Map<string, number>();
+  // Every expiry any loaded ticker lists, with its days from that session;
+  // a linked expiry none lists stays in the picker, so it shows what's drawn.
+  const expiries = new Map<string, number | null>();
   for (const data of loaded) for (const e of data.expiries) if (!expiries.has(e.expiry)) expiries.set(e.expiry, e.days);
+  if (window.kind === "expiry" && !expiries.has(window.expiry)) expiries.set(window.expiry, null);
   const sessions = loaded[0]?.sessions ?? [];
   const shownSession = session ?? loaded[0]?.trade_date ?? "";
 
@@ -172,7 +174,7 @@ function Controls({ window, range, side, loaded, session, onWindow, onRange, onS
           <option value="">One expiry…</option>
           {[...expiries].sort(([a], [b]) => a.localeCompare(b)).map(([iso, days]) => (
             <option key={iso} value={iso}>
-              {`${shortDate(iso)} · ${days}d · ${expiryKind(iso)}`}
+              {days === null ? `${shortDate(iso)} · not listed` : `${shortDate(iso)} · ${days}d · ${expiryKind(iso)}`}
             </option>
           ))}
         </select>
@@ -274,7 +276,7 @@ function WallsBody({ data, window, range, side }: { data: OpenInterestByStrike; 
   return (
     <>
       <p data-testid="walls-summary" className="mb-3 text-sm leading-relaxed text-strata-fg">
-        {wallsSentence(data.symbol, sum, w, data.spot)}
+        {wallsSentence(data.symbol, sum, w, data.spot, range)}
       </p>
       {sum.points.length > 0 && (
         <OpenInterestBars

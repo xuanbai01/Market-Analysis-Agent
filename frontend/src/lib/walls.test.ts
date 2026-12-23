@@ -19,6 +19,9 @@ describe("the page's state in its URL", () => {
     expect(parseTickers(null)).toEqual([...DEFAULT_TICKERS]);
     expect(parseTickers("spy, QQQ,spy,,../x,BRK.B")).toEqual(["SPY", "QQQ", "BRK.B"]);
     expect(parseTickers("A,B,C,D,E,F,G,H")).toHaveLength(MAX_TICKERS);
+    // Nothing usable left: the defaults, never an empty page (#187's review).
+    expect(parseTickers("")).toEqual([...DEFAULT_TICKERS]);
+    expect(parseTickers("../x,,")).toEqual([...DEFAULT_TICKERS]);
   });
 
   it("reads a window chip or one expiry, else a week", () => {

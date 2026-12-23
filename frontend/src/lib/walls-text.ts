@@ -20,14 +20,16 @@ export function putsPerCall(sum: WindowSum): string {
   return sum.callTotal > 0 ? (sum.putTotal / sum.callTotal).toFixed(2) : "—";
 }
 
-/** "2.10M contracts open over 2 expiries: most calls above the price at
- * $740 (+1.6%), most puts below it at $725 (−0.5%)." */
-export function wallsSentence(symbol: string, sum: WindowSum, w: Walls, spot: number): string {
+/** "2.10M contracts open across every strike of 2 expiries. Within 10% of
+ * the price, most calls above it are at $740 (+1.6%), and most puts below
+ * it are at $725 (−0.5%)." The count is every strike's, the walls the range's:
+ * the sentence says so, since a bigger pile further out isn't a wall here. */
+export function wallsSentence(symbol: string, sum: WindowSum, w: Walls, spot: number, range: number): string {
   const n = sum.expiries.length;
   if (n === 0) return `${symbol} lists no expiry in this window.`;
-  const open = `${compactCount(sum.callTotal + sum.putTotal)} contracts open over ${n} ${n === 1 ? "expiry" : "expiries"}`;
-  const ceiling =
-    w.call === null ? "no calls open above the price" : `most calls above the price at ${strikeLabel(w.call)} (${awayFromPrice(w.call, spot)})`;
-  const floor = w.put === null ? "no puts open below it" : `most puts below it at ${strikeLabel(w.put)} (${awayFromPrice(w.put, spot)})`;
-  return `${open}: ${ceiling}, ${floor}.`;
+  const open = `${compactCount(sum.callTotal + sum.putTotal)} contracts open across every strike of ${n} ${n === 1 ? "expiry" : "expiries"}.`;
+  const within = `Within ${Math.round(range * 100)}% of the price,`;
+  const ceiling = w.call === null ? "no calls are open above it" : `most calls above it are at ${strikeLabel(w.call)} (${awayFromPrice(w.call, spot)})`;
+  const floor = w.put === null ? "no puts are open below it" : `most puts below it are at ${strikeLabel(w.put)} (${awayFromPrice(w.put, spot)})`;
+  return `${open} ${within} ${ceiling}, and ${floor}.`;
 }

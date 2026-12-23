@@ -33,11 +33,11 @@ export const DEFAULT_RANGE = 0.1;
 const TICKER = /^[A-Z][A-Z0-9.-]{0,9}$/;
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
-/** "SPY,qqq, NVDA" from the URL: upper-cased tickers, once each, the bad ones dropped. */
+/** "SPY,qqq, NVDA" from the URL: upper-cased tickers, once each, the bad
+ * ones dropped; the defaults when none is left, so the page never opens empty. */
 export function parseTickers(raw: string | null): string[] {
-  if (raw === null) return [...DEFAULT_TICKERS];
-  const tickers = [...new Set(raw.split(",").map((t) => t.trim().toUpperCase()))].filter((t) => TICKER.test(t));
-  return tickers.slice(0, MAX_TICKERS);
+  const tickers = [...new Set((raw ?? "").split(",").map((t) => t.trim().toUpperCase()))].filter((t) => TICKER.test(t));
+  return tickers.length > 0 ? tickers.slice(0, MAX_TICKERS) : [...DEFAULT_TICKERS];
 }
 
 /** A window from its URL key: a chip's key ("7"), or "e:YYYY-MM-DD" for one expiry; ≤7D otherwise. */

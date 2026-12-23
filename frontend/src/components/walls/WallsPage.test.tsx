@@ -68,7 +68,7 @@ describe("WallsPage", () => {
     expect(fetchOpenInterest).toHaveBeenCalledWith("SPY", undefined);
     // ≤7D: tomorrow's expiry only (next week's is 8 days out).
     expect(card("SPY").getByTestId("walls-summary")).toHaveTextContent(
-      "1,800 contracts open over 1 expiry: most calls above the price at $714 (+2.0%), most puts below it at $679 (−3.0%).",
+      "1,800 contracts open across every strike of 1 expiry. Within 10% of the price, most calls above it are at $714 (+2.0%), and most puts below it are at $679 (−3.0%).",
     );
     expect(card("SPY").getByTestId("walls-stats")).toHaveTextContent("Max pain$700");
     expect(card("NVDA").getByTestId("walls-oi")).toBeInTheDocument();
@@ -80,7 +80,7 @@ describe("WallsPage", () => {
     await screen.findAllByTestId("walls-summary");
     fireEvent.click(screen.getByRole("button", { name: "≤30D" }));
     expect(screen.getByTestId("where")).toHaveTextContent("w=30");
-    expect(card("SPY").getByTestId("walls-summary")).toHaveTextContent("115K contracts open over 3 expiries");
+    expect(card("SPY").getByTestId("walls-summary")).toHaveTextContent("115K contracts open across every strike of 3 expiries");
     expect(card("SPY").getByTestId("walls-stats")).toHaveTextContent("Max painone expiry at a time");
     expect(card("SPY").getByTestId("walls-expiries")).toHaveTextContent("Dec 23 (1d), Dec 30 (8d), Jan 15 (24d)");
   });
@@ -97,6 +97,15 @@ describe("WallsPage", () => {
     for (const chip of ["≤1D", "≤7D", "≤30D", ">30D"]) {
       expect(screen.getByRole("button", { name: chip })).toHaveAttribute("aria-pressed", "false");
     }
+  });
+
+  it("keeps a linked expiry no ticker lists in the picker, so the control matches the charts", async () => {
+    renderPage("/walls?w=e%3A2027-02-19");
+    await screen.findAllByTestId("walls-summary");
+    const picker = screen.getByLabelText("One expiry") as HTMLSelectElement;
+    expect(picker.value).toBe("2027-02-19");
+    expect(within(picker).getByRole("option", { name: "Feb 19 · not listed" })).toBeInTheDocument();
+    expect(card("SPY").getByTestId("walls-summary")).toHaveTextContent("SPY lists no expiry in this window.");
   });
 
   it("gives a dash, not a reason, for one expiry whose max pain isn't known", async () => {

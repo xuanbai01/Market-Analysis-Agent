@@ -10,9 +10,12 @@ figures, and ``detail`` keeps the raw near-money quotes they came from, so
 a later method can be recomputed over the whole history. Open interest
 and volume add up over the expiries the snapshot reads (around 30 and 90
 days), not the whole chain; ``option_oi_totals`` holds whole-chain totals
-for a short list of tickers, written once a session like the snapshots.
+for a short list of tickers, written once a session like the snapshots,
+and ``option_oi_strikes`` the same read's open interest strike by strike,
+for the walls page.
 
-See ``alembic/versions/0004_option_snapshots.py`` and ``0005_option_oi_totals.py`` for the DDL.
+See ``alembic/versions/0004_option_snapshots.py``, ``0005_option_oi_totals.py``
+and ``0007_option_oi_strikes.py`` for the DDL.
 """
 from __future__ import annotations
 
@@ -74,3 +77,25 @@ class OptionOiTotal(Base):
     expiries: Mapped[int] = mapped_column(SmallInteger, nullable=False)
     listed: Mapped[int] = mapped_column(SmallInteger, nullable=False)
 
+
+
+class OptionOiStrikes(Base):
+    """One session's open interest by strike, every expiry read, for
+    ``OPTIONS_FULL_CHAIN_SYMBOLS`` (the walls page; ADR 0008, amended
+    2026-12-23). Written by the same read as ``option_oi_totals``, once a
+    session, never updated.
+
+    ``expiries`` maps each expiry (ISO date) to its whole-chain call and
+    put open interest and max pain, and its strikes within ``band`` of
+    ``spot`` with the open interest at each (``strikes``, ``calls``,
+    ``puts``, in step). Strikes with nothing open on either side are left
+    out. Kept apart from the totals so their history reads stay small."""
+
+    __tablename__ = "option_oi_strikes"
+
+    symbol: Mapped[str] = mapped_column(String(16), primary_key=True)
+    trade_date: Mapped[date] = mapped_column(Date, primary_key=True)
+    as_of: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    spot: Mapped[float] = mapped_column(Float, nullable=False)
+    band: Mapped[float] = mapped_column(Float, nullable=False)
+    expiries: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)

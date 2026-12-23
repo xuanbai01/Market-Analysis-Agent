@@ -1,7 +1,8 @@
 """A copy of the IV history kept off Neon (ADR 0008).
 
-The daily snapshots (``option_iv_snapshots``) and the whole-chain open
-interest totals (``option_oi_totals``) are the one dataset here that can't
+The daily snapshots (``option_iv_snapshots``), the whole-chain open interest
+totals (``option_oi_totals``) and the open interest by strike
+(``option_oi_strikes``, the walls page) are the one dataset here that can't
 be fetched again, and Neon's free plan restores only its last 6 hours. Every
 other table can be rebuilt: reports, prices, the trade copy from tastytrade.
 
@@ -53,15 +54,24 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.db.models.options import OptionIvSnapshot, OptionOiTotal
+from app.db.models.options import OptionIvSnapshot, OptionOiStrikes, OptionOiTotal
 
-TABLES: dict[str, type[OptionIvSnapshot] | type[OptionOiTotal]] = {
+_Model = type[OptionIvSnapshot] | type[OptionOiTotal] | type[OptionOiStrikes]
+TABLES: dict[str, _Model] = {
     OptionIvSnapshot.__tablename__: OptionIvSnapshot,
     OptionOiTotal.__tablename__: OptionOiTotal,
+    OptionOiStrikes.__tablename__: OptionOiStrikes,
 }
 # Rows a restore inserts per statement: 500 snapshots are 9,500 parameters,
 # well under asyncpg's 32,767. An export reads this many at a time too.
 RESTORE_BATCH = 500
+# A session's open interest by strike is about 50 KB for SPY, so 500 of them
+# would be a 25 MB statement and as much held in memory; 20 are about 1 MB.
+STRIKES_BATCH = 20
+
+
+def _batch(table: str) -> int:
+    return STRIKES_BATCH if table == OptionOiStrikes.__tablename__ else RESTORE_BATCH
 
 
 @dataclass
@@ -128,7 +138,7 @@ def _value(column_type: Any, value: Any) -> Any:
     raise _WrongType(type(value).__name__)
 
 
-def _typed(model: type[OptionIvSnapshot] | type[OptionOiTotal], row: dict[str, Any]) -> dict[str, Any] | None:
+def _typed(model: _Model, row: dict[str, Any]) -> dict[str, Any] | None:
     """A read row with its dates back as dates and only the table's columns;
     None when a required column is missing or null, or any value isn't of
     its column's type."""
@@ -177,15 +187,15 @@ def parse_lines(lines: list[str]) -> Parsed:
     return Parsed(rows=rows, skipped=skipped, complete=declared is not None and declared == read)
 
 
-def _as_row(obj: OptionIvSnapshot | OptionOiTotal) -> dict[str, Any]:
+def _as_row(obj: OptionIvSnapshot | OptionOiTotal | OptionOiStrikes) -> dict[str, Any]:
     return {column.name: getattr(obj, column.name) for column in obj.__table__.columns}
 
 
 async def export(session: AsyncSession) -> AsyncIterator[str]:
-    """Every row of both tables as lines, table by table and oldest session
-    first, read RESTORE_BATCH at a time rather than all at once."""
+    """Every row of the tables as lines, table by table and oldest session
+    first, read a batch at a time rather than all at once."""
     for table, model in TABLES.items():
-        stmt = select(model).order_by(model.trade_date, model.symbol).execution_options(yield_per=RESTORE_BATCH)
+        stmt = select(model).order_by(model.trade_date, model.symbol).execution_options(yield_per=_batch(table))
         result = await session.stream_scalars(stmt)
         async for obj in result:
             yield to_line(table, _as_row(obj))
@@ -196,8 +206,9 @@ async def restore(session: AsyncSession, rows: dict[str, list[dict[str, Any]]]) 
     counts = {"read": 0, "inserted": 0, "already_stored": 0}
     for table, table_rows in rows.items():
         model = TABLES[table]
-        for start in range(0, len(table_rows), RESTORE_BATCH):
-            batch = table_rows[start : start + RESTORE_BATCH]
+        size = _batch(table)
+        for start in range(0, len(table_rows), size):
+            batch = table_rows[start : start + size]
             stmt = pg_insert(model).values(batch).on_conflict_do_nothing(index_elements=[model.symbol, model.trade_date])
             result = await session.execute(stmt)
             await session.commit()

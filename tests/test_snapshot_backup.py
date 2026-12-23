@@ -10,7 +10,7 @@ import pytest
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.db.models.options import OptionIvSnapshot, OptionOiTotal
+from app.db.models.options import OptionIvSnapshot, OptionOiStrikes, OptionOiTotal
 from app.services import snapshot_backup as backup
 
 FRIDAY = date(2026, 11, 13)
@@ -51,6 +51,22 @@ def _totals(symbol: str) -> dict[str, Any]:
         "put_volume": 40,
         "expiries": 24,
         "listed": 24,
+    }
+
+
+def _strikes(symbol: str, trade_date: date = FRIDAY) -> dict[str, Any]:
+    return {
+        "symbol": symbol,
+        "trade_date": trade_date,
+        "as_of": datetime(2026, 11, 13, 21, 12, tzinfo=UTC),
+        "spot": 100.5,
+        "band": 0.3,
+        "expiries": {
+            "2026-11-20": {
+                "call_open_interest": 30, "put_open_interest": 7, "max_pain": 100.0,
+                "strikes": [97.5, 100.0], "calls": [10, 20], "puts": [4, 3],
+            },
+        },
     }
 
 
@@ -111,12 +127,14 @@ def test_a_row_missing_a_required_column_is_skipped_not_restored(broken: dict[st
         ("option_oi_totals", "expiries", 40_000),  # past a smallint
         ("option_iv_snapshots", "call_open_interest", 2**63),  # past a bigint
         ("option_oi_totals", "expiries", None),  # required
+        ("option_oi_strikes", "expiries", [["2026-11-20", 1]]),  # by expiry, an object
+        ("option_oi_strikes", "band", "0.3"),
     ],
 )
 def test_a_row_with_a_value_of_the_wrong_type_is_skipped_not_restored(table: str, column: str, value: Any) -> None:
     """Inserted, one such value failed its whole batch of 500 and stopped the
     restore (#176's review, #8); read, it's skipped and counted."""
-    whole = _snapshot("SPY") if table == "option_iv_snapshots" else _totals("SPY")
+    whole = {"option_iv_snapshots": _snapshot, "option_oi_totals": _totals, "option_oi_strikes": _strikes}[table]("SPY")
     bad = backup.json.dumps({"table": table, "row": {**{k: backup._jsonable(v) for k, v in whole.items()}, column: value}})
     parsed = backup.parse_lines([bad, backup.to_line(table, whole)])
     assert parsed.skipped == 1
@@ -161,8 +179,14 @@ def test_the_summary_is_counts_only() -> None:
 # ── Export and restore, on Postgres ───────────────────────────────────────
 
 
-async def _store(session: AsyncSession, snapshots: list[dict[str, Any]], totals: list[dict[str, Any]]) -> None:
-    session.add_all([OptionIvSnapshot(**row) for row in snapshots] + [OptionOiTotal(**row) for row in totals])
+async def _store(
+    session: AsyncSession, snapshots: list[dict[str, Any]], totals: list[dict[str, Any]], strikes: list[dict[str, Any]] = ()  # type: ignore[assignment]
+) -> None:
+    session.add_all(
+        [OptionIvSnapshot(**row) for row in snapshots]
+        + [OptionOiTotal(**row) for row in totals]
+        + [OptionOiStrikes(**row) for row in strikes]
+    )
     await session.commit()
 
 
@@ -181,6 +205,39 @@ async def test_an_export_restores_into_an_emptied_table(db_session: AsyncSession
     stored = (await db_session.execute(select(OptionIvSnapshot).order_by(OptionIvSnapshot.symbol))).scalars().all()
     assert [(r.symbol, r.iv30, r.detail["expiries"][0]["forward"]) for r in stored] == [("NVDA", 0.5, 101.2), ("SPY", 0.25, 101.2)]
     assert (await db_session.execute(select(OptionOiTotal.symbol))).scalars().all() == ["QQQ"]
+
+
+async def test_open_interest_by_strike_comes_back_whole(db_session: AsyncSession) -> None:
+    """The walls page's history can't be fetched again either (ADR 0008,
+    amended 2026-12-23), so the copy holds it."""
+    await _store(db_session, [], [], [_strikes("SPY")])
+    lines = [line async for line in backup.export(db_session)]
+    await db_session.execute(delete(OptionOiStrikes))
+    await db_session.commit()
+    parsed = backup.parse_lines([*lines, backup.end_line(len(lines))])
+    assert parsed.complete and parsed.skipped == 0
+    assert await backup.restore(db_session, parsed.rows) == {"read": 1, "inserted": 1, "already_stored": 0}
+    stored = (await db_session.execute(select(OptionOiStrikes))).scalars().one()
+    assert {c.name: getattr(stored, c.name) for c in OptionOiStrikes.__table__.columns} == _strikes("SPY")
+
+
+async def test_open_interest_by_strike_restores_in_smaller_batches(
+    db_session: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A session's strikes are about 50 KB for SPY: 500 to a statement
+    would be 25 MB, so the table goes in batches of its own."""
+    monkeypatch.setattr(backup, "STRIKES_BATCH", 2)
+    statements: list[Any] = []
+    real = db_session.execute
+
+    async def counting(stmt: Any, *args: Any, **kwargs: Any) -> Any:
+        statements.append(stmt)
+        return await real(stmt, *args, **kwargs)
+
+    monkeypatch.setattr(db_session, "execute", counting)
+    rows = {"option_oi_strikes": [_strikes(s) for s in ("AAPL", "KO", "MSFT", "NVDA", "SPY")]}
+    assert (await backup.restore(db_session, rows))["inserted"] == 5
+    assert len(statements) == 3
 
 
 async def test_an_export_goes_oldest_session_first(db_session: AsyncSession) -> None:

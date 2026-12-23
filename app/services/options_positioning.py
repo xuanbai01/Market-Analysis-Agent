@@ -44,7 +44,9 @@ FLIP_STEP = 0.005
 _MIN_YEARS = 1 / (365 * 24)  # an hour: an expiring option still has a defined gamma
 
 
-def _open_interest(chain: ExpiryQuotes) -> tuple[dict[float, int], dict[float, int]]:
+def open_interest_by_strike(chain: ExpiryQuotes) -> tuple[dict[float, int], dict[float, int]]:
+    """(calls, puts): the open interest at each strike, adjusted contracts
+    added to the standard ones at the same strike."""
     calls: dict[float, int] = {}
     puts: dict[float, int] = {}
     for quote in chain.calls:
@@ -59,7 +61,7 @@ def max_pain(chain: ExpiryQuotes) -> float | None:
     One pass with running sums, not every strike against every strike: at
     a settle S the calls below pay S·Σoi − Σ(K·oi), the puts above
     Σ(K·oi) − S·Σoi."""
-    calls, puts = _open_interest(chain)
+    calls, puts = open_interest_by_strike(chain)
     if not any(calls.values()) and not any(puts.values()):
         return None
     strikes = sorted(calls.keys() | puts.keys())
@@ -133,7 +135,7 @@ def headline(chain: ExpiryQuotes, s: Smile) -> tuple[float | None, float | None]
     """(max pain, net gamma exposure) for the across-expiries table: no
     by-strike rows and no flip, so it stays cheap over every expiry read.
     Both None for an expiry with no open interest at all."""
-    calls, puts = _open_interest(chain)
+    calls, puts = open_interest_by_strike(chain)
     if not any(calls.values()) and not any(puts.values()):
         return None, None
     years = max(s.years, _MIN_YEARS)
@@ -148,7 +150,7 @@ def headline(chain: ExpiryQuotes, s: Smile) -> tuple[float | None, float | None]
 def positioning(chain: ExpiryQuotes, s: Smile, spot: float, shown: Iterable[float] | None = None) -> Positioning:
     """``shown`` limits the by-strike rows (the open interest chart's
     strikes); totals, nets, walls and the flip count every strike."""
-    calls, puts = _open_interest(chain)
+    calls, puts = open_interest_by_strike(chain)
     strikes = sorted(k for k in calls.keys() | puts.keys() if calls.get(k, 0) or puts.get(k, 0))
     years = max(s.years, _MIN_YEARS)
     vols = {k: _vol_at(s, k) for k in strikes}
@@ -199,7 +201,7 @@ def positioning(chain: ExpiryQuotes, s: Smile, spot: float, shown: Iterable[floa
 
 def _exposures(chain: ExpiryQuotes, s: Smile) -> list[_Strike]:
     """One expiry's exposure by strike, as ``positioning`` counts it."""
-    calls, puts = _open_interest(chain)
+    calls, puts = open_interest_by_strike(chain)
     years = max(s.years, _MIN_YEARS)
     rows = []
     for k in sorted(k for k in calls.keys() | puts.keys() if calls.get(k, 0) or puts.get(k, 0)):
@@ -226,7 +228,7 @@ def across(parts: Sequence[tuple[ExpiryQuotes, Smile]], spot: float, shown: Iter
     calls: dict[float, int] = {}
     puts: dict[float, int] = {}
     for chain, s in parts:
-        c, p = _open_interest(chain)
+        c, p = open_interest_by_strike(chain)
         for k, oi in c.items():
             calls[k] = calls.get(k, 0) + oi
         for k, oi in p.items():
@@ -273,7 +275,7 @@ def _chain_flip(parts: Sequence[tuple[ExpiryQuotes, Smile]], spot: float) -> flo
     expiry's forward moves with the stock, each strike's IV stays put."""
     terms = []
     for chain, s in parts:
-        calls, puts = _open_interest(chain)
+        calls, puts = open_interest_by_strike(chain)
         net_oi = {k: calls.get(k, 0) - puts.get(k, 0) for k in calls.keys() | puts.keys()}
         terms.append((s, max(s.years, _MIN_YEARS), {k: _vol_at(s, k) for k in net_oi}, net_oi))
     steps = round(FLIP_RANGE / FLIP_STEP)

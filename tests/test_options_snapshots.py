@@ -56,6 +56,10 @@ class _World:
         self.totals_inserted: list[dict[str, Any]] = []
         self.totals_fetched: list[str] = []
         self.totals_outcomes: dict[str, Any] = {}
+        # Open interest by strike, from the same read (the walls page).
+        self.strikes_stored: set[str] = set()
+        self.strikes_inserted: list[dict[str, Any]] = []
+        self.no_strikes: set[str] = set()  # reads with no price to band strikes by
         self.calls: list[str] = []  # "snapshot:X" and "totals:X", in order
         self.day = FRIDAY  # the session the run should key its rows on
 
@@ -117,6 +121,20 @@ class _World:
         await session.commit()
         return written
 
+    async def stored_strikes(self, session: _Session, trade_date: date) -> set[str]:
+        session.in_tx = True
+        assert trade_date == self.day
+        return set(self.strikes_stored)
+
+    async def insert_strikes(self, session: _Session, row: dict[str, Any]) -> bool:
+        session.in_tx = True
+        written = row["symbol"] not in self.strikes_stored
+        if written:
+            self.strikes_inserted.append(row)
+            self.strikes_stored.add(row["symbol"])
+        await session.commit()
+        return written
+
     def chain_totals_one(self, symbol: str, session_date: date, quoted_at: datetime) -> Any:
         assert session_date == self.day
         assert not self.session.in_tx, "a database connection was held during the full-chain fetch"
@@ -128,11 +146,12 @@ class _World:
         if isinstance(outcome, Exception):
             raise outcome
         row = {"symbol": symbol, "trade_date": self.day, "call_open_interest": 10, "put_open_interest": 9, "expiries": 24, "listed": 24}
+        strikes = None if symbol in self.no_strikes else {"symbol": symbol, "trade_date": self.day, "expiries": {}}
         if outcome == "partial":
-            return "partial", {**row, "expiries": 23}
+            return "partial", snaps.ChainRows({**row, "expiries": 23}, strikes)
         if outcome != "ok":
             return outcome, None
-        return "ok", row
+        return "ok", snaps.ChainRows(row, strikes)
 
 
 class YFRateLimitError(Exception):
@@ -153,6 +172,8 @@ def world(monkeypatch: pytest.MonkeyPatch) -> _World:
     monkeypatch.setattr(settings_module.settings, "OPTIONS_FULL_CHAIN_SYMBOLS", "")
     monkeypatch.setattr(snaps.store, "stored_totals", w.stored_totals)
     monkeypatch.setattr(snaps.store, "insert_totals", w.insert_totals)
+    monkeypatch.setattr(snaps.store, "stored_strikes", w.stored_strikes)
+    monkeypatch.setattr(snaps.store, "insert_strikes", w.insert_strikes)
     monkeypatch.setattr(snaps, "chain_totals_one", w.chain_totals_one)
     return w
 
@@ -526,20 +547,43 @@ async def test_totals_follow_every_snapshot_for_the_configured_tickers(full_chai
     assert run.written == ["QQQ", "SPY", "NVDA"]
     assert run.totals_written == ["SPY", "NVDA"]
     assert [r["symbol"] for r in full_chain.totals_inserted] == ["SPY", "NVDA"]
+    # The same read stores each ticker's open interest by strike.
+    assert [r["symbol"] for r in full_chain.strikes_inserted] == ["SPY", "NVDA"]
     # The snapshots never wait on the slower full-chain reads.
     assert full_chain.calls == ["snapshot:QQQ", "snapshot:SPY", "snapshot:NVDA", "totals:SPY", "totals:NVDA"]
 
 
 async def test_stored_totals_are_not_read_again(full_chain: _World) -> None:
     full_chain.totals_stored = {"SPY"}
+    full_chain.strikes_stored = {"SPY"}
     run = await _run(full_chain)
     assert run.totals_skipped == ["SPY"]
     assert full_chain.totals_fetched == ["NVDA"]
 
 
+async def test_a_ticker_with_its_totals_but_not_its_strikes_is_read_again(full_chain: _World) -> None:
+    """A session stored before the strikes table, or a strikes insert that
+    failed after its totals: the next call fills the strikes in."""
+    full_chain.totals_stored = {"SPY", "NVDA"}
+    full_chain.strikes_stored = {"NVDA"}
+    run = await _run(full_chain)
+    assert full_chain.totals_fetched == ["SPY"]
+    assert run.totals_written == ["SPY"] and run.totals_skipped == ["NVDA"]
+    assert full_chain.totals_inserted == []
+    assert [r["symbol"] for r in full_chain.strikes_inserted] == ["SPY"]
+
+
+async def test_a_read_with_no_price_stores_its_totals_without_strikes(full_chain: _World) -> None:
+    full_chain.no_strikes = {"SPY"}
+    run = await _run(full_chain)
+    assert run.totals_written == ["SPY", "NVDA"]
+    assert [r["symbol"] for r in full_chain.strikes_inserted] == ["NVDA"]
+
+
 async def test_a_session_with_everything_stored_is_no_new_session(full_chain: _World) -> None:
     full_chain.stored = {"QQQ", "SPY", "NVDA"}
     full_chain.totals_stored = {"SPY", "NVDA"}
+    full_chain.strikes_stored = {"SPY", "NVDA"}
     run = await _run(full_chain)
     assert run.status == "no_new_session"
     assert full_chain.fetched == [] and full_chain.totals_fetched == []
@@ -548,6 +592,7 @@ async def test_a_session_with_everything_stored_is_no_new_session(full_chain: _W
 async def test_the_retry_run_fills_totals_the_first_run_missed(full_chain: _World) -> None:
     full_chain.stored = {"QQQ", "SPY", "NVDA"}
     full_chain.totals_stored = {"SPY"}
+    full_chain.strikes_stored = {"SPY"}
     run = await _run(full_chain)
     assert run.status == "ok"
     assert full_chain.fetched == []
@@ -603,14 +648,76 @@ def test_chain_totals_sum_every_expiry_listed(monkeypatch: pytest.MonkeyPatch) -
         return ChainFetch(symbol=symbol, spot=100.0, market_time=0, dividend_yield=0.0, expiries=listed, chains=chains, closes=())
 
     monkeypatch.setattr(snaps.options_chain, "fetch_chain", fetch)
-    status, row = snaps.chain_totals_one("SPY", FRIDAY, mc.session_close(FRIDAY))
+    status, rows = snaps.chain_totals_one("SPY", FRIDAY, mc.session_close(FRIDAY))
     assert asked == [list(listed)]
-    assert status == "ok" and row is not None
+    assert status == "ok" and rows is not None
+    row = rows.totals
     # Two contracts a side in each expiry read, adjusted ones counted too.
     assert (row["call_open_interest"], row["put_open_interest"]) == (2 * (10 + 20 + 30), 2 * (5 + 10 + 15))
     assert (row["call_volume"], row["put_volume"]) == (6, 12)
     assert (row["expiries"], row["listed"]) == (3, 3)
     assert row["trade_date"] == FRIDAY
+
+
+def _quote(strike: float, oi: int) -> Any:
+    from app.services.options_chain import Quote
+
+    return Quote(strike, 1.0, 1.1, 1, oi, True)
+
+
+def test_the_strikes_row_keeps_each_expirys_open_interest_near_the_price(monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.services import options_positioning
+    from app.services.options_chain import ChainFetch, ExpiryQuotes
+
+    after = date(2026, 11, 20)
+    # Calls: 50 is outside the 30% band, 110 has nothing open. Puts: 140
+    # has nothing open, 200 is outside the band. Only 100 and 125 stay.
+    chain = ExpiryQuotes(
+        after,
+        (_quote(50.0, 1000), _quote(100.0, 10), _quote(110.0, 0), _quote(125.0, 4)),
+        (_quote(100.0, 5), _quote(125.0, 0), _quote(140.0, 0), _quote(200.0, 3)),
+    )
+    # Yahoo can still list the session's own expiry, closed by evening.
+    closed = ExpiryQuotes(FRIDAY, (_quote(100.0, 7),), (_quote(100.0, 7),))
+    fetched = ChainFetch(
+        symbol="SPY", spot=100.0, market_time=0, dividend_yield=0.0,
+        expiries=(FRIDAY, after), chains={FRIDAY: closed, after: chain}, closes=(),
+    )
+    monkeypatch.setattr(snaps.options_chain, "fetch_chain", lambda *_a, **_k: fetched)
+    quoted_at = mc.session_close(FRIDAY)
+    status, rows = snaps.chain_totals_one("SPY", FRIDAY, quoted_at)
+    assert status == "ok" and rows is not None and rows.strikes is not None
+    strikes = rows.strikes
+    assert (strikes["symbol"], strikes["trade_date"], strikes["as_of"], strikes["spot"], strikes["band"]) == (
+        "SPY", FRIDAY, quoted_at, 100.0, snaps.STRIKE_BAND
+    )
+    assert strikes["expiries"] == {
+        "2026-11-20": {
+            "call_open_interest": 1014,
+            "put_open_interest": 8,
+            # From the whole chain, so it matches what a full read says.
+            "max_pain": options_positioning.max_pain(chain),
+            "strikes": [100.0, 125.0],
+            "calls": [10, 4],
+            "puts": [5, 0],
+        }
+    }
+    # The totals still count every expiry listed, the closed one included.
+    assert rows.totals["call_open_interest"] == 1014 + 7
+
+
+def test_a_read_with_no_price_has_no_strikes_row(monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.services.options_chain import ChainFetch, ExpiryQuotes
+
+    after = date(2026, 11, 20)
+    fetched = ChainFetch(
+        symbol="SPY", spot=0.0, market_time=0, dividend_yield=0.0, expiries=(after,),
+        chains={after: ExpiryQuotes(after, (_quote(100.0, 1),), (_quote(100.0, 1),))}, closes=(),
+    )
+    monkeypatch.setattr(snaps.options_chain, "fetch_chain", lambda *_a, **_k: fetched)
+    status, rows = snaps.chain_totals_one("SPY", FRIDAY, mc.session_close(FRIDAY))
+    assert status == "ok" and rows is not None
+    assert rows.strikes is None and rows.totals["call_open_interest"] == 1
 
 
 def test_chain_totals_of_a_ticker_without_options(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -626,6 +733,7 @@ async def test_a_short_read_waits_for_the_night_run(full_chain: _World) -> None:
     assert run.totals_written == ["NVDA"]
     assert run.totals_deferred == ["SPY"]
     assert [r["symbol"] for r in full_chain.totals_inserted] == ["NVDA"]
+    assert [r["symbol"] for r in full_chain.strikes_inserted] == ["NVDA"]
 
 
 async def test_the_night_run_keeps_a_short_read_with_its_count(full_chain: _World) -> None:
@@ -686,10 +794,13 @@ def test_a_chain_read_short_an_expiry_is_partial_and_counts_only_whole_ones(
     monkeypatch: pytest.MonkeyPatch, read: dict[date, tuple[int, int]], why: str
 ) -> None:
     monkeypatch.setattr(snaps.options_chain, "fetch_chain", lambda *_a, **_k: _fetched(read, LISTED))
-    status, row = snaps.chain_totals_one("SPY", FRIDAY, mc.session_close(FRIDAY))
+    status, rows = snaps.chain_totals_one("SPY", FRIDAY, mc.session_close(FRIDAY))
     assert status == "partial", why
-    assert row is not None
+    assert rows is not None
+    row = rows.totals
     assert (row["expiries"], row["listed"], row["call_open_interest"], row["put_open_interest"]) == (1, 2, 10, 10)
+    # The strikes come from the same whole expiries only.
+    assert list(rows.strikes["expiries"]) == [LISTED[0].isoformat()]
 
 
 def test_a_chain_listed_with_nothing_read_is_unread(monkeypatch: pytest.MonkeyPatch) -> None:

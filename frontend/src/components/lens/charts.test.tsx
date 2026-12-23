@@ -110,6 +110,25 @@ describe("charts name the lens's metric", () => {
   });
 });
 
+describe("keyboard", () => {
+  it("names each chart's box and lets a keyboard reach it when it scrolls", () => {
+    // The browser tests' phone and desktop both fit the charts now, so axe
+    // would no longer notice a box that lost its stop.
+    render(
+      <>
+        <DistributionChart report={LENS} />
+        <AmountBars report={LENS} />
+      </>,
+    );
+    for (const id of ["lens-distribution", "lens-bars"]) {
+      const box = screen.getByTestId(id);
+      expect(box).toHaveAttribute("data-scroll-region");
+      expect(box).toHaveAttribute("role", "group");
+      expect(box.getAttribute("aria-label")).toMatch(/capex/i);
+    }
+  });
+});
+
 describe("narrow containers", () => {
   afterEach(() => vi.unstubAllGlobals());
 

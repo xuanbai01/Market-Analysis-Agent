@@ -35,6 +35,8 @@ describe("CitedPoints", () => {
     const description = screen.getByText("Highest capex intensity, CY2025: ALFA");
     expect(description.className).not.toMatch(/truncate|max-w-/);
     expect(description.className).not.toMatch(/font-mono/);
+    expect(description.className).toMatch(/min-w-0/);
+    expect(description.className).toMatch(/break-words/);
   });
 
   it("skips a reference to a fact that isn't there", () => {

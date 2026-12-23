@@ -31,8 +31,9 @@ function Chips({ point, facts, evidenceTestId }: { point: ThesisPoint; facts: Cl
             className="flex max-w-full items-baseline gap-1.5 rounded border border-strata-border bg-strata-raise px-1.5 py-0.5 text-xs"
           >
             <span className="shrink-0 font-mono text-strata-hi">{value}</span>
-            {/* Whole and in Inter: cut at 14rem it lost the year it names ("CY202…"). */}
-            <span className="min-w-0 text-strata-muted">{fact.description}</span>
+            {/* Whole and in Inter: cut at 14rem it lost the year it names ("CY202…").
+                A word too long for the card breaks rather than widening it. */}
+            <span className="min-w-0 break-words text-strata-muted">{fact.description}</span>
           </span>
         );
       })}

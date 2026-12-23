@@ -43,6 +43,7 @@ class _FakeTicker:
         self.chain_calls: list[str | None] = []
         self.history_periods: list[str] = []
         self.calendar_reads = 0
+        self.list_reads = 0  # ticker.options: in yfinance, the list-of-expiries request
         self.unknown = False
         self.half_empty: set[str] = set()
         self.error_page = False
@@ -70,6 +71,7 @@ class _FakeTicker:
 
     @property
     def options(self) -> tuple[str, ...]:
+        self.list_reads += 1
         return self._expiries
 
     def history(self, period: str, auto_adjust: bool = True) -> pd.DataFrame:
@@ -256,8 +258,9 @@ def test_one_expiry_is_read_alone(monkeypatch: pytest.MonkeyPatch) -> None:
 
     assert quotes is not None and quotes.expiry == date(2026, 12, 18)
     assert [q.strike for q in quotes.calls] == [100.0, 105.0]
-    assert ticker.chain_calls == ["2026-12-18"]
-    assert ticker.history_periods == []
+    assert ticker.list_reads == 1  # the listing checked once, then
+    assert ticker.chain_calls == ["2026-12-18"]  # this expiry: no front chain
+    assert ticker.history_periods == []  # and no closes
 
 
 def test_one_expiry_read_during_a_yahoo_outage_fails_rather_than_reading_as_none(

@@ -93,7 +93,7 @@ Active mitigations for the OWASP Top 10, scoped to this project's stack (FastAPI
 ## A05 — Security Misconfiguration
 
 - All secrets loaded via `app/core/settings.py` from environment variables. The `.env` file is `.gitignored` — never commit real values.
-- `APP_ENV=prod` must disable FastAPI debug / docs routes unless deliberately public (currently `/docs` is always on — revisit before public launch).
+- **No docs pages in production.** With `APP_ENV=prod` the app serves no Swagger UI, ReDoc or OpenAPI schema (`app/core/api_docs.py`, since 2026-12-22; `tests/test_api_docs.py`). The demo made the URL public, and the schema listed every route and parameter to anyone (the owner routes were already left out). Local development keeps them.
 - CORS allows exactly one origin, `FRONTEND_ORIGIN` ([`app/core/cors.py`](../app/core/cors.py)); production sets it to the Vercel dashboard in `fly.toml`. Never `*`. Allowed headers: `Authorization`, `Content-Type` and `X-Owner-Key`.
 
 ## A06 — Vulnerable and Outdated Components

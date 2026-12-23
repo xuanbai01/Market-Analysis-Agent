@@ -1,0 +1,171 @@
+"""The IV history's copy off Neon (ADR 0008; app/services/snapshot_backup.py):
+the rows go out one JSON line each and come back without replacing a stored
+row. The parsing runs anywhere; export and restore run on the test Postgres."""
+from __future__ import annotations
+
+from datetime import UTC, date, datetime
+from typing import Any
+
+import pytest
+from sqlalchemy import delete, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.db.models.options import OptionIvSnapshot, OptionOiTotal
+from app.services import snapshot_backup as backup
+
+FRIDAY = date(2026, 11, 13)
+
+
+def _snapshot(symbol: str, iv30: float = 0.25, trade_date: date = FRIDAY) -> dict[str, Any]:
+    return {
+        "symbol": symbol,
+        "trade_date": trade_date,
+        "as_of": datetime(2026, 11, 13, 21, 10, tzinfo=UTC),
+        "method_version": 2,
+        "spot": 100.0,
+        "rate": 0.04,
+        "iv30": iv30,
+        "iv30_extrapolated": False,
+        "iv90": None,
+        "iv90_extrapolated": True,
+        "skew25": 0.05,
+        "rv20": 0.2,
+        "rv60": 0.18,
+        "call_open_interest": 10,
+        "put_open_interest": 12,
+        "call_volume": 3,
+        "put_volume": 4,
+        "next_earnings": date(2026, 11, 19),
+        "detail": {"method_version": 2, "expiries": [{"expiry": "2026-12-18", "forward": 101.2}]},
+    }
+
+
+def _totals(symbol: str) -> dict[str, Any]:
+    return {
+        "symbol": symbol,
+        "trade_date": FRIDAY,
+        "as_of": datetime(2026, 11, 13, 21, 12, tzinfo=UTC),
+        "call_open_interest": 1_000,
+        "put_open_interest": 900,
+        "call_volume": 50,
+        "put_volume": 40,
+        "expiries": 24,
+        "listed": 24,
+    }
+
+
+# ── The file's lines, no database ─────────────────────────────────────────
+
+
+def test_a_row_goes_out_as_one_line_and_comes_back_with_its_types() -> None:
+    line = backup.to_line("option_iv_snapshots", _snapshot("SPY"))
+    assert "\n" not in line
+    parsed = backup.parse_lines([line, backup.end_line(1)])
+    assert parsed.skipped == 0
+    assert parsed.complete
+    assert parsed.rows == {"option_iv_snapshots": [_snapshot("SPY")]}
+
+
+def test_reading_skips_what_isnt_a_row_and_counts_it() -> None:
+    lines = [
+        "\ufeff" + backup.to_line("option_oi_totals", _totals("QQQ")) + "\r",  # a BOM and a CR, as Windows writes them
+        "",
+        "Connecting to fdaa:0:1::2... complete",  # what `fly ssh console` can print
+        '{"table": "candles", "row": {}}',  # a table the copy doesn't hold
+        "[1, 2]",
+        '{"table": "option_iv_snapshots"}',
+    ]
+    parsed = backup.parse_lines(lines)
+    assert parsed.rows == {"option_oi_totals": [_totals("QQQ")]}
+    assert parsed.skipped == 4
+
+
+@pytest.mark.parametrize(
+    "broken",
+    [
+        {"symbol": "SPY"},  # cut short: most columns missing
+        {**_totals("SPY"), "trade_date": None},  # a required column null
+        {**_totals("SPY"), "trade_date": "13/11/2026"},  # not a date
+        {**_totals("SPY"), "as_of": 17},  # not a time
+    ],
+)
+def test_a_row_missing_a_required_column_is_skipped_not_restored(broken: dict[str, Any]) -> None:
+    line = '{"table":"option_oi_totals","row":' + backup.json.dumps({k: backup._jsonable(v) for k, v in broken.items()}) + "}"
+    parsed = backup.parse_lines([line, backup.to_line("option_oi_totals", _totals("QQQ"))])
+    assert parsed.rows == {"option_oi_totals": [_totals("QQQ")]}
+    assert parsed.skipped == 1
+
+
+def test_a_nullable_column_left_out_or_null_is_fine() -> None:
+    row = {k: v for k, v in _snapshot("SPY").items() if k != "next_earnings"}
+    parsed = backup.parse_lines([backup.to_line("option_iv_snapshots", row)])
+    assert parsed.rows["option_iv_snapshots"][0]["iv90"] is None
+    assert "next_earnings" not in parsed.rows["option_iv_snapshots"][0]
+
+
+def test_reading_drops_a_column_the_table_no_longer_has() -> None:
+    line = backup.to_line("option_oi_totals", {**_totals("QQQ"), "retired": 1})
+    parsed = backup.parse_lines([line])
+    assert parsed.rows["option_oi_totals"] == [_totals("QQQ")]
+
+
+@pytest.mark.parametrize(
+    ("tail", "complete"),
+    [([backup.end_line(2)], True), ([], False), ([backup.end_line(3)], False)],
+    ids=["ends with its count", "cut short", "count doesn't match"],
+)
+def test_a_file_cut_short_is_told_apart_from_a_whole_one(tail: list[str], complete: bool) -> None:
+    lines = [backup.to_line("option_oi_totals", _totals("QQQ")), backup.to_line("option_oi_totals", _totals("SPY")), *tail]
+    assert backup.parse_lines(lines).complete is complete
+
+
+def test_the_summary_is_counts_only() -> None:
+    counts = {"read": 3, "inserted": 1, "already_stored": 2, "skipped": 0}
+    assert backup.summary(counts) == "read 3 rows: 1 restored, 2 already stored, 0 lines skipped"
+
+
+# ── Export and restore, on Postgres ───────────────────────────────────────
+
+
+async def _store(session: AsyncSession, snapshots: list[dict[str, Any]], totals: list[dict[str, Any]]) -> None:
+    session.add_all([OptionIvSnapshot(**row) for row in snapshots] + [OptionOiTotal(**row) for row in totals])
+    await session.commit()
+
+
+async def test_an_export_restores_into_an_emptied_table(db_session: AsyncSession) -> None:
+    await _store(db_session, [_snapshot("SPY"), _snapshot("NVDA", iv30=0.5)], [_totals("QQQ")])
+    lines = [line async for line in backup.export(db_session)]
+    assert len(lines) == 3
+    await db_session.execute(delete(OptionIvSnapshot))
+    await db_session.execute(delete(OptionOiTotal))
+    await db_session.commit()
+
+    parsed = backup.parse_lines([*lines, backup.end_line(len(lines))])
+    assert parsed.complete
+    counts = await backup.restore(db_session, parsed.rows)
+    assert counts == {"read": 3, "inserted": 3, "already_stored": 0}
+    stored = (await db_session.execute(select(OptionIvSnapshot).order_by(OptionIvSnapshot.symbol))).scalars().all()
+    assert [(r.symbol, r.iv30, r.detail["expiries"][0]["forward"]) for r in stored] == [("NVDA", 0.5, 101.2), ("SPY", 0.25, 101.2)]
+    assert (await db_session.execute(select(OptionOiTotal.symbol))).scalars().all() == ["QQQ"]
+
+
+async def test_an_export_goes_oldest_session_first(db_session: AsyncSession) -> None:
+    await _store(db_session, [_snapshot("SPY", trade_date=date(2026, 11, 16)), _snapshot("SPY", trade_date=FRIDAY)], [])
+    lines = [line async for line in backup.export(db_session)]
+    dates = [row["trade_date"] for row in backup.parse_lines(lines).rows["option_iv_snapshots"]]
+    assert dates == [FRIDAY, date(2026, 11, 16)]
+
+
+async def test_a_restore_never_replaces_a_stored_row(db_session: AsyncSession) -> None:
+    await _store(db_session, [_snapshot("SPY", iv30=0.15)], [])
+    parsed = backup.parse_lines([backup.to_line("option_iv_snapshots", _snapshot("SPY", iv30=0.99))])
+    counts = await backup.restore(db_session, parsed.rows)
+    assert counts == {"read": 1, "inserted": 0, "already_stored": 1}
+    assert (await db_session.execute(select(OptionIvSnapshot.iv30))).scalars().all() == [0.15]
+
+
+async def test_a_restore_goes_in_batches(db_session: AsyncSession, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(backup, "RESTORE_BATCH", 2)
+    rows = {"option_iv_snapshots": [_snapshot(s) for s in ("AAPL", "KO", "MSFT", "NVDA", "SPY")]}
+    counts = await backup.restore(db_session, rows)
+    assert counts == {"read": 5, "inserted": 5, "already_stored": 0}

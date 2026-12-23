@@ -90,7 +90,7 @@ fly open
 Verify:
 - `https://<your-app>.fly.dev/v1/health` → `{"status":"ok","db":true}`
 - `https://<your-app>.fly.dev/v1/symbols` → seeded NVDA + SPY rows (from the baseline migration)
-- `https://<your-app>.fly.dev/docs` → Swagger UI
+- `https://<your-app>.fly.dev/docs` → 404: the docs pages and the OpenAPI schema are off when `APP_ENV=prod` (`app/core/api_docs.py`, security.md A05). Run the app locally for Swagger UI.
 
 ### 6. Wire up push-to-deploy (3 min)
 
@@ -278,7 +278,7 @@ The app refuses to start with a key that isn't 32 bytes of base64 or that equals
 git push origin main
 ```
 
-That's it. GitHub Actions runs `flyctl deploy --remote-only`; Fly does a rolling replacement of the machine; the new container runs `alembic upgrade head && uvicorn ...` on startup.
+That's it. GitHub Actions runs `flyctl deploy --remote-only`. Fly runs `alembic upgrade head` once in a temporary machine (`release_command` in `fly.toml`; a failure stops the deploy and the old release keeps serving), then replaces the machines, which start uvicorn only. Until 2026-12-22 the container ran the migration on every start, so every wake from auto-stop paid for it.
 
 For a manual redeploy without pushing new code:
 
@@ -321,7 +321,7 @@ fly scale memory 1024                   # upgrade RAM
 fly scale show                          # current counts / sizes
 ```
 
-If you ever scale past one machine, move the Alembic step out of the container `CMD` into a one-shot release command — otherwise two machines will race on `alembic upgrade head` at deploy time. ADR 0002 flags this.
+Scaling past one machine is safe for migrations: they run once per deploy as `release_command`, not in each container (ADR 0002 flagged the race the old `CMD` would have had).
 
 ### Inspect / query the DB
 
@@ -332,6 +332,27 @@ psql "postgres://USER:PASSWORD@ep-xxxxx.us-east-1.aws.neon.tech/neondb?sslmode=r
 ```
 
 Note: `psql` wants `postgres://` (libpq) and `sslmode=require` — the *opposite* of asyncpg's `postgresql+asyncpg://` and `ssl=require`. Each driver speaks its own connection-string dialect.
+
+### Back up the IV history
+
+The daily IV snapshots and the whole-chain open interest totals are the one dataset here that can't be fetched again (ADR 0008), and Neon's free plan restores only its last 6 hours. Everything else can be rebuilt: reports, prices, the trade copy from tastytrade. `app/services/snapshot_backup.py` copies the two tables to a file on your PC and back.
+
+Export, on the API's machine (through `cmd`: PowerShell's `>` writes UTF-16):
+
+```powershell
+cmd /c "fly ssh console -C ""python -m app.services.snapshot_backup export"" > iv-history-2026-12-22.jsonl"
+```
+
+The file holds the tickers you viewed (tracked symbols are snapshotted), so keep it on your PC, not in the repo or GitHub. Once a week, or before any migration, is plenty.
+
+Restore, from your PC with the database's address from Neon's console, into an empty or a partial database. A stored row is never replaced, as the daily run's rule is, so restoring twice is safe:
+
+```powershell
+$env:DATABASE_URL = "postgresql+asyncpg://USER:PASSWORD@ep-xxxxx.us-east-1.aws.neon.tech/neondb?ssl=require"
+uv run python -m app.services.snapshot_backup restore iv-history-2026-12-22.jsonl
+```
+
+It prints counts only (rows read, restored, already stored, lines skipped), never a row.
 
 ## Troubleshooting
 
@@ -373,7 +394,7 @@ You set `DATABASE_URL` to Neon's `-pooler` endpoint. Either:
 
 ### First request after idle takes 2–3 seconds
 
-Expected. Fly machine was stopped + Neon compute was suspended; both wake on the first request. Either warm with a cron that hits `/v1/health` every minute, or flip `auto_stop_machines = "off"` + `min_machines_running = 1` in `fly.toml` (~$1.94/mo always-on).
+Expected. Fly machine was stopped + Neon compute was suspended; both wake on the first request. On 2026-12-21 a wake took about 6 s: the machine in 0.8 s, then the migration and uvicorn. The migration now runs at deploy instead (`release_command`), which leaves the boot and the imports. Either warm with a cron that hits `/v1/health` every minute, or flip `auto_stop_machines = "off"` + `min_machines_running = 1` in `fly.toml` (~$1.94/mo always-on).
 
 ### GitHub Actions deploy fails with "no such app"
 
@@ -381,7 +402,7 @@ Name mismatch between `fly.toml` (`app = "..."`) and the app you created with `f
 
 ### Deploy succeeded but the endpoint 502s
 
-Usually the container is still running `alembic upgrade head` when Fly's first health check hits. Grace period in `fly.toml` is 30 s — if migrations take longer than that (unlikely at this schema size), increase `grace_period`.
+Usually uvicorn is still importing the app when Fly's first health check hits; the grace period in `fly.toml` is 30 s. A migration that fails shows in the deploy's release step, not here: `fly releases` and the deploy log name it, and the old release keeps serving.
 
 ## Cost watch
 

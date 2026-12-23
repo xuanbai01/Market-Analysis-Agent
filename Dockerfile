@@ -21,7 +21,10 @@ COPY alembic.ini ./alembic.ini
 
 EXPOSE 8000
 
-# Apply any pending migrations before starting the API. Keeps
-# `docker compose up` a single-command dev loop; in prod, run
-# `alembic upgrade head` as a separate pre-deploy step.
-CMD ["sh", "-c", "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000"]
+# Start the API only. Migrations run once per deploy, not on every wake:
+# Fly's release_command (fly.toml) runs `alembic upgrade head` before a new
+# release starts, docker-compose.yml runs it before uvicorn for the dev
+# loop, and CI runs it in this image before the boot check. Until 2026-12-22
+# this CMD ran it first, which put the migration on every auto-stopped
+# machine's wake (about 6 s in all).
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]

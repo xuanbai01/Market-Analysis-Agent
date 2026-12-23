@@ -173,7 +173,7 @@ The owner asked what their trades can tell them beyond gains and losses: "what c
    - [x] **Dependabot alerts** *(on since 2026-12-19)*: off, and the repo is public (security.md A06 says to turn them on then). Turn on alerts first: version-update PRs would fail `tests/test_dockerfile_deps.py`, since they don't regenerate `requirements.txt`.
    - [x] **Branch protection on `main`** *(since 2026-12-19)*: a PR with the four CI checks green, no approvals, no bypass. The browser tests became the fifth on 2026-12-21.
    - [x] **Delete the old IV Snapshot runs:** the runs before 2026-12-18 have public logs that name tracked tickers (`gh run delete`). *Done 2026-12-21 by Claude: all 49 runs before #144 (2026-11-15 to 2026-12-18) deleted; the 3 since stay, and they log counts only.*
-   - [ ] **`/docs` and `/openapi.json`:** open in production (security.md A05: "revisit before public launch"), and the demo is public now. Keep them or close them. The owner routes are already left out of the schema.
+   - [x] **`/docs` and `/openapi.json`:** *(closed in production 2026-12-22, `chore/ops-and-showcase`)* open in production (security.md A05: "revisit before public launch"), and the demo is public now. Keep them or close them. The owner routes are already left out of the schema.
    - [ ] **`docs/screenshots/`:** commit it or delete it. The README screenshots (C1 below) are still to be captured by hand.
 6. **Pick the next feature** *(picked 2026-12-20: the four features at the top, the first built now on checked figures only)* (together, after step 4): the owner lists what they still go to another site, or tastytrade's app, for when they trade. Claude turns the top item into a plan here, with an ADR if it changes the product's shape, as two PRs: backend, then page. The older ideas stay open below: the buybacks vs dividends lens, the options follow-ups, Phase 6.
 
@@ -246,7 +246,7 @@ ADR 0004 called "is this expensive versus its own history" the most-cited gap; t
 
 ### C. Make it showable *(C2 and C3 merged as #95)*
 
-- [ ] **C1 README screenshots** — hero + analyst view, one full dashboard, the capex lens. The browser pane only saves small images, so these need capturing by hand (owner).
+- [x] **C1 README screenshots** *(2026-12-22: the dashboard, options, positions and the journal from the browser tests' made-up data, `npm run screenshots`; Playwright saves them full size, so nothing needed capturing by hand)* — hero + analyst view, one full dashboard, the capex lens.
 - [x] **C2 Public read-only demo** — `/demo` and `/v1/demo/*`: the latest stored report and stored prices for the tickers in `DEMO_SYMBOLS`, never a generated report or a provider call. Off unless the setting is non-empty; production lists AAPL, NVDA, KO, JPM, RIVN and XOM.
 - [x] **C3 Rate limit** — production `RESEARCH_RATE_LIMIT_PER_HOUR` 30 → 10, not the 3 first planned: generation still needs the secret, and 3 would stop the owner rebuilding more than three tickers an hour after a report-version bump.
 - [x] **After the merge:** open each demo ticker once while signed in, so its report is built at the current version. The demo shows whatever is stored, and a ticker with nothing stored doesn't appear. Done at `REPORT_VERSION` 8 on 2026-11-15; repeat after each version bump.

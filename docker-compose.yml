@@ -20,6 +20,9 @@ services:
 
   api:
     build: .
+    # The image starts uvicorn only (production migrates once per deploy);
+    # here the schema is brought up to date first, so `up` stays one command.
+    command: sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000"
     depends_on:
       db:
         condition: service_healthy

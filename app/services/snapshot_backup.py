@@ -38,7 +38,18 @@ from dataclasses import dataclass
 from datetime import date, datetime
 from typing import Any
 
-from sqlalchemy import JSON, Boolean, Date, DateTime, Float, Integer, String, select
+from sqlalchemy import (
+    JSON,
+    BigInteger,
+    Boolean,
+    Date,
+    DateTime,
+    Float,
+    Integer,
+    SmallInteger,
+    String,
+    select,
+)
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -80,6 +91,16 @@ class _WrongType(ValueError):
     """A read value that isn't what its column holds."""
 
 
+def _integer_limit(column_type: Integer) -> int:
+    """The magnitude past which Postgres refuses the column's integer: one
+    such value would fail its whole batch at insert."""
+    if isinstance(column_type, SmallInteger):
+        return 2**15
+    if isinstance(column_type, BigInteger):
+        return 2**63
+    return 2**31
+
+
 def _value(column_type: Any, value: Any) -> Any:
     """``value`` as its column holds it, or ``_WrongType``. A bool is no
     number (JSON keeps them apart; Python's bool is an int), a count has no
@@ -92,7 +113,8 @@ def _value(column_type: Any, value: Any) -> Any:
         if isinstance(value, bool):
             return value
     elif isinstance(column_type, Integer):
-        if isinstance(value, int) and not isinstance(value, bool):
+        limit = _integer_limit(column_type)
+        if isinstance(value, int) and not isinstance(value, bool) and -limit <= value < limit:
             return value
     elif isinstance(column_type, Float):
         if isinstance(value, int | float) and not isinstance(value, bool) and math.isfinite(value):

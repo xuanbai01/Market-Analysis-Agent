@@ -108,6 +108,8 @@ def test_a_row_missing_a_required_column_is_skipped_not_restored(broken: dict[st
         ("option_iv_snapshots", "detail", []),  # the detail is an object
         ("option_iv_snapshots", "symbol", 17),
         ("option_iv_snapshots", "symbol", "X" * 17),  # longer than the column
+        ("option_oi_totals", "expiries", 40_000),  # past a smallint
+        ("option_iv_snapshots", "call_open_interest", 2**63),  # past a bigint
         ("option_oi_totals", "expiries", None),  # required
     ],
 )

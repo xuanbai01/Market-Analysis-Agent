@@ -139,11 +139,23 @@ def _value(column_type: Any, value: Any) -> Any:
         if isinstance(value, str) and (column_type.length is None or len(value) <= column_type.length):
             return value
     elif isinstance(column_type, JSON):
-        # jsonb refuses NaN, the infinities and \u0000 wherever they sit, and
-        # one would fail its whole batch: dumps raises on the first two.
-        if isinstance(value, dict) and "\\u0000" not in json.dumps(value, allow_nan=False):
+        if isinstance(value, dict) and _jsonb_safe(value):
             return value
     raise _WrongType(type(value).__name__)
+
+
+def _jsonb_safe(value: Any) -> bool:
+    """No NaN, infinity or NUL character anywhere in ``value``, keys
+    included: jsonb refuses each, and one would fail its whole batch."""
+    if isinstance(value, float):
+        return math.isfinite(value)
+    if isinstance(value, str):
+        return "\x00" not in value
+    if isinstance(value, dict):
+        return all(_jsonb_safe(k) and _jsonb_safe(v) for k, v in value.items())
+    if isinstance(value, list):
+        return all(_jsonb_safe(v) for v in value)
+    return True
 
 
 def _typed(model: _Model, row: dict[str, Any]) -> dict[str, Any] | None:

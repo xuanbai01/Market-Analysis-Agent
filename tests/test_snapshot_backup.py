@@ -134,6 +134,8 @@ def test_a_row_missing_a_required_column_is_skipped_not_restored(broken: dict[st
         ("option_oi_strikes", "expiries", {"2026-11-20": {"max_pain": float("nan")}}),
         ("option_oi_strikes", "expiries", {"2026-11-20": {"max_pain": float("inf")}}),
         ("option_iv_snapshots", "detail", {"note": "a\u0000b"}),
+        ("option_iv_snapshots", "detail", {"a\u0000b": 1}),  # in a key too
+        ("option_iv_snapshots", "detail", {"deep": [{"x": float("-inf")}]}),
     ],
 )
 def test_a_row_with_a_value_of_the_wrong_type_is_skipped_not_restored(table: str, column: str, value: Any) -> None:
@@ -144,6 +146,15 @@ def test_a_row_with_a_value_of_the_wrong_type_is_skipped_not_restored(table: str
     parsed = backup.parse_lines([bad, backup.to_line(table, whole)])
     assert parsed.skipped == 1
     assert len(parsed.rows[table]) == 1
+
+
+def test_text_that_only_spells_a_nul_is_kept() -> None:
+    """jsonb refuses a NUL character, not the six characters that spell
+    one: a check on the dumped text refused both (#186's second review)."""
+    row = {**_snapshot("SPY"), "detail": {"note": "a\\u0000b"}}
+    parsed = backup.parse_lines([backup.to_line("option_iv_snapshots", row)])
+    assert parsed.skipped == 0
+    assert parsed.rows["option_iv_snapshots"][0]["detail"] == {"note": "a\\u0000b"}
 
 
 def test_a_whole_number_where_a_price_goes_is_a_price() -> None:

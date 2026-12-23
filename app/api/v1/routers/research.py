@@ -72,7 +72,7 @@ from app.api.v1.dependencies import enforce_research_rate_limit, get_session
 from app.core.auth import require_shared_secret
 from app.core.settings import settings
 from app.schemas.research import ResearchReport, ResearchReportSummary
-from app.services import report_version, research_cache, research_orchestrator
+from app.services import report_version, research_backfill, research_cache, research_orchestrator
 from app.services.research_tool_registry import Focus
 
 logger = logging.getLogger(__name__)
@@ -185,12 +185,12 @@ async def research(
             # name/sector. Backfill from fundamentals claims so the
             # hero card renders correctly without forcing a fresh-gen
             # for every stale ticker.
-            cached = research_orchestrator.backfill_top_level_metadata(cached)
+            cached = research_backfill.backfill_top_level_metadata(cached)
             # Phase 4.5.A — pre-4.5 cached rows have layout_signals
             # at the healthy default. Re-derive so the dashboard's
             # adaptive UI works on cache hits without a fresh-gen
             # round-trip.
-            cached = research_orchestrator.backfill_layout_signals(cached)
+            cached = research_backfill.backfill_layout_signals(cached)
             if not report_version.is_outdated(cached):
                 return cached
             # Built before the current report version: rebuild below,

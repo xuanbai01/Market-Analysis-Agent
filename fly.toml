@@ -11,6 +11,12 @@ kill_timeout = '10s'            # give in-flight requests time to drain
 [build]
   dockerfile = 'Dockerfile'
 
+# Migrations run once per deploy, in a temporary machine, before the new
+# release starts: if one fails the deploy stops and the old release keeps
+# serving. A machine waking from auto-stop starts uvicorn only (Dockerfile).
+[deploy]
+  release_command = 'alembic upgrade head'
+
 [env]
   APP_ENV = 'prod'
   PORT = '8000'
@@ -52,7 +58,9 @@ kill_timeout = '10s'            # give in-flight requests time to drain
 [http_service]
   internal_port = 8000
   force_https = true
-  # Scale to zero when idle. Wake on the next request (~1s cold start).
+  # Scale to zero when idle; wake on the next request. A wake took about
+  # 6 s on 2026-12-21 (the machine in 0.8 s, then a migration and uvicorn);
+  # the migration now runs at deploy, leaving the boot and the imports.
   # Flip `auto_stop_machines = "off"` and `min_machines_running = 1` if
   # recruiter-grade instant response starts mattering more than the ~$2/mo
   # always-on cost.
@@ -71,7 +79,7 @@ kill_timeout = '10s'            # give in-flight requests time to drain
   [[http_service.checks]]
     interval = '30s'
     timeout = '5s'
-    grace_period = '30s'         # alembic upgrade + uvicorn boot window
+    grace_period = '30s'         # uvicorn's boot window (migrations run at deploy)
     method = 'GET'
     path = '/v1/health'
     protocol = 'http'

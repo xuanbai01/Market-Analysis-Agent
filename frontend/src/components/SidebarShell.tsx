@@ -6,7 +6,8 @@
  *
  *   Search     opens the ⌘K modal, which also lists recent tickers
  *   Trade      Home, Options (the ticker on screen, else the last one
- *              opened, else SPY), and with an owner key Positions, Trades
+ *              opened, else SPY), Walls, and with an owner key Positions,
+ *              Trades
  *   Watchlist  starred tickers; a row opens its options page, and its
  *              hover actions open the research dashboard or unstar it
  *   Research   Compare, Lenses: quieter, at the bottom
@@ -49,6 +50,7 @@ import {
   IconSignOut,
   IconStar,
   IconTrades,
+  IconWalls,
 } from "./icons";
 
 export interface SidebarShellProps {
@@ -149,6 +151,13 @@ export function SidebarShell(props: SidebarShellProps) {
           label="Options"
           icon={<IconOptions />}
           active={pathname.startsWith("/options/")}
+          collapsed={collapsed}
+        />
+        <NavItem
+          to={ROUTES.walls}
+          label="Walls"
+          icon={<IconWalls />}
+          active={pathname.startsWith(ROUTES.walls)}
           collapsed={collapsed}
         />
         {owner && (

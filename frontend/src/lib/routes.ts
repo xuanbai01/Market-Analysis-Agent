@@ -14,6 +14,8 @@ export const ROUTES = {
   lens: (id: string) => `/lens/${encodeURIComponent(id)}`,
   /** A symbol's options page (ADR 0008); signed in only. */
   options: (ticker: string) => `/options/${ticker.toUpperCase()}`,
+  /** Open interest by strike over a window of expiries (ADR 0008, amended 2026-12-23). */
+  walls: "/walls",
   /** The owner's positions, live from tastytrade (ADR 0009); needs the owner key. */
   positions: "/positions",
   /** The owner's trades from the encrypted copy (ADR 0009); needs the owner key. */
@@ -31,6 +33,7 @@ export const ROUTE_PATHS = {
   lenses: "/lens",
   lens: "/lens/:id",
   options: "/options/:ticker",
+  walls: "/walls",
   positions: "/positions",
   trades: "/trades",
   demo: "/demo",

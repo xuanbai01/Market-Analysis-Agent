@@ -89,11 +89,13 @@ describe("PhoneNav", () => {
     expect(ko).toHaveAttribute("data-on-screen", "true");
   });
 
-  it("keeps Lenses in More without an owner key, and no Trade group", () => {
-    renderNav();
+  it("keeps Walls and Lenses in More without an owner key, but not Trades", () => {
+    renderNav({ pathname: "/walls" });
     fireEvent.click(bar().getByRole("button", { name: "More" }));
     const sheet = within(screen.getByRole("dialog", { name: "More" }));
-    expect(sheet.queryByRole("navigation", { name: "Trade" })).toBeNull();
+    const trade = within(sheet.getByRole("navigation", { name: "Trade" }));
+    expect(trade.getByRole("link", { name: "Walls" })).toHaveAttribute("aria-current", "page");
+    expect(trade.queryByRole("link", { name: "Trades" })).toBeNull();
     expect(sheet.getByRole("link", { name: "Lenses" })).toBeInTheDocument();
   });
 

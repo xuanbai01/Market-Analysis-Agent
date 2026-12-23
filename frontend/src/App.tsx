@@ -36,6 +36,7 @@ const LensIndexPage = lazyWithReload(() => import("./components/lens/LensIndexPa
 const LensPage = lazyWithReload(() => import("./components/lens/LensPage"));
 // A symbol's options page (ADR 0008): its own chunk, signed in only.
 const OptionsPage = lazyWithReload(() => import("./components/options/OptionsPage"));
+const WallsPage = lazyWithReload(() => import("./components/walls/WallsPage"));
 // The owner's positions (ADR 0009): its own chunk, behind the owner key too.
 const PositionsPage = lazyWithReload(() => import("./components/positions/PositionsPage"));
 const TradesPage = lazyWithReload(() => import("./components/trades/TradesPage"));
@@ -145,6 +146,14 @@ export function App() {
             element={
               <Suspense fallback={null}>
                 <OptionsPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path={ROUTE_PATHS.walls}
+            element={
+              <Suspense fallback={null}>
+                <WallsPage />
               </Suspense>
             }
           />

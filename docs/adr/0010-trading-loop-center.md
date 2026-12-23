@@ -13,7 +13,7 @@ That reason is gone. ADR 0008 (2026-11-15) built options analysis on Yahoo's fre
 
 Since then the work, and the use, moved:
 
-- **The PRs.** Of the 60 merged from #109 (the first options PR) to #169, 45 built the options page or the owner's pages, and 15 were tooling, dependencies and tests. None added anything to the research dashboard; two browser-test PRs fixed its charts' contrast and labels along the way.
+- **The PRs.** Of the 60 merged from #109 (the first options PR) to #169, about 45 built the options page or the owner's pages, and the rest were tooling, dependencies, docs and tests. None added anything to the research dashboard; #166's browser tests fixed its charts' contrast and labels along the way.
 - **The use.** No research report has been generated since 2026-11-15 (tasks/todo.md, as of 2026-12-19). The options page, `/positions` and `/trades` are what get opened.
 - **The asks.** Every feature the owner asked for in December was on the trading side: the journal as charts, its underlying filter and analysis, held to expiry, the positions page at a glance, and the four features picked on 2026-12-20, one for each stage of a trade.
 

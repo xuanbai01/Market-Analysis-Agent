@@ -352,7 +352,7 @@ $env:DATABASE_URL = "postgresql+asyncpg://USER:PASSWORD@ep-xxxxx.us-east-1.aws.n
 uv run python -m app.services.snapshot_backup restore iv-history-2026-12-22.jsonl
 ```
 
-It prints counts only (rows read, restored, already stored, lines skipped), never a row.
+It prints counts only (rows read, restored, already stored, lines skipped), never a row. A line that isn't a whole row of the right types is skipped and counted, not inserted. A file that doesn't end with its row count (a copy cut short) is restored as far as it goes, with a warning, and the command exits 1.
 
 ## Troubleshooting
 

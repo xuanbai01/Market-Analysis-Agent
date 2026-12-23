@@ -59,4 +59,4 @@ The repo is public. Each item is a few clicks, or say the word and Claude runs i
 
 The daily IV snapshots can't be fetched again, and Neon's free plan restores only its last 6 hours. The file holds the tickers you viewed, so keep it on your PC.
 
-- [ ] **Take the first copy** (PowerShell, from the repo), then once a week: `cmd /c "fly ssh console -C ""python -m app.services.snapshot_backup export"" > iv-history.jsonl"`. docs/deployment.md ("Back up the IV history") has the restore.
+- [x] **Take the first copy** *(taken 2026-12-22 by Claude: 143 rows, 71 snapshots and 72 totals, complete, in your Documents folder)* (PowerShell, from the repo), then once a week: `cmd /c "fly ssh console -C ""python -m app.services.snapshot_backup export"" > iv-history.jsonl"`. docs/deployment.md ("Back up the IV history") has the restore.

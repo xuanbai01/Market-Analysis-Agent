@@ -96,6 +96,40 @@ def test_a_row_missing_a_required_column_is_skipped_not_restored(broken: dict[st
     assert parsed.skipped == 1
 
 
+@pytest.mark.parametrize(
+    ("table", "column", "value"),
+    [
+        ("option_iv_snapshots", "iv30", "0.25"),  # a number written as text
+        ("option_iv_snapshots", "spot", True),  # a bool is no price
+        ("option_iv_snapshots", "spot", float("nan")),  # json reads NaN as a float
+        ("option_iv_snapshots", "call_open_interest", 1.5),  # a count with a fraction
+        ("option_iv_snapshots", "iv30_extrapolated", "false"),  # a flag written as text
+        ("option_iv_snapshots", "method_version", "2"),
+        ("option_iv_snapshots", "detail", []),  # the detail is an object
+        ("option_iv_snapshots", "symbol", 17),
+        ("option_iv_snapshots", "symbol", "X" * 17),  # longer than the column
+        ("option_oi_totals", "expiries", 40_000),  # past a smallint
+        ("option_iv_snapshots", "call_open_interest", 2**63),  # past a bigint
+        ("option_oi_totals", "expiries", None),  # required
+    ],
+)
+def test_a_row_with_a_value_of_the_wrong_type_is_skipped_not_restored(table: str, column: str, value: Any) -> None:
+    """Inserted, one such value failed its whole batch of 500 and stopped the
+    restore (#176's review, #8); read, it's skipped and counted."""
+    whole = _snapshot("SPY") if table == "option_iv_snapshots" else _totals("SPY")
+    bad = backup.json.dumps({"table": table, "row": {**{k: backup._jsonable(v) for k, v in whole.items()}, column: value}})
+    parsed = backup.parse_lines([bad, backup.to_line(table, whole)])
+    assert parsed.skipped == 1
+    assert len(parsed.rows[table]) == 1
+
+
+def test_a_whole_number_where_a_price_goes_is_a_price() -> None:
+    """JSON writes 100.0 as 100 from some tools; a price of 100 is fine."""
+    parsed = backup.parse_lines([backup.to_line("option_iv_snapshots", {**_snapshot("SPY"), "spot": 100})])
+    assert parsed.skipped == 0
+    assert parsed.rows["option_iv_snapshots"][0]["spot"] == 100.0
+
+
 def test_a_nullable_column_left_out_or_null_is_fine() -> None:
     row = {k: v for k, v in _snapshot("SPY").items() if k != "next_earnings"}
     parsed = backup.parse_lines([backup.to_line("option_iv_snapshots", row)])
@@ -165,7 +199,57 @@ async def test_a_restore_never_replaces_a_stored_row(db_session: AsyncSession) -
 
 
 async def test_a_restore_goes_in_batches(db_session: AsyncSession, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Five rows at two a statement are three statements (#176's review, #14:
+    the counts alone would pass with everything in one)."""
     monkeypatch.setattr(backup, "RESTORE_BATCH", 2)
+    statements: list[Any] = []
+    real = db_session.execute
+
+    async def counting(stmt: Any, *args: Any, **kwargs: Any) -> Any:
+        statements.append(stmt)
+        return await real(stmt, *args, **kwargs)
+
+    monkeypatch.setattr(db_session, "execute", counting)
     rows = {"option_iv_snapshots": [_snapshot(s) for s in ("AAPL", "KO", "MSFT", "NVDA", "SPY")]}
     counts = await backup.restore(db_session, rows)
     assert counts == {"read": 5, "inserted": 5, "already_stored": 0}
+    assert len(statements) == 3
+
+
+# ── The command ───────────────────────────────────────────────────────────
+
+
+class _NoDatabase:
+    """SessionLocal's stand-in: the command never reaches a database here."""
+
+    async def __aenter__(self) -> object:
+        return object()
+
+    async def __aexit__(self, *exc: object) -> None:
+        return None
+
+
+@pytest.mark.parametrize(("ends", "code"), [(True, 0), (False, 1)], ids=["whole", "cut short"])
+async def test_a_restore_from_a_file_cut_short_exits_non_zero(
+    tmp_path: Any, monkeypatch: pytest.MonkeyPatch, ends: bool, code: int
+) -> None:
+    """It restores what it read (each row is whole, and none replaces a stored
+    one) and says so, but a script must be able to tell it apart from a whole
+    restore (#176's review, #10)."""
+    from app.db import session as db
+
+    lines = [backup.to_line("option_oi_totals", _totals("QQQ"))]
+    if ends:
+        lines.append(backup.end_line(1))
+    path = tmp_path / "iv-history.jsonl"
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    restored: list[dict[str, Any]] = []
+
+    async def fake_restore(_session: object, rows: dict[str, list[dict[str, Any]]]) -> dict[str, int]:
+        restored.append(rows)
+        return {"read": 1, "inserted": 1, "already_stored": 0}
+
+    monkeypatch.setattr(db, "SessionLocal", _NoDatabase)
+    monkeypatch.setattr(backup, "restore", fake_restore)
+    assert await backup.main(["restore", str(path)]) == code
+    assert len(restored) == 1  # the rows read go in either way

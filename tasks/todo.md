@@ -18,7 +18,7 @@ The owner asked for the four things Claude could do without them, one PR each, i
    - an extra expiry costs two Yahoo calls, not three (a chains-only fetch: yfinance reads the list of expiries before any one);
    - the page stops computing the snapshot's raw-quote detail, which it throws away;
    - `_Built.parts` gets a type.
-3. [ ] **#176's three lows** (`fix/backup-lows`): a restore from a file cut short exits non-zero; the parser checks the number columns' types; the batching test counts statements. And tick `tasks/owner-todo.md` §6's first copy (taken 2026-12-22: 143 rows, complete).
+3. [x] **#176's three lows** (`fix/backup-lows`): a restore from a file cut short exits non-zero; the parser checks the number columns' types; the batching test counts statements. And tick `tasks/owner-todo.md` §6's first copy (taken 2026-12-22: 143 rows, complete).
 4. [ ] **Split the five service modules past 400 lines** (`refactor/split-services`): `ten_k.py` (770), `research_orchestrator.py` (664), `research_derived.py` (561), `fundamentals.py` (542) and `earnings.py` (443), by responsibility. Reports stay identical, so `REPORT_VERSION` stays; imports keep working through the old module names where tests or callers use them.
 
 The buybacks vs dividends lens stays in the backlog below (the owner's choice, 2026-12-22).

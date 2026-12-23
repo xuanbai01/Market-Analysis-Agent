@@ -16,7 +16,7 @@ import pytest
 
 from app.schemas.research import Claim, ClaimHistoryPoint, Source
 from app.schemas.ten_k import Extracted10KSection, Risk10KDiff, RiskCategory
-from app.services.research_derived import DERIVED_TOOL
+from app.services.research_derived_inputs import DERIVED_TOOL
 from app.services.research_tool_registry import (
     SECTIONS_BY_FOCUS,
     Focus,

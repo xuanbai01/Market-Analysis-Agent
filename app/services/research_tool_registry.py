@@ -40,7 +40,14 @@ from typing import Any
 
 from app.schemas.research import Claim, Source
 from app.schemas.ten_k import Extracted10KSection, Risk10KDiff, RiskCategory
-from app.services import annual_history, form_4, research_derived, valuation_history
+from app.services import (
+    annual_history,
+    form_4,
+    research_derived,
+    research_derived_history,
+    research_derived_inputs,
+    valuation_history,
+)
 
 
 class Focus(str, Enum):
@@ -143,7 +150,7 @@ def _build_valuation(outputs: dict[str, Any]) -> list[Claim]:
     fundamentals = outputs.get("fetch_fundamentals")
     # The trailing gross margin is here for the peer comparison; a bank
     # has no meaningful one (ADR 0007).
-    bank = research_derived.is_balance_sheet_business(fundamentals)
+    bank = research_derived_inputs.is_balance_sheet_business(fundamentals)
     keys = tuple(key for key in _VALUATION_KEYS if not (key == "gross_margin_ttm" and bank))
     annual = outputs.get("fetch_annual_history")
     # 2026-11 — the year-end multiples that have a history (a bank's
@@ -158,7 +165,7 @@ def _build_valuation(outputs: dict[str, Any]) -> list[Claim]:
         _filter_keys(fundamentals, keys)
         + research_derived.valuation_claims(fundamentals, outputs.get("fetch_peers"))
         + own_history
-        + research_derived.valuation_history_claims(fundamentals, annual)
+        + research_derived_history.valuation_history_claims(fundamentals, annual)
     )
 
 
@@ -169,7 +176,7 @@ def _build_quality(outputs: dict[str, Any]) -> list[Claim]:
         _filter_keys(fundamentals, _QUALITY_KEYS)
         + _annual_claims(annual, fundamentals)
         + research_derived.quality_claims(fundamentals)
-        + research_derived.long_term_growth_claims(annual, fundamentals)
+        + research_derived_history.long_term_growth_claims(annual, fundamentals)
     )
 
 
@@ -180,7 +187,7 @@ def _annual_claims(annual: Any, fundamentals: Any) -> list[Claim]:
     keys = tuple(
         key
         for key in annual_history.PER_SHARE_KEYS
-        if not (key == "fcf_per_share_annual" and research_derived.is_balance_sheet_business(fundamentals))
+        if not (key == "fcf_per_share_annual" and research_derived_inputs.is_balance_sheet_business(fundamentals))
     )
     return [claim for claim in _filter_keys(annual, keys) if claim.history]
 
@@ -216,7 +223,7 @@ def _build_insider_activity(outputs: dict[str, Any]) -> list[Claim]:
         return []
     fixed = _filter_keys(insider, form_4.CLAIM_KEYS)
     people = [claim for key, claim in insider.items() if key.startswith("person.")]
-    return fixed + people + research_derived.insider_claims(insider, outputs.get("fetch_fundamentals"))
+    return fixed + people + research_derived_history.insider_claims(insider, outputs.get("fetch_fundamentals"))
 
 
 def _build_macro(outputs: dict[str, Any]) -> list[Claim]:

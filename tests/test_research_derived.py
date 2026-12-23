@@ -14,6 +14,8 @@ import pytest
 
 from app.schemas.research import Claim, ClaimHistoryPoint, Source
 from app.services import research_derived as rd
+from app.services import research_derived_history as rdh
+from app.services import research_derived_inputs as rdi
 
 PERIODS = ["2025-Q3", "2025-Q4", "2026-Q1", "2026-Q2", "2026-Q3"]
 FETCHED = datetime(2026, 11, 8, 14, 0, tzinfo=UTC)
@@ -116,7 +118,7 @@ class TestQuality:
 
     def test_every_claim_is_sourced_as_computed_with_its_formula(self) -> None:
         for claim in rd.quality_claims(FUND):
-            assert claim.source.tool == rd.DERIVED_TOOL
+            assert claim.source.tool == rdi.DERIVED_TOOL
             assert claim.source.detail
             assert claim.source.fetched_at == FETCHED
             assert claim.unit is not None
@@ -298,7 +300,7 @@ def test_long_term_growth_is_the_compound_annual_rate_between_named_years() -> N
             "revenue_per_share_annual", [(str(y), v) for y, v in zip(range(2015, 2026), [10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 25.937], strict=True)]
         ),
     }
-    [claim] = rd.long_term_growth_claims(annual, {})
+    [claim] = rdh.long_term_growth_claims(annual, {})
     assert claim.description == "Revenue per share, compound annual growth, 2015 → 2025"
     assert claim.unit == "fraction"
     # 10 → 25.937 over 10 years ≈ 10% a year.
@@ -311,7 +313,7 @@ def test_long_term_growth_needs_five_points_and_positive_endpoints() -> None:
         "revenue_per_share_annual": _annual("revenue_per_share_annual", [("2022", 1.0), ("2023", 2.0), ("2024", 3.0)]),
         "fcf_per_share_annual": _annual("fcf_per_share_annual", [(str(y), v) for y, v in zip(range(2019, 2026), [-1, 1, 2, 3, 4, 5, 6], strict=True)]),
     }
-    assert rd.long_term_growth_claims(annual, {}) == []
+    assert rdh.long_term_growth_claims(annual, {}) == []
 
 
 def test_banks_get_no_free_cash_flow_growth() -> None:
@@ -321,7 +323,7 @@ def test_banks_get_no_free_cash_flow_growth() -> None:
         "revenue_per_share_annual": _annual("revenue_per_share_annual", pts),
         "fcf_per_share_annual": _annual("fcf_per_share_annual", pts),
     }
-    descriptions = [c.description for c in rd.long_term_growth_claims(annual, fundamentals)]
+    descriptions = [c.description for c in rdh.long_term_growth_claims(annual, fundamentals)]
     assert descriptions == ["Revenue per share, compound annual growth, 2015 → 2025"]
 
 
@@ -351,7 +353,7 @@ class TestOwnHistory:
     history? Today's multiple against the median of its fiscal year-ends."""
 
     def test_the_median_of_the_year_end_readings(self) -> None:
-        d = by_description(rd.valuation_history_claims(FUND, ANNUAL))
+        d = by_description(rdh.valuation_history_claims(FUND, ANNUAL))
         median = d[MEDIAN_PE]
         assert median.value == pytest.approx(14.0)
         assert median.unit == "ratio"
@@ -359,7 +361,7 @@ class TestOwnHistory:
         assert d["Median price-to-free-cash-flow across 5 fiscal year-ends (2021–2025): the company's own norm, not today's multiple"].value == pytest.approx(25.0)
 
     def test_todays_multiple_against_that_median(self) -> None:
-        d = by_description(rd.valuation_history_claims(FUND, ANNUAL))
+        d = by_description(rdh.valuation_history_claims(FUND, ANNUAL))
         # FUND: trailing P/E 28, P/S 8.
         pe = d[
             "Trailing P/E vs its own median of 14.00 across 5 fiscal year-ends (2021–2025): "
@@ -374,7 +376,7 @@ class TestOwnHistory:
         assert ps.value == pytest.approx(8 / 6 - 1)
 
     def test_todays_price_to_free_cash_flow_is_price_to_sales_over_the_trailing_fcf_margin(self) -> None:
-        d = by_description(rd.valuation_history_claims(FUND, ANNUAL))
+        d = by_description(rdh.valuation_history_claims(FUND, ANNUAL))
         today = d["Price-to-free-cash-flow (trailing 12 months)"]
         assert today.value == pytest.approx(8.0 / (FCF_TTM / REV_TTM))
         assert today.unit == "ratio"
@@ -388,7 +390,7 @@ class TestOwnHistory:
         """DIS, 2026-11-14: P/S was 26% under its own median and the prose
         called it "above". The direction is computed, not read off a sign."""
         rich_history = {**ANNUAL, "ps_annual": annual([10.0, 11.0, 12.0, 13.0, 14.0])}
-        d = by_description(rd.valuation_history_claims(FUND, rich_history))
+        d = by_description(rdh.valuation_history_claims(FUND, rich_history))
         gap = d[
             "Price-to-sales vs its own median of 12.00 across 5 fiscal year-ends (2021–2025): "
             "today 8.00, below the median by"
@@ -400,7 +402,7 @@ class TestOwnHistory:
         price-to-free-cash-flow (24.6). Each comparison line now carries
         both figures, each with its own label, and the median line says
         it is not today's."""
-        for claim in rd.valuation_history_claims(FUND, ANNUAL):
+        for claim in rdh.valuation_history_claims(FUND, ANNUAL):
             text = claim.description
             if text.startswith("Median"):
                 assert "not today's" in text
@@ -411,30 +413,30 @@ class TestOwnHistory:
 
     def test_a_history_too_short_to_have_a_median_says_nothing(self) -> None:
         short = {**ANNUAL, "pe_annual": annual([10.0, 12.0, 14.0, 16.0])}
-        d = by_description(rd.valuation_history_claims(FUND, short))
+        d = by_description(rdh.valuation_history_claims(FUND, short))
         assert not any("P/E" in k for k in d)
         assert any(k.startswith("Median price-to-sales") for k in d)
 
     def test_a_loss_today_keeps_the_median_and_drops_the_comparison(self) -> None:
         losing = {**FUND, "trailing_pe": c(None)}
-        d = by_description(rd.valuation_history_claims(losing, ANNUAL))
+        d = by_description(rdh.valuation_history_claims(losing, ANNUAL))
         assert MEDIAN_PE in d
         assert not any(k.startswith("Trailing P/E vs its own median") for k in d)
 
     def test_a_bank_has_no_free_cash_flow_multiple(self) -> None:
         bank = {**FUND, "sector_tag": c("banks")}
-        text = " ".join(cl.description for cl in rd.valuation_history_claims(bank, ANNUAL)).lower()
+        text = " ".join(cl.description for cl in rdh.valuation_history_claims(bank, ANNUAL)).lower()
         assert "free-cash-flow" not in text
         assert "median p/e" in text
 
     def test_without_annual_history_only_todays_price_to_fcf_remains(self) -> None:
-        d = by_description(rd.valuation_history_claims(FUND, None))
+        d = by_description(rdh.valuation_history_claims(FUND, None))
         assert set(d) == {"Price-to-free-cash-flow (trailing 12 months)"}
-        assert rd.valuation_history_claims(None, None) == []
+        assert rdh.valuation_history_claims(None, None) == []
 
     def test_every_claim_is_sourced_as_computed_with_its_formula(self) -> None:
-        for claim in rd.valuation_history_claims(FUND, ANNUAL):
-            assert claim.source.tool == rd.DERIVED_TOOL
+        for claim in rdh.valuation_history_claims(FUND, ANNUAL):
+            assert claim.source.tool == rdi.DERIVED_TOOL
             assert claim.source.detail
             assert claim.unit is not None
 
@@ -446,12 +448,12 @@ class TestInsiders:
 
     def test_sales_and_purchases_as_a_share_of_market_cap(self) -> None:
         insider = {"sell_dollars": c(1_000_000_000.0), "buy_dollars": c(400_000_000.0)}
-        d = by_description(rd.insider_claims(insider, self.FUND))
+        d = by_description(rdh.insider_claims(insider, self.FUND))
         assert d["Officer and director sales as a share of market cap, last 6 months"].value == pytest.approx(0.00025)
         assert d["Officer and director purchases as a share of market cap, last 6 months"].value == pytest.approx(0.0001)
         assert all(cl.unit == "fraction" for cl in d.values())
 
     def test_nothing_when_there_were_no_trades_or_no_market_cap(self) -> None:
-        assert rd.insider_claims({"sell_dollars": c(0.0), "buy_dollars": c(0.0)}, self.FUND) == []
-        assert rd.insider_claims({"sell_dollars": c(1e9)}, {}) == []
-        assert rd.insider_claims(None, self.FUND) == []
+        assert rdh.insider_claims({"sell_dollars": c(0.0), "buy_dollars": c(0.0)}, self.FUND) == []
+        assert rdh.insider_claims({"sell_dollars": c(1e9)}, {}) == []
+        assert rdh.insider_claims(None, self.FUND) == []

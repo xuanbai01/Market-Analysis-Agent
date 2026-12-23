@@ -61,5 +61,14 @@ yarn-error.log*
 *.tmp
 .cache/
 
+# Kept on the owner's machine, not in the repo:
+# Codex's copies of .claude/skills and .claude/agents (AGENTS.md points at CLAUDE.md instead)
+.agents/
+.codex/
+# page shots from a readability review (npm run screenshots writes docs/images)
+frontend/ux-out/
+# the 2026-05 Strata mockups the archive mentions; their mock news credits made-up headlines to real outlets
+docs/screenshots/
+
 # SEC EDGAR disk cache (filings are immutable; safe to recreate on demand)
 .edgar_cache/

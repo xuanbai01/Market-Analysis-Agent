@@ -53,7 +53,7 @@ The repo is public. Each item is a few clicks, or say the word and Claude runs i
   gh run list -R xuanbai01/Market-Analysis-Agent --workflow iv-snapshot.yml --limit 200 --json databaseId,createdAt --jq '.[] | select(.createdAt < "2026-12-19T00:15:00Z") | .databaseId' | ForEach-Object { gh run delete $_ -R xuanbai01/Market-Analysis-Agent }
   ```
 - [x] **`/docs` in production:** *(closed 2026-12-22 at the owner's go-ahead)* decide whether to keep or close it. It lists every route and parameter to anyone. The routes are gated anyway, and the owner routes are left out of it. Closing it is a one-line change in `app/main.py` when `APP_ENV=prod`, which Claude can make.
-- [ ] **`docs/screenshots/`:** decide whether to commit or delete it. These are the five Strata design mockups (540 KB), linked from `tasks/archive-phases-1-5.md`. Their mock news rows credit made-up headlines to real outlets.
+- [x] **`docs/screenshots/`:** *(2026-12-22: kept on your PC and ignored by git, so they stay out of the public repo; delete the folder if you don't want them)* decide whether to commit or delete it. These are the five Strata design mockups (540 KB), linked from `tasks/archive-phases-1-5.md`. Their mock news rows credit made-up headlines to real outlets.
 
 ## 6. Back up the IV history (once a week; added 2026-12-22)
 

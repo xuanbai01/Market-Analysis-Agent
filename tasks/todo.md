@@ -41,7 +41,7 @@ The owner: "the overall picture of the dashboard is good, but the detail and the
 
 - [ ] **What a visitor sees** (the owner's pick; ADR 0010 lists four ways): rebuild the demo's reports on a schedule, put the options page in the demo from stored data only, a sample-data mode of `/positions` and `/trades` from made-up figures, or README screenshots (done: `npm run screenshots`). The pick goes in an amendment to ADR 0010.
 - [ ] **The research side's monthly check** (Claude): `uv run python scripts/smoke.py AAPL --skip-13f` against the live providers, since nobody opens the dashboard and CI mocks them. First: January 2027. A scheduled demo rebuild would take this over.
-- [ ] **`AGENTS.md`, `.agents/`, `.codex/`** (untracked): `AGENTS.md` is a 2026-11-13 copy of CLAUDE.md that still describes the research assistant. Commit it as a pointer to CLAUDE.md, or delete it. `frontend/ux-out/` belongs in `.gitignore`.
+- [x] **`AGENTS.md`, `.agents/`, `.codex/`** (untracked): `AGENTS.md` was a 2026-11-13 copy of CLAUDE.md that still described the research assistant. *Done 2026-12-22 (`chore/untracked-tidy`): `AGENTS.md` is a committed pointer to CLAUDE.md; `.agents/` and `.codex/` (Codex's copies of the Claude skills and reviewer), `frontend/ux-out/` and `docs/screenshots/` stay on the owner's machine, ignored by git.*
 
 ## In progress: four features from the owner's trading (2026-12-20)
 
@@ -196,7 +196,7 @@ The owner asked what their trades can tell them beyond gains and losses: "what c
    - [x] **Branch protection on `main`** *(since 2026-12-19)*: a PR with the four CI checks green, no approvals, no bypass. The browser tests became the fifth on 2026-12-21.
    - [x] **Delete the old IV Snapshot runs:** the runs before 2026-12-18 have public logs that name tracked tickers (`gh run delete`). *Done 2026-12-21 by Claude: all 49 runs before #144 (2026-11-15 to 2026-12-18) deleted; the 3 since stay, and they log counts only.*
    - [x] **`/docs` and `/openapi.json`:** *(closed in production 2026-12-22, `chore/ops-and-showcase`)* open in production (security.md A05: "revisit before public launch"), and the demo is public now. Keep them or close them. The owner routes are already left out of the schema.
-   - [ ] **`docs/screenshots/`:** commit it or delete it. The README screenshots (C1 below) are still to be captured by hand.
+   - [x] **`docs/screenshots/`:** *kept on the owner's machine and ignored by git (2026-12-22): the mockups' news rows credit made-up headlines to real outlets, so they stay out of the public repo. The README screenshots come from `npm run screenshots`.*
 6. **Pick the next feature** *(picked 2026-12-20: the four features at the top, the first built now on checked figures only)* (together, after step 4): the owner lists what they still go to another site, or tastytrade's app, for when they trade. Claude turns the top item into a plan here, with an ADR if it changes the product's shape, as two PRs: backend, then page. The older ideas stay open below: the buybacks vs dividends lens, the options follow-ups, Phase 6.
 
 ## In progress: Dependabot's first alerts (2026-12-19)
@@ -241,7 +241,7 @@ Owner actions (they need an account or a decision):
 
 - [x] **`FRED_API_KEY` on Fly** — set by the owner 2026-11-13. Reports cached before it keep an empty Macro section until they rebuild (the version bump in A2 does that).
 - [x] **`DEEPSEEK_API_KEY` as a GitHub Actions secret** — set 2026-11-13; the Live Eval workflow ran on `main` the same day, 5 of 5 at factuality 1.000.
-- [ ] **`docs/screenshots/`** (the Strata mockups the archive links to) is untracked: commit it or delete it. *(In the 2026-12-19 plan, step 5.)*
+- [x] **`docs/screenshots/`** (the Strata mockups the archive links to) is untracked: commit it or delete it. *(Kept locally and ignored by git, 2026-12-22.)*
 - [x] **Branch protection on `main`.** *(Done 2026-12-19: the 2026-12-19 plan, step 5.)*
 - [x] **AI PR review on DeepSeek** *(#97)* — the Claude Code Action needed an `ANTHROPIC_API_KEY` that was never set, so it passed having reviewed nothing. `scripts/ai_review.py` sends the diff to DeepSeek with the `DEEPSEEK_API_KEY` secret already set for the Live Eval and keeps one PR comment.
 

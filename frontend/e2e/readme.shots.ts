@@ -11,6 +11,14 @@ import { REPORT, prices } from "./report";
 
 const OUT = "../docs/images";
 const range = (url: URL) => url.searchParams.get("range") ?? "60D";
+// One fixed moment for every shot, so "generated 4 days ago" and the days to
+// expiry read the same each time they are regenerated (the fixtures' expiries
+// are in December 2026).
+const NOW = new Date("2026-11-16T15:00:10Z");
+
+test.beforeEach(async ({ page }) => {
+  await page.clock.setFixedTime(NOW);
+});
 
 async function shoot(page: Page, name: string): Promise<void> {
   await page.waitForLoadState("networkidle");
@@ -43,7 +51,6 @@ test("the options page", async ({ page }) => {
 });
 
 test("the positions page", async ({ page }) => {
-  await page.clock.setFixedTime(new Date("2026-11-16T15:00:10Z")); // the fixtures' expiries are in December 2026
   await signIn(page, { owner: true });
   const nvdaOnly = (answer: unknown) => (url: URL) => (url.pathname.includes("/NVDA") ? answer : new Fail(404, "No options for this ticker."));
   await mockApi(page, {

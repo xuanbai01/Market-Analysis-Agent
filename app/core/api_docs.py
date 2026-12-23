@@ -8,7 +8,8 @@ local development included, they stay at their usual addresses.
 
 from dataclasses import dataclass
 
-PRODUCTION = "prod"
+# The names production goes by: `APP_ENV=prod` in fly.toml, and the long form.
+PRODUCTION = {"prod", "production"}
 
 
 @dataclass(frozen=True)
@@ -19,6 +20,6 @@ class DocsRoutes:
 
 
 def docs_routes(app_env: str) -> DocsRoutes:
-    if app_env.strip().lower() == PRODUCTION:
+    if app_env.strip().lower() in PRODUCTION:
         return DocsRoutes(docs_url=None, redoc_url=None, openapi_url=None)
     return DocsRoutes(docs_url="/docs", redoc_url="/redoc", openapi_url="/openapi.json")

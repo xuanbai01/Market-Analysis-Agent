@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 from app.core.api_docs import docs_routes
 
 
-@pytest.mark.parametrize("app_env", ["prod", "PROD", " prod "])
+@pytest.mark.parametrize("app_env", ["prod", "PROD", " prod ", "production"])
 def test_production_serves_no_docs_page_and_no_schema(app_env: str) -> None:
     docs = docs_routes(app_env)
     assert (docs.docs_url, docs.redoc_url, docs.openapi_url) == (None, None, None)

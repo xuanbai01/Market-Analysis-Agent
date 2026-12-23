@@ -246,3 +246,26 @@ export const LENS = {
   generated_at: "2026-12-18T21:00:00Z",
   excluded: ["FOXR"],
 };
+
+/**
+ * A made-up stored session of open interest by strike (the walls page):
+ * three expiries, strikes 1% apart within 10% of the price, calls piling
+ * up above it and puts below, with a wall each side.
+ */
+export function openInterest(symbol: string, spot: number) {
+  const expiry = (iso: string, days: number, scale: number) => {
+    const strikes = Array.from({ length: 21 }, (_, i) => Math.round(spot * (0.9 + i * 0.01)));
+    const calls = strikes.map((k) => (k > spot ? Math.round(scale * (k === strikes[14] ? 9 : 1 + (k - spot) / spot * 20)) : Math.round(scale * 0.3)));
+    const puts = strikes.map((k) => (k < spot ? Math.round(scale * (k === strikes[6] ? 8 : 1 + (spot - k) / spot * 15)) : Math.round(scale * 0.2)));
+    return {
+      expiry: iso, days, max_pain: strikes[10],
+      call_open_interest: calls.reduce((a, b) => a + b, 0), put_open_interest: puts.reduce((a, b) => a + b, 0),
+      strikes, calls, puts,
+    };
+  };
+  return {
+    symbol, trade_date: "2026-12-18", as_of: "2026-12-18T21:00:00Z", spot, band: 0.3,
+    sessions: ["2026-12-18", "2026-12-17"],
+    expiries: [expiry("2026-12-21", 1, 400), expiry("2026-12-24", 6, 900), expiry("2027-01-15", 28, 6000)],
+  };
+}

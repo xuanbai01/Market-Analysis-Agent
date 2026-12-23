@@ -75,6 +75,16 @@ export function IconOptions() {
   );
 }
 
+/** Bars of different heights over an axis: open interest by strike (walls). */
+export function IconWalls() {
+  return (
+    <Icon>
+      <path d="M2.5 13.5h11" />
+      <path d="M4.5 11V8.5M7 11V4M9.5 11V6.5M12 11V9" />
+    </Icon>
+  );
+}
+
 /** A page with a folded corner: a company's research dashboard. */
 export function IconResearch() {
   return (

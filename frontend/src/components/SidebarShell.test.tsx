@@ -77,9 +77,11 @@ describe("SidebarShell — navigation", () => {
     expect(main.getAllByRole("link").map((a) => a.getAttribute("aria-label"))).toEqual([
       "Home",
       "Options",
+      "Walls",
       "Positions",
       "Trades",
     ]);
+    expect(main.getByRole("link", { name: "Walls" })).toHaveAttribute("href", "/walls");
     const research = within(screen.getByRole("navigation", { name: "Research" }));
     expect(research.getByRole("heading", { name: "Research" })).toBeInTheDocument();
     expect(research.getAllByRole("link").map((a) => a.textContent)).toEqual(["Compare", "Lenses"]);

@@ -88,9 +88,30 @@ export function markerText(x: number, width: number): { x: number; anchor: "star
   return x > width - PAD.right - 110 ? { x: x - 4, anchor: "end" } : { x: x + 4, anchor: "start" };
 }
 
-export function AxisText({ x, y, anchor = "end", children }: { x: number; y: number; anchor?: "start" | "middle" | "end"; children: ReactNode }) {
+export function AxisText({
+  x,
+  y,
+  anchor = "end",
+  halo = false,
+  children,
+}: {
+  x: number;
+  y: number;
+  anchor?: "start" | "middle" | "end";
+  /** A ring of the chart's background round the letters, so text over bars stays readable. */
+  halo?: boolean;
+  children: ReactNode;
+}) {
   return (
-    <text x={x} y={y} textAnchor={anchor} fontSize={12} fill={COLOR.axis} fontFamily={FONT}>
+    <text
+      x={x}
+      y={y}
+      textAnchor={anchor}
+      fontSize={12}
+      fill={COLOR.axis}
+      fontFamily={FONT}
+      {...(halo ? { stroke: COLOR.surface, strokeWidth: 4, strokeLinejoin: "round" as const, paintOrder: "stroke" } : {})}
+    >
       {children}
     </text>
   );
@@ -202,7 +223,7 @@ export function StatsTable({ rows, testId }: { rows: { label: string; value: str
 
 export function Legend({ items }: { items: { label: string; color: string }[] }) {
   return (
-    <div className="mb-2 flex gap-4 text-caption text-strata-dim">
+    <div className="mb-2 flex flex-wrap gap-x-4 gap-y-1 text-caption text-strata-dim">
       {items.map((item) => (
         <span key={item.label} className="flex items-center gap-1.5">
           <span className="h-2 w-2 rounded-full" style={{ background: item.color }} aria-hidden="true" />

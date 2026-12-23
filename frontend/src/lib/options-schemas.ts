@@ -132,6 +132,33 @@ export const EarningsBlockSchema = z.object({
 export type EarningsBlock = z.infer<typeof EarningsBlockSchema>;
 
 /** One session's open interest over every listed expiry (option_oi_totals). */
+/** One expiry's open interest by strike near the price, from the nightly
+ * whole-chain read (app/schemas/options.py ``ExpiryOpenInterest``). */
+export const ExpiryOpenInterestSchema = z.object({
+  expiry: z.string(),
+  days: Num,
+  call_open_interest: Num,
+  put_open_interest: Num,
+  max_pain: MaybeNum,
+  strikes: z.array(Num),
+  calls: z.array(Num),
+  puts: z.array(Num),
+});
+export type ExpiryOpenInterest = z.infer<typeof ExpiryOpenInterestSchema>;
+
+/** A stored session's open interest by strike for every expiry read: what
+ * the walls page adds up over a window of expiries. */
+export const OpenInterestByStrikeSchema = z.object({
+  symbol: z.string(),
+  trade_date: z.string(),
+  as_of: z.string(),
+  spot: Num,
+  band: Num,
+  expiries: z.array(ExpiryOpenInterestSchema),
+  sessions: z.array(z.string()),
+});
+export type OpenInterestByStrike = z.infer<typeof OpenInterestByStrikeSchema>;
+
 export const OpenInterestTotalSchema = z.object({ date: z.string(), call: Num, put: Num, expiries: Num, listed: Num });
 export type OpenInterestTotal = z.infer<typeof OpenInterestTotalSchema>;
 

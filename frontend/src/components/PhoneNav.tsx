@@ -29,6 +29,7 @@ import {
   IconSearch,
   IconSignOut,
   IconTrades,
+  IconWalls,
 } from "./icons";
 
 export interface PhoneNavProps {
@@ -113,12 +114,13 @@ export function PhoneNav(props: PhoneNavProps) {
       </nav>
       {open && (
         <MoreSheet onClose={close}>
-          {owner && (
-            <nav aria-label="Trade" className="mb-4 flex flex-col gap-0.5">
-              <h3 className="mb-1 text-label text-strata-muted">Trade</h3>
+          <nav aria-label="Trade" className="mb-4 flex flex-col gap-0.5">
+            <h3 className="mb-1 text-label text-strata-muted">Trade</h3>
+            <SheetLink to={ROUTES.walls} label="Walls" icon={<IconWalls />} active={pathname.startsWith(ROUTES.walls)} onPick={close} />
+            {owner && (
               <SheetLink to={ROUTES.trades} label="Trades" icon={<IconTrades />} active={pathname.startsWith(ROUTES.trades)} onPick={close} />
-            </nav>
-          )}
+            )}
+          </nav>
           <Watchlist tickers={watchlist} currentTicker={currentTicker} pathname={pathname} onPick={close} onRemove={onUnwatch} />
           <nav aria-label="Research" className="mb-4 flex flex-col gap-0.5">
             <h3 className="mb-1 text-label text-strata-muted">Research</h3>

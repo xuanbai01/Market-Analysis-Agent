@@ -13,6 +13,8 @@ import {
 import {
   type ExpiryChain,
   ExpiryChainSchema,
+  type OpenInterestByStrike,
+  OpenInterestByStrikeSchema,
   type OptionsRead,
   OptionsReadSchema,
   type OptionsReport,
@@ -57,4 +59,13 @@ export function fetchOptionsChain(symbol: string, expiry: string, opts?: ReadOpt
 export function fetchOptionsRead(symbol: string): Promise<OptionsRead> {
   const ticker = encodeURIComponent(symbol.toUpperCase());
   return getJson(`/v1/options/${ticker}/read`, (resp) => parseJsonAndValidate(resp, OptionsReadSchema));
+}
+
+/** A stored session's open interest by strike, the latest when ``date``
+ * (YYYY-MM-DD) is left out: the walls page. Stored data only, so it never
+ * spends an options lookup; a 404 means the nightly run doesn't store it. */
+export function fetchOpenInterest(symbol: string, date?: string): Promise<OpenInterestByStrike> {
+  const ticker = encodeURIComponent(symbol.toUpperCase());
+  const when = date ? `?date=${encodeURIComponent(date)}` : "";
+  return getJson(`/v1/options/${ticker}/open-interest${when}`, (resp) => parseJsonAndValidate(resp, OpenInterestByStrikeSchema));
 }

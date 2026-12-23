@@ -17,6 +17,7 @@ import {
   POSITIONS_CHAIN,
   RAW_OPTIONS_REPORT,
   TRADES,
+  openInterest,
 } from "./fixtures";
 import { Fail, expectHealthy, mockApi, signIn } from "./mock-api";
 import { DISTRESSED_REPORT, PEER_REPORT, REPORT, prices } from "./report";
@@ -100,6 +101,26 @@ test("the options page", async ({ page }) => {
   // The page's own drawing: the first svg on a phone is the hidden sidebar's.
   await expect(page.getByTestId("options-tiles")).toBeVisible();
   await expect(page.locator("main svg[role='img']").first()).toBeVisible();
+  await expectHealthy(page, watch);
+});
+
+test("the walls page: SPY, QQQ and NVDA over a window of expiries", async ({ page }) => {
+  await signIn(page);
+  const watch = await mockApi(page, {
+    "GET /v1/market/overview": OVERVIEW,
+    "GET /v1/options/SPY/open-interest": openInterest("SPY", 700),
+    "GET /v1/options/QQQ/open-interest": openInterest("QQQ", 600),
+    "GET /v1/options/NVDA/open-interest": openInterest("NVDA", 140),
+  });
+  await page.goto("/walls");
+  await expect(page.getByTestId("walls-title")).toBeVisible();
+  await expect(page.getByTestId("walls-summary")).toHaveCount(3);
+  await expect(page.getByTestId("walls-oi")).toHaveCount(3);
+  await page.getByRole("button", { name: "≤30D" }).click();
+  await expect(page.getByRole("region", { name: "SPY walls" }).getByTestId("walls-summary")).toContainText("every strike of 3 expiries");
+  await page.getByLabel("One expiry").selectOption("2027-01-15");
+  // One expiry has a max pain (marked on the chart; on a phone, named in its legend).
+  await expect(page.getByRole("region", { name: "NVDA walls" }).getByTestId("walls-stats")).toContainText(/Max pain\s*\$140/);
   await expectHealthy(page, watch);
 });
 

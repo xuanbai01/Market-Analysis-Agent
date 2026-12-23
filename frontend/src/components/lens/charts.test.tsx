@@ -135,4 +135,27 @@ describe("narrow containers", () => {
     expect(widths.length).toBeGreaterThan(0);
     expect(Math.min(...widths)).toBeGreaterThanOrEqual(0);
   });
+
+  it("on a phone, skips every other year back from the latest, so the last two aren't side by side", () => {
+    class PhoneObserver {
+      constructor(private readonly cb: ResizeObserverCallback) {}
+      observe() {
+        this.cb([{ contentRect: { width: 300 } } as ResizeObserverEntry], this as unknown as ResizeObserver);
+      }
+      disconnect() {}
+      unobserve() {}
+    }
+    vi.stubGlobal("ResizeObserver", PhoneObserver);
+    const years = Array.from({ length: 10 }, (_, i) => 2016 + i);
+    const stat = (year: number) => ({ year, companies: 1, median: 0.1, p25: 0.1, p75: 0.1, low: 0.1, low_ticker: "AAA", high: 0.1, high_ticker: "AAA", total: 1e9 });
+    const decade: LensReport = {
+      ...LENS,
+      years,
+      companies: [{ ticker: "AAA", name: "Alpha", points: years.map((year) => ({ year, value: 1e9, revenue: 1e10, ocf: 3e9, intensity: 0.1, to_ocf: 0.33 })) }],
+      stats: years.map(stat),
+    };
+    const { container } = render(<DistributionChart report={decade} />);
+    const shown = svgTexts(container, /^'\d\d$/);
+    expect(shown).toEqual(["'17", "'19", "'21", "'23", "'25"]);
+  });
 });

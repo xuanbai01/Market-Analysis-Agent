@@ -160,3 +160,89 @@ export const POSITIONS_CHAIN = {
     assumption: "Gamma exposure assumes dealers are long the calls and short the puts.",
   },
 };
+
+/** The home page's past reports: made-up tickers, newest first. */
+export const PAST_REPORTS = [
+  { symbol: "ACME", focus: "full", report_date: "2026-12-18", generated_at: "2026-12-18T21:00:00Z", overall_confidence: "high" },
+  { symbol: "BOLT", focus: "earnings", report_date: "2026-12-17", generated_at: "2026-12-17T15:30:00Z", overall_confidence: "medium" },
+  { symbol: "CRUX", focus: "full", report_date: "2026-12-10", generated_at: "2026-12-10T14:05:00Z", overall_confidence: "low" },
+];
+
+const LENS_METRIC = { key: "capex", label: "Capex", short: "capex", definition: "Capex is purchases of property and equipment." };
+
+/** Five made-up companies over ten years: revenue, its yearly growth, and
+ *  capex as a share of revenue in the first and last year. */
+const LENS_COMPANIES: [string, string, number, number, number, number][] = [
+  ["ALFA", "Alfa Holdings", 90e9, 1.12, 0.06, 0.22],
+  ["BRIO", "Brio Networks", 160e9, 1.06, 0.04, 0.07],
+  ["CADE", "Cadence Retail", 240e9, 1.09, 0.05, 0.11],
+  ["DUNE", "Dune Software", 40e9, 1.15, 0.03, 0.05],
+  ["EMBR", "Ember Devices", 120e9, 1.03, 0.08, 0.14],
+];
+
+const LENS_YEARS = Array.from({ length: 10 }, (_, i) => 2016 + i);
+
+const LENS_POINTS = LENS_COMPANIES.map(([ticker, name, revenue0, growth, first, last]) => ({
+  ticker,
+  name,
+  points: LENS_YEARS.map((year, i) => {
+    const revenue = Math.round(revenue0 * growth ** i);
+    const intensity = first + ((last - first) * i) / (LENS_YEARS.length - 1);
+    const value = Math.round(revenue * intensity);
+    const ocf = Math.round(revenue * 0.3);
+    return { year, value, revenue, ocf, intensity: value / revenue, to_ocf: value / ocf };
+  }),
+}));
+
+/** The share at `q` of sorted values, interpolated as numpy does by default. */
+function quantile(sorted: number[], q: number): number {
+  const at = (sorted.length - 1) * q;
+  const lo = Math.floor(at);
+  return sorted[lo] + (sorted[Math.min(lo + 1, sorted.length - 1)] - sorted[lo]) * (at - lo);
+}
+
+const LENS_STATS = LENS_YEARS.map((year, i) => {
+  const rows = LENS_POINTS.map((c) => ({ ticker: c.ticker, ...c.points[i] })).sort((a, b) => a.intensity - b.intensity);
+  const shares = rows.map((r) => r.intensity);
+  return {
+    year,
+    companies: rows.length,
+    median: quantile(shares, 0.5),
+    p25: quantile(shares, 0.25),
+    p75: quantile(shares, 0.75),
+    low: shares[0],
+    low_ticker: rows[0].ticker,
+    high: shares[shares.length - 1],
+    high_ticker: rows[rows.length - 1].ticker,
+    total: rows.reduce((sum, r) => sum + r.value, 0),
+  };
+});
+
+const LENS_SOURCE = { tool: "computed.analytics", fetched_at: "2026-12-18T21:00:00Z" };
+
+export const LENSES = [
+  { id: "megacap-capex", title: "Made-up capex", description: "How much of their revenue five companies reinvest.", tickers: LENS_COMPANIES.map((c) => c[0]), metric: LENS_METRIC },
+  { id: "megacap-sbc", title: "Made-up stock pay", description: "Stock-based compensation as a share of revenue.", tickers: ["ALFA", "BRIO", "CADE"], metric: { ...LENS_METRIC, key: "sbc", label: "SBC", short: "SBC" } },
+];
+
+/** A lens with one company left out, so the page names it. */
+export const LENS = {
+  ...LENSES[0],
+  method: "SEC XBRL annual filings, made up for the browser test.",
+  years: LENS_YEARS,
+  companies: LENS_POINTS,
+  stats: LENS_STATS,
+  facts: [
+    { description: "Highest capex intensity, CY2025: ALFA", value: LENS_STATS[9].high, unit: "fraction", source: LENS_SOURCE, history: [] },
+    { description: "Median capex intensity, CY2025", value: LENS_STATS[9].median, unit: "fraction", source: LENS_SOURCE, history: [] },
+  ],
+  narrative: {
+    headline: "One company's spending pulled away from the group.",
+    points: [
+      { title: "A widening gap", text: "ALFA's capex is the largest share of revenue in the group.", claim_refs: [{ section: "Lens", index: 0 }] },
+      { title: "The middle", text: "The median company spends about a tenth of its revenue.", claim_refs: [{ section: "Lens", index: 1 }] },
+    ],
+  },
+  generated_at: "2026-12-18T21:00:00Z",
+  excluded: ["FOXR"],
+};

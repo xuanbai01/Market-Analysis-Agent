@@ -9,6 +9,7 @@ import { useState } from "react";
 import { usdBillionsTick } from "../../lib/chart-format";
 import { companiesInYear, companyColor, usdBillions } from "../../lib/lens";
 import type { LensReport } from "../../lib/schemas";
+import { SCROLL_FOCUS, scrollRegion } from "../../lib/scroll-region";
 import { useMeasuredWidth } from "../../lib/use-measured-width";
 import { niceTicks } from "../MultiLine";
 
@@ -18,9 +19,10 @@ interface Props {
 }
 
 const FALLBACK_WIDTH = 640;
-// Below this the scales would invert (negative inner width); the chart
-// keeps this width and scrolls sideways instead.
-const MIN_WIDTH = 360;
+// Below this the scales would crowd; the chart keeps this width and
+// scrolls sideways instead. Low enough that a phone's card holds it: at
+// 360 a 412 px phone scrolled 36 px and hid the latest year.
+const MIN_WIDTH = 260;
 const PAD = { top: 18, right: 12, bottom: 26, left: 50 };
 const SURFACE = "#0e1116";
 
@@ -43,7 +45,12 @@ export function AmountBars({ report, height = 240 }: Props) {
   const showTotals = band >= 38;
 
   return (
-    <div ref={measureRef} className="relative w-full overflow-x-auto" data-testid="lens-bars">
+    <div
+      ref={measureRef}
+      className={`w-full overflow-x-auto ${SCROLL_FOCUS}`}
+      data-testid="lens-bars"
+      {...scrollRegion(`Total ${metric.short} by year`)}
+    >
       <svg
         width={W}
         height={height}

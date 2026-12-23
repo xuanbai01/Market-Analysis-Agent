@@ -15,6 +15,7 @@ import { useState } from "react";
 import { fractionPctTick } from "../../lib/chart-format";
 import { companiesInYear, companyColor, pct } from "../../lib/lens";
 import type { LensReport } from "../../lib/schemas";
+import { SCROLL_FOCUS, scrollRegion } from "../../lib/scroll-region";
 import { useMeasuredWidth } from "../../lib/use-measured-width";
 import { niceTicks } from "../MultiLine";
 
@@ -24,9 +25,10 @@ interface Props {
 }
 
 const FALLBACK_WIDTH = 640;
-// Below this the scales would invert (negative inner width); the chart
-// keeps this width and scrolls sideways instead.
-const MIN_WIDTH = 360;
+// Below this the scales would crowd; the chart keeps this width and
+// scrolls sideways instead. Low enough that a phone's card holds it: at
+// 360 a 412 px phone scrolled 36 px and hid the latest year.
+const MIN_WIDTH = 260;
 const PAD = { top: 14, right: 64, bottom: 26, left: 42 };
 const LABEL_GAP = 12;
 const SURFACE = "#0e1116";
@@ -68,6 +70,9 @@ export function DistributionChart({ report, height = 300 }: Props) {
     labels[i].y = Math.max(labels[i].y, labels[i - 1].y + LABEL_GAP);
   }
 
+  // Every other year when they crowd, counted back from the latest, which
+  // always shows: counted from the first, an even count put the last two
+  // side by side ("'24 '25").
   const everyOther = step < 34;
   const first = stats[0];
   const latest = stats[stats.length - 1];
@@ -75,7 +80,12 @@ export function DistributionChart({ report, height = 300 }: Props) {
   const hoverStats = hoverYear === null ? null : stats.find((s) => s.year === hoverYear) ?? null;
 
   return (
-    <div ref={measureRef} className="relative w-full overflow-x-auto" data-testid="lens-distribution">
+    <div
+      ref={measureRef}
+      className={`w-full overflow-x-auto ${SCROLL_FOCUS}`}
+      data-testid="lens-distribution"
+      {...scrollRegion(`${metric.label} intensity by company`)}
+    >
       <svg
         width={W}
         height={height}
@@ -93,7 +103,7 @@ export function DistributionChart({ report, height = 300 }: Props) {
           </g>
         ))}
         {years.map((year, i) =>
-          everyOther && i % 2 === 1 && i !== last ? null : (
+          everyOther && (last - i) % 2 === 1 ? null : (
             <text key={year} x={x(i)} y={height - 8} textAnchor="middle" fontSize={12} fill="#8892a0" fontFamily="JetBrains Mono, monospace">
               {`'${String(year).slice(2)}`}
             </text>

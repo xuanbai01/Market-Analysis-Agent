@@ -6,9 +6,20 @@
  */
 import { expect, test } from "@playwright/test";
 
-import { DEMO_INDEX, HELD_TO_EXPIRY, OPEN_POSITIONS, OVERVIEW, POSITIONS_CHAIN, RAW_OPTIONS_REPORT, TRADES } from "./fixtures";
+import {
+  DEMO_INDEX,
+  HELD_TO_EXPIRY,
+  LENS,
+  LENSES,
+  OPEN_POSITIONS,
+  OVERVIEW,
+  PAST_REPORTS,
+  POSITIONS_CHAIN,
+  RAW_OPTIONS_REPORT,
+  TRADES,
+} from "./fixtures";
 import { Fail, expectHealthy, mockApi, signIn } from "./mock-api";
-import { DISTRESSED_REPORT, REPORT, prices } from "./report";
+import { DISTRESSED_REPORT, PEER_REPORT, REPORT, prices } from "./report";
 
 const range = (url: URL) => url.searchParams.get("range") ?? "60D";
 
@@ -182,5 +193,73 @@ test("the positions page, at a glance", async ({ page }) => {
 
   await nvda.getByText("Legs, quotes and the figures in words").click();
   await expect(nvda.getByTestId("position-legs")).toBeVisible();
+  await expectHealthy(page, watch);
+});
+
+test("the home page and the search", async ({ page }) => {
+  await signIn(page);
+  const watch = await mockApi(page, {
+    "GET /v1/market/overview": OVERVIEW,
+    "GET /v1/research": PAST_REPORTS,
+  });
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Research any ticker" })).toBeVisible();
+  for (const symbol of ["ACME", "BOLT", "CRUX"]) {
+    await expect(page.getByRole("main").getByRole("button", { name: new RegExp(symbol) })).toBeVisible();
+  }
+  await expectHealthy(page, watch);
+
+  await page.keyboard.press("Control+K");
+  await expect(page.getByRole("dialog", { name: "Ticker search" })).toBeVisible();
+  await expectHealthy(page, watch);
+});
+
+test("two companies side by side", async ({ page }) => {
+  await signIn(page);
+  const watch = await mockApi(page, {
+    "GET /v1/market/overview": OVERVIEW,
+    "POST /v1/research/ACME": REPORT,
+    "POST /v1/research/BOLT": PEER_REPORT,
+    "GET /v1/market/*/prices": (url: URL) => prices(url.pathname.split("/")[3], range(url)),
+  });
+  await page.goto("/compare?a=ACME&b=BOLT");
+  await expect(page.getByTestId("compare-container")).toBeVisible();
+  await expect(page.getByText("Bolt Systems Inc.").first()).toBeVisible();
+  for (const part of ["compare-price-chart", "compare-growth-panel"]) {
+    await expect(page.getByTestId(part).first(), part).toBeVisible();
+  }
+  await expectHealthy(page, watch);
+});
+
+test("the lenses: the list and one lens", async ({ page }) => {
+  await signIn(page);
+  const watch = await mockApi(page, {
+    "GET /v1/market/overview": OVERVIEW,
+    "GET /v1/lens": LENSES,
+    "GET /v1/lens/megacap-capex": LENS,
+  });
+  await page.goto("/lens");
+  await expect(page.getByTestId("lens-card")).toHaveCount(2);
+  await expectHealthy(page, watch);
+
+  await page.getByTestId("lens-card").first().click();
+  await expect(page.getByTestId("lens-distribution")).toBeVisible();
+  await expect(page.getByTestId("lens-bars")).toBeVisible();
+  await expect(page.getByTestId("lens-row")).toHaveCount(5);
+  await expect(page.getByTestId("lens-excluded")).toContainText("FOXR");
+  await expect(page.getByTestId("lens-narrative")).toBeVisible();
+  // Both charts fit, a phone's card included: at 360 px wide they scrolled
+  // there and hid the latest year until 2026-12-22.
+  for (const chart of ["lens-distribution", "lens-bars"]) {
+    const [scroll, client] = await page.getByTestId(chart).evaluate((box) => [box.scrollWidth, box.clientWidth]);
+    expect(scroll, chart).toBeLessThanOrEqual(client);
+  }
+  await expectHealthy(page, watch);
+});
+
+test("the demo's list of tickers", async ({ page }) => {
+  const watch = await mockApi(page, { "GET /v1/demo": DEMO_INDEX });
+  await page.goto("/demo");
+  await expect(page.getByTestId("demo-ticker")).toHaveCount(1);
   await expectHealthy(page, watch);
 });

@@ -156,3 +156,24 @@ Decided:
 ### Revisit when
 
 - Fly's scheduler proves unreliable too: the alarm will show it. An always-on machine running a crontab costs about $2 a month.
+
+## Amendment, 2026-12-23: open interest by strike, stored nightly, for the walls page
+
+The owner wants the call and put walls of NVDA beside QQQ's and SPY's over a window of expiries: the next few days, a week, a month (the front-door plan's step 2, `tasks/todo.md`). That needs every expiry's open interest strike by strike, and the options page reads only about ten of the 25–30 expiries SPY lists in two months. No free source keeps past open interest by strike, so a day not stored is lost, as with the IV snapshot.
+
+Decided:
+
+1. **The nightly run stores it** in `option_oi_strikes`, one row per ticker and session, insert-only like the other option tables.
+   - **From the read it already does:** the run reads every listed expiry of `OPTIONS_FULL_CHAIN_SYMBOLS` (QQQ, SPY, NVDA) for the whole-chain totals (`options_full_chain`). The same read gives the strikes, so it costs no Yahoo call.
+   - **What a row holds:** for each expiry after the session, its whole-chain call and put open interest, its max pain from every strike, and the strikes within 30% of the close with anything open, each side's open interest in step.
+   - **Read again until both rows are in:** a ticker counts as done once its totals and its strikes are stored, so a session stored before this table, or a strikes insert that failed after its totals, is filled in by the next call.
+   - **Size:** about 50 KB of JSON for SPY's 29 expiries, 41 for QQQ, 10 for NVDA: roughly 9 MB a year after Postgres compresses it, against Neon's 0.5 GB.
+2. **Open interest changes once a day,** counted overnight, so a nightly row is the day's whole picture. The page adds the chosen expiries up itself.
+3. **`GET /v1/options/{symbol}/open-interest`** serves a session's row (the latest, or `?date=`), with the sessions stored, newest first. Stored data only: it never asks Yahoo, so it isn't rate-limited. 404 for a ticker or a session not stored.
+4. **The backup holds it** (`snapshot_backup`), 20 rows a statement rather than 500.
+5. **Yahoo's chain leaves out some far strikes.** For NVDA's Dec 23 expiry it listed about 250,000 contracts against optioncharts.io's 306,000: the 240 and 245 calls were missing. The strikes it lists matched to the contract or within 2%, and max pain matched on all 11 expiries compared.
+
+### Revisit when
+
+- A ticker the run doesn't read is wanted on the walls page often: add it to `OPTIONS_FULL_CHAIN_SYMBOLS`, or read it on demand (the plan's step 2 lists that).
+- The table outgrows Neon's free plan: thin the band, or drop strikes with little open on either side.

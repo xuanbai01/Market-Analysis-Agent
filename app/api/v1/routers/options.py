@@ -14,12 +14,14 @@ from app.api.v1.dependencies import (
 from app.core.auth import require_shared_secret
 from app.schemas.options import (
     ExpiryChain,
+    OpenInterestByStrike,
     OptionsRead,
     OptionsReport,
     SnapshotCoverage,
     SnapshotRun,
 )
 from app.services.options_chain import SymbolNotFound
+from app.services.options_open_interest import NotStored, open_interest
 from app.services.options_read import NothingToRead, ReadUnavailable, get_read, has_read
 from app.services.options_report import (
     ExpiryNotListed,
@@ -115,6 +117,28 @@ async def options_read(
         raise HTTPException(status_code=503, detail="No read could be written just now; try again shortly.") from exc
     except Exception as exc:
         logger.exception("options read for %s failed", symbol)
+        raise HTTPException(status_code=503, detail=_UNAVAILABLE) from exc
+
+
+@router.get("/options/{symbol}/open-interest", response_model=OpenInterestByStrike)
+async def options_open_interest(
+    symbol: Symbol,
+    day: Annotated[date | None, Query(alias="date", description="a stored session; the latest when left out")] = None,
+    session: AsyncSession = Depends(get_session),
+) -> OpenInterestByStrike:
+    """A session's open interest by strike for every expiry the nightly
+    run read: the walls page. Stored data only, so no rate limit."""
+    symbol = symbol.upper()
+    try:
+        return await open_interest(session, symbol, day)
+    except NotStored as exc:
+        when = f" for {day}" if day else ""
+        raise HTTPException(
+            status_code=404,
+            detail=f"No open interest by strike is stored for {symbol}{when}: the nightly run stores it for a few tickers only.",
+        ) from exc
+    except Exception as exc:
+        logger.exception("open interest by strike for %s failed", symbol)
         raise HTTPException(status_code=503, detail=_UNAVAILABLE) from exc
 
 

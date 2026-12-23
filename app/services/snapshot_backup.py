@@ -1,7 +1,8 @@
 """A copy of the IV history kept off Neon (ADR 0008).
 
-The daily snapshots (``option_iv_snapshots``) and the whole-chain open
-interest totals (``option_oi_totals``) are the one dataset here that can't
+The daily snapshots (``option_iv_snapshots``), the whole-chain open interest
+totals (``option_oi_totals``) and the open interest by strike
+(``option_oi_strikes``, the walls page) are the one dataset here that can't
 be fetched again, and Neon's free plan restores only its last 6 hours. Every
 other table can be rebuilt: reports, prices, the trade copy from tastytrade.
 
@@ -13,7 +14,10 @@ cmd, since PowerShell's ``>`` writes UTF-16):
 Restore, from the owner's PC with the database's address (Neon's console),
 into an empty or a partial database; what's stored stays as it is:
 
-    $env:DATABASE_URL = "postgresql+asyncpg://..."; uv run python -m app.services.snapshot_backup restore iv-history.jsonl
+    $env:DATABASE_URL = Get-Clipboard; uv run python -m app.services.snapshot_backup restore iv-history.jsonl; Remove-Item Env:DATABASE_URL
+
+(the address copied from Neon's console or the password manager, so the
+password never lands in PowerShell's history; clear the clipboard after).
 
 One JSON object a line, ``{"table": ..., "row": {...}}``, dates in ISO form,
 table by table and oldest session first, streamed as read; the last line is
@@ -21,8 +25,10 @@ table by table and oldest session first, streamed as read; the last line is
 killed command) is told apart from a whole one. A restore inserts each row
 with ON CONFLICT DO NOTHING, as the daily run does: a stored row is never
 replaced. Lines that aren't rows (a blank line, whatever ``fly ssh`` prints)
-and rows missing a required column or holding a value of the wrong type are
-skipped and counted, never inserted: one bad value would fail its whole batch.
+and rows missing a required column or holding a value of the wrong type (a
+NaN or a NUL character nested in a JSON column included) are skipped and counted,
+never inserted: one bad value would fail its whole batch. A database error
+stops the restore with its class name only, never the values it quotes.
 A restore from a file cut short restores what it read and exits 1.
 What's printed besides the export itself is counts only, never a row: the
 symbols include the tickers the owner viewed (security.md A01).
@@ -51,17 +57,27 @@ from sqlalchemy import (
     select,
 )
 from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.db.models.options import OptionIvSnapshot, OptionOiTotal
+from app.db.models.options import OptionIvSnapshot, OptionOiStrikes, OptionOiTotal
 
-TABLES: dict[str, type[OptionIvSnapshot] | type[OptionOiTotal]] = {
+_Model = type[OptionIvSnapshot] | type[OptionOiTotal] | type[OptionOiStrikes]
+TABLES: dict[str, _Model] = {
     OptionIvSnapshot.__tablename__: OptionIvSnapshot,
     OptionOiTotal.__tablename__: OptionOiTotal,
+    OptionOiStrikes.__tablename__: OptionOiStrikes,
 }
 # Rows a restore inserts per statement: 500 snapshots are 9,500 parameters,
 # well under asyncpg's 32,767. An export reads this many at a time too.
 RESTORE_BATCH = 500
+# A session's open interest by strike is about 50 KB for SPY, so 500 of them
+# would be a 25 MB statement and as much held in memory; 20 are about 1 MB.
+STRIKES_BATCH = 20
+
+
+def _batch(table: str) -> int:
+    return STRIKES_BATCH if table == OptionOiStrikes.__tablename__ else RESTORE_BATCH
 
 
 @dataclass
@@ -123,12 +139,26 @@ def _value(column_type: Any, value: Any) -> Any:
         if isinstance(value, str) and (column_type.length is None or len(value) <= column_type.length):
             return value
     elif isinstance(column_type, JSON):
-        if isinstance(value, dict):
+        if isinstance(value, dict) and _jsonb_safe(value):
             return value
     raise _WrongType(type(value).__name__)
 
 
-def _typed(model: type[OptionIvSnapshot] | type[OptionOiTotal], row: dict[str, Any]) -> dict[str, Any] | None:
+def _jsonb_safe(value: Any) -> bool:
+    """No NaN, infinity or NUL character anywhere in ``value``, keys
+    included: jsonb refuses each, and one would fail its whole batch."""
+    if isinstance(value, float):
+        return math.isfinite(value)
+    if isinstance(value, str):
+        return "\x00" not in value
+    if isinstance(value, dict):
+        return all(_jsonb_safe(k) and _jsonb_safe(v) for k, v in value.items())
+    if isinstance(value, list):
+        return all(_jsonb_safe(v) for v in value)
+    return True
+
+
+def _typed(model: _Model, row: dict[str, Any]) -> dict[str, Any] | None:
     """A read row with its dates back as dates and only the table's columns;
     None when a required column is missing or null, or any value isn't of
     its column's type."""
@@ -177,15 +207,15 @@ def parse_lines(lines: list[str]) -> Parsed:
     return Parsed(rows=rows, skipped=skipped, complete=declared is not None and declared == read)
 
 
-def _as_row(obj: OptionIvSnapshot | OptionOiTotal) -> dict[str, Any]:
+def _as_row(obj: OptionIvSnapshot | OptionOiTotal | OptionOiStrikes) -> dict[str, Any]:
     return {column.name: getattr(obj, column.name) for column in obj.__table__.columns}
 
 
 async def export(session: AsyncSession) -> AsyncIterator[str]:
-    """Every row of both tables as lines, table by table and oldest session
-    first, read RESTORE_BATCH at a time rather than all at once."""
+    """Every row of the tables as lines, table by table and oldest session
+    first, read a batch at a time rather than all at once."""
     for table, model in TABLES.items():
-        stmt = select(model).order_by(model.trade_date, model.symbol).execution_options(yield_per=RESTORE_BATCH)
+        stmt = select(model).order_by(model.trade_date, model.symbol).execution_options(yield_per=_batch(table))
         result = await session.stream_scalars(stmt)
         async for obj in result:
             yield to_line(table, _as_row(obj))
@@ -196,8 +226,9 @@ async def restore(session: AsyncSession, rows: dict[str, list[dict[str, Any]]]) 
     counts = {"read": 0, "inserted": 0, "already_stored": 0}
     for table, table_rows in rows.items():
         model = TABLES[table]
-        for start in range(0, len(table_rows), RESTORE_BATCH):
-            batch = table_rows[start : start + RESTORE_BATCH]
+        size = _batch(table)
+        for start in range(0, len(table_rows), size):
+            batch = table_rows[start : start + size]
             stmt = pg_insert(model).values(batch).on_conflict_do_nothing(index_elements=[model.symbol, model.trade_date])
             result = await session.execute(stmt)
             await session.commit()
@@ -233,7 +264,17 @@ async def main(argv: list[str]) -> int:
         if not parsed.complete:
             print("warning: the file doesn't end with its row count, so it may be cut short", file=sys.stderr)
         async with SessionLocal() as session:
-            counts = await restore(session, parsed.rows)
+            try:
+                counts = await restore(session, parsed.rows)
+            except (SQLAlchemyError, OSError) as exc:
+                # The class only: SQLAlchemy's message quotes the batch's
+                # values, and the symbols include tickers the owner viewed.
+                print(
+                    f"restore stopped by {type(exc).__name__}: the batches before it went in, "
+                    "and running it again is safe (a stored row is never replaced)",
+                    file=sys.stderr,
+                )
+                return 1
         print(summary({**counts, "skipped": parsed.skipped}), file=sys.stderr)
         # What was read went in (each row whole, none replacing a stored one);
         # a script still has to tell this from a whole restore.

@@ -335,7 +335,7 @@ Note: `psql` wants `postgres://` (libpq) and `sslmode=require` — the *opposite
 
 ### Back up the IV history
 
-The daily IV snapshots and the whole-chain open interest totals are the one dataset here that can't be fetched again (ADR 0008), and Neon's free plan restores only its last 6 hours. Everything else can be rebuilt: reports, prices, the trade copy from tastytrade. `app/services/snapshot_backup.py` copies the two tables to a file on your PC and back.
+The daily IV snapshots, the whole-chain open interest totals and the open interest by strike are the one dataset here that can't be fetched again (ADR 0008), and Neon's free plan restores only its last 6 hours. Everything else can be rebuilt: reports, prices, the trade copy from tastytrade. `app/services/snapshot_backup.py` copies the three tables to a file on your PC and back. Run a restore on your PC, not through `fly ssh`: it reads the whole file into memory, and the open interest by strike makes it tens of megabytes a year.
 
 Export, on the API's machine (through `cmd`: PowerShell's `>` writes UTF-16):
 
@@ -345,14 +345,21 @@ cmd /c "fly ssh console -C ""python -m app.services.snapshot_backup export"" > i
 
 The file holds the tickers you viewed (tracked symbols are snapshotted), so keep it on your PC, not in the repo or GitHub. Once a week, or before any migration, is plenty.
 
-Restore, from your PC with the database's address from Neon's console, into an empty or a partial database. A stored row is never replaced, as the daily run's rule is, so restoring twice is safe:
+Restore, from your PC, into an empty or a partial database. A stored row is never replaced, as the daily run's rule is, so restoring twice is safe. Copy the database's address (`postgresql+asyncpg://USER:PASSWORD@ep-xxxxx.us-east-1.aws.neon.tech/neondb?ssl=require`, from Neon's console or your password manager) to the clipboard rather than typing it, so the password never lands in PowerShell's history:
 
 ```powershell
-$env:DATABASE_URL = "postgresql+asyncpg://USER:PASSWORD@ep-xxxxx.us-east-1.aws.neon.tech/neondb?ssl=require"
+$env:DATABASE_URL = Get-Clipboard
+```
+
+```powershell
 uv run python -m app.services.snapshot_backup restore iv-history-2026-12-22.jsonl
 ```
 
-It prints counts only (rows read, restored, already stored, lines skipped), never a row. A line that isn't a whole row of the right types is skipped and counted, not inserted. A file that doesn't end with its row count (a copy cut short) is restored as far as it goes, with a warning, and the command exits 1.
+```powershell
+Remove-Item Env:DATABASE_URL; Set-Clipboard -Value ' '
+```
+
+It prints counts only (rows read, restored, already stored, lines skipped), never a row. A line that isn't a whole row of the right types is skipped and counted, not inserted. A file that doesn't end with its row count (a copy cut short) is restored as far as it goes, with a warning, and the command exits 1. A database error stops it with the error's class only (its message would quote the rows), exit 1; running it again is safe.
 
 ## Troubleshooting
 

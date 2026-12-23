@@ -248,6 +248,22 @@ def test_a_row_without_a_strike_is_dropped() -> None:
     assert [q.strike for q in oc._quotes(frame)] == [100.0]
 
 
+@pytest.mark.parametrize(
+    ("raw", "kept"),
+    [(-5, 0), (25, 25), (10_000_000, 10_000_000), (10_000_001, 0), (1e19, 0), (float("nan"), 0), (None, 0)],
+)
+def test_a_count_out_of_range_is_no_count(raw: object, kept: int) -> None:
+    """Yahoo's open interest and volume are counts: a negative one would
+    lower a total and move max pain, and one past a bigint would fail the
+    nightly totals insert and take that session's strikes with it (#186's
+    security review). The bound is the tastytrade path's (owner_live_chain)."""
+    frame = pd.DataFrame(
+        {"strike": [100.0], "bid": [1.0], "ask": [1.1], "volume": [raw], "openInterest": [raw], "contractSize": ["REGULAR"]}
+    )
+    (quote,) = oc._quotes(frame)
+    assert (quote.open_interest, quote.volume) == (kept, kept)
+
+
 def test_one_expiry_is_read_alone(monkeypatch: pytest.MonkeyPatch) -> None:
     """The page's next expiry: its quotes only, no front chain's quote and no
     closes, so two Yahoo requests (yfinance asks for the list first), not three."""

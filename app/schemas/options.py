@@ -4,7 +4,7 @@ from __future__ import annotations
 from datetime import date, datetime
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from app.schemas.research import Claim, ThesisDraftPoint, ThesisPoint
 
@@ -212,6 +212,41 @@ class OpenInterestTotal(BaseModel):
     put: int
     expiries: int
     listed: int
+
+
+class ExpiryOpenInterest(BaseModel):
+    """One expiry's open interest by strike near the price, from the
+    nightly whole-chain read (``option_oi_strikes``)."""
+
+    expiry: date
+    days: int = Field(description="calendar days from the session to the expiry, as a DTE counts them")
+    call_open_interest: int = Field(description="over every strike listed, not only the ones below")
+    put_open_interest: int
+    max_pain: float | None = Field(description="from every strike listed")
+    strikes: list[float] = Field(description="the strikes within the band with anything open, ascending")
+    calls: list[int] = Field(description="call open interest at each strike, in step with strikes")
+    puts: list[int] = Field(description="put open interest at each strike, in step with strikes")
+
+    @model_validator(mode="after")
+    def _in_step(self) -> ExpiryOpenInterest:
+        # The page pairs each strike with the counts at the same place: out
+        # of step, every wall would land on the wrong price.
+        if not len(self.strikes) == len(self.calls) == len(self.puts):
+            raise ValueError("strikes, calls and puts must line up")
+        return self
+
+
+class OpenInterestByStrike(BaseModel):
+    """One session's open interest by strike for each expiry read: what
+    the walls page adds up over a window of expiries."""
+
+    symbol: str
+    trade_date: date = Field(description="the session the open interest stands at")
+    as_of: datetime
+    spot: float = Field(description="the price the strikes were kept around: the session's close")
+    band: float = Field(description="strikes within this share of the price are kept, e.g. 0.3")
+    expiries: list[ExpiryOpenInterest] = Field(description="nearest first")
+    sessions: list[date] = Field(description="the sessions stored for the symbol, newest first")
 
 
 class IvHistory(BaseModel):

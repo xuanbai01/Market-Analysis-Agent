@@ -1,6 +1,7 @@
 """Reading Yahoo's option chains into plain values (ADR 0008)."""
 from __future__ import annotations
 
+import json
 import sys
 from collections.abc import Sequence
 from datetime import date
@@ -44,6 +45,7 @@ class _FakeTicker:
         self.calendar_reads = 0
         self.unknown = False
         self.half_empty: set[str] = set()
+        self.error_page = False
 
     @property
     def calendar(self) -> Any:
@@ -54,6 +56,9 @@ class _FakeTicker:
         self.chain_calls.append(date)
         if not self._expiries:
             return SimpleNamespace(calls=None, puts=None, underlying=None)
+        if self.error_page:
+            # A 5xx page yfinance doesn't raise on: parsing it as JSON fails.
+            raise json.JSONDecodeError("Expecting value", "<html>", 0)
         if date is not None and date not in self._expiries:
             # yfinance's own words, after it has read the list of expiries.
             raise ValueError(f"Expiration `{date}` cannot be found. Available expirations are: [...]")
@@ -253,6 +258,18 @@ def test_one_expiry_is_read_alone(monkeypatch: pytest.MonkeyPatch) -> None:
     assert [q.strike for q in quotes.calls] == [100.0, 105.0]
     assert ticker.chain_calls == ["2026-12-18"]
     assert ticker.history_periods == []
+
+
+def test_one_expiry_read_during_a_yahoo_outage_fails_rather_than_reading_as_none(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """None would mark the expiry as having nothing to price, cached with the
+    report and logged as a success (the security review of this change)."""
+    ticker = _FakeTicker(["2026-11-16", "2026-12-18"], _UNDERLYING)
+    ticker.error_page = True
+    _install(monkeypatch, ticker)
+    with pytest.raises(ValueError):
+        oc.fetch_expiry("AAPL", date(2026, 12, 18))
 
 
 @pytest.mark.parametrize(

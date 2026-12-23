@@ -163,12 +163,15 @@ def _fetch_yfinance_chain(symbol: str, pick: ExpiryPicker, history_period: str) 
 def _fetch_yfinance_expiry(symbol: str, expiry: date) -> ExpiryQuotes | None:
     import yfinance  # noqa: PLC0415
 
-    try:
-        # yfinance reads the list of expiries first, then this one: two
-        # requests, where the front chain, this one and the closes were three.
-        chain = yfinance.Ticker(symbol).option_chain(expiry.isoformat())
-    except ValueError:  # yfinance's answer for an expiry it doesn't list
+    ticker = yfinance.Ticker(symbol)
+    # The list of expiries, then this one: two requests, where the front
+    # chain, this one and the closes were three. The listing is checked here
+    # rather than by catching yfinance's ValueError for an unlisted expiry: a
+    # Yahoo error page fails to parse with a ValueError too, and that must
+    # reach the caller as a failure, not read as "nothing to price".
+    if expiry.isoformat() not in ticker.options:
         return None
+    chain = ticker.option_chain(expiry.isoformat())
     if chain.calls is None or chain.puts is None:
         return None
     return ExpiryQuotes(expiry, _quotes(chain.calls), _quotes(chain.puts))

@@ -252,6 +252,23 @@ async def test_a_listed_expiry_not_read_yet_costs_one_fetch(world: Any) -> None:
     assert yahoo.alone == [EXP_FAR]
 
 
+async def test_an_expiry_read_during_an_outage_is_asked_again(world: Any) -> None:
+    """A failed read is an outage (the route's 503), not an expiry with
+    nothing to price: it isn't remembered, and the next request asks again."""
+    yahoo, _store, _clock = world
+    yahoo.listed = (EXP_20, EXP_48, EXP_FAR)
+    yahoo.skip = {EXP_FAR}
+    await _report()
+    yahoo.skip, yahoo.broken = set(), True
+    with pytest.raises(RuntimeError):
+        await orp.get_chain(None, "TEST", EXP_FAR, now=NOW)  # type: ignore[arg-type]
+    assert not orp.has_chain("TEST", EXP_FAR)
+    yahoo.broken = False
+    chain = await orp.get_chain(None, "TEST", EXP_FAR, now=NOW)  # type: ignore[arg-type]
+    assert chain.expiry == EXP_FAR
+    assert yahoo.alone == [EXP_FAR, EXP_FAR]
+
+
 async def test_an_expiry_that_failed_is_not_fetched_again(world: Any) -> None:
     """DeepSeek on PR 110: every request for it cost three Yahoo calls."""
     yahoo, _store, _clock = world

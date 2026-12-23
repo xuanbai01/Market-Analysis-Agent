@@ -820,3 +820,10 @@ Per-PR task checklists for Phases 1–5 are in [tasks/archive-phases-1-5.md](../
   - **Kept "Trades"** rather than the plan's "Journal": the page is titled "Your trades". Today, Walls and Research › Companies come with their own steps.
   - **Checked:** frontend tests 1135 (7 more), all 22 browser runs (axe, contrast, 12 px), and the sidebar and phone sheet by eye in the browser. The main chunk is 93.25 KB.
   - **From #185's AI review (finding 4):** a watchlist row links to the options page, so it's marked the current page only there (`rowIsCurrentPage`); on the ticker's research dashboard it's highlighted without claiming to be the page on screen. The other 16 findings didn't hold: the replies on #185 say why.
+- **Open interest by strike, stored nightly (2026-12-23, `feature/oi-by-strike`; ADR 0008, amended):** the backend of the walls page, the front-door plan's step 2.
+  - **Stored:** `option_oi_strikes` (migration 0007), one row per ticker and session, insert-only. It holds each expiry after the session with its whole-chain call and put open interest, its max pain from every strike, and the strikes within 30% of the close with each side's open interest.
+  - **From the read the run already does:** the nightly whole-chain read of QQQ, SPY and NVDA moved into `options_full_chain` (with `options_snapshots` at 427 lines, past the convention), and now returns both rows (`ChainRows`). No new Yahoo call. A ticker is read again until both its totals and its strikes are stored.
+  - **Size, measured:** 50 KB of JSON a session for SPY's 29 expiries, 41 for QQQ, 10 for NVDA, about 9 MB a year once Postgres compresses it.
+  - **Served:** `GET /v1/options/{symbol}/open-interest` (`options_open_interest`): a session's row, the latest or `?date=`, nearest expiry first with its days, and the sessions stored. Stored data only, no rate limit; 404 when nothing's stored.
+  - **Backed up:** `snapshot_backup` exports and restores the table, 20 rows a statement (`STRIKES_BATCH`), since 500 would be a 25 MB statement.
+  - `options_positioning.open_interest_by_strike` is the old `_open_interest`, now read from two modules.

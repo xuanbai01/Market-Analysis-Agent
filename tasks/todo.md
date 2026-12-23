@@ -31,7 +31,7 @@ Active sprint for the Market Analysis Agent.
    - **The phone's bottom bar and More sheet** follow the same groups.
    - **An amendment to ADR 0010:** the home page and the navigation follow the loop.
    - **Browser tests** for the sidebar and the phone bar.
-2. [ ] **Walls: open interest by strike over a window of expiries** (the owner's pick, 2026-12-22, after comparing optioncharts.io's NVDA open interest page; backend `feature/oi-by-strike`, then the page `feature/walls-page`):
+2. [ ] **Walls: open interest by strike over a window of expiries** *(backend done 2026-12-23, `feature/oi-by-strike`: the table, the nightly read, the route and the backup; the page is next)* (the owner's pick, 2026-12-22, after comparing optioncharts.io's NVDA open interest page; backend `feature/oi-by-strike`, then the page `feature/walls-page`):
    - **The page** (`/walls`, lazy, under Trade): SPY and QQQ always, plus NVDA or any ticker. One window picker drives every chart.
      - **The window:** expiries chosen by days to expiry, in calendar days as optioncharts.io counts DTE. Chips for ≤1D, ≤7D, ≤30D and >30D, plus a checkbox per expiry tagged with its days and weekly or monthly (`expiryKind`). The chart adds up the open interest of every expiry chosen.
      - **Each chart:** vertical bars, strike along the bottom, calls and puts side by side, a dashed line at the price; calls, puts or both. Every chart spans the same percentage around its own price, so the price line and the walls line up across tickers. The charts stack full width, not in columns.

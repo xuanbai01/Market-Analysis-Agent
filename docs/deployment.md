@@ -335,7 +335,7 @@ Note: `psql` wants `postgres://` (libpq) and `sslmode=require` — the *opposite
 
 ### Back up the IV history
 
-The daily IV snapshots and the whole-chain open interest totals are the one dataset here that can't be fetched again (ADR 0008), and Neon's free plan restores only its last 6 hours. Everything else can be rebuilt: reports, prices, the trade copy from tastytrade. `app/services/snapshot_backup.py` copies the two tables to a file on your PC and back.
+The daily IV snapshots, the whole-chain open interest totals and the open interest by strike are the one dataset here that can't be fetched again (ADR 0008), and Neon's free plan restores only its last 6 hours. Everything else can be rebuilt: reports, prices, the trade copy from tastytrade. `app/services/snapshot_backup.py` copies the two tables to a file on your PC and back.
 
 Export, on the API's machine (through `cmd`: PowerShell's `>` writes UTF-16):
 

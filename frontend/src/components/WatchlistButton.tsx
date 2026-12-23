@@ -1,5 +1,5 @@
 /**
- * WatchlistButton — star toggle on /symbol/:ticker. Phase 4.7.
+ * WatchlistButton — star toggle on /symbol/:ticker and /options/:ticker.
  *
  * Reads the live watchlist (useWatchlist), so it stays in step with
  * the sidebar: unstarring a ticker from the sidebar empties this star,

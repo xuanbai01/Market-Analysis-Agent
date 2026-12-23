@@ -7,8 +7,9 @@
  * 2. Recent reports — PastReportsList driven by GET /v1/research: the
  *    server's history of generated reports, with date + confidence.
  *
- * The user's own tickers (watchlist, recently opened) live in the
- * sidebar on every page, so this page doesn't repeat them (2026-11).
+ * The user's own tickers live elsewhere on every page: the watchlist in
+ * the sidebar, recently opened ones in search (since 2026-12-22), so
+ * this page doesn't repeat them.
  */
 import { useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";

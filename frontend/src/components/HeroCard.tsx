@@ -23,7 +23,7 @@ import { useQuery } from "@tanstack/react-query";
 
 import { fetchDemoPrices, fetchMarketPrices } from "../lib/api";
 import { useDemo } from "../lib/demo";
-import { formatClaimValue } from "../lib/format";
+import { formatClaimValue, shortLarge } from "../lib/format";
 import { extractHeroData } from "../lib/hero-extract";
 import { sliceForRange } from "../lib/price-range";
 import type { PricePoint, ResearchReport } from "../lib/schemas";
@@ -79,21 +79,6 @@ function formatPrice(n: number): string {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   });
-}
-
-function formatLargeNumber(n: number): string {
-  // Used for the MCAP / VOL / 52W meta strip. MCAP comes through as
-  // already-USD; this wrapper preserves the legacy heuristic for the
-  // pre-Phase-4.1 cached rows (the heuristic correctly abbreviates
-  // 4.11e12 → "4.11T" without the $ prefix). Hero's market-cap stat
-  // uses formatClaimValue with explicit unit when the claim's unit is
-  // available (post-4.3.X cache rows).
-  return formatClaimValue(n);
-}
-
-/** "412B", "33M", "4.11T": the large-number form without a ".00" that adds nothing. */
-function shortLarge(n: number): string {
-  return formatLargeNumber(n).replace(/\.00(?=[KMBT]?$)/, "");
 }
 
 function logoLetter(symbol: string): string {

@@ -169,3 +169,10 @@ export function formatAge(iso: string, now: number = Date.now()): string {
   const days = Math.floor(hours / 24);
   return `${days} ${days === 1 ? "day" : "days"} ago`;
 }
+
+/** "412B", "33M", "4.11T": a large count or dollar figure (no "$") in the
+ *  legacy abbreviated form, without a ".00" that adds nothing. The heroes'
+ *  meta lines ("Market cap $412B") use it. */
+export function shortLarge(n: number): string {
+  return formatClaimValue(n).replace(/\.00(?=[KMBT]?$)/, "");
+}

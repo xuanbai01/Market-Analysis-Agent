@@ -4,7 +4,7 @@
  * stay in step.
  */
 import { describe, it, expect } from "vitest";
-import { formatAge, formatClaimValue } from "./format";
+import { formatAge, formatClaimValue, shortLarge } from "./format";
 
 describe("formatClaimValue", () => {
   it("renders null as an em-dash", () => {
@@ -169,5 +169,14 @@ describe("formatClaimValue with FRED-scale units", () => {
   });
   it("shows thousands as a count", () => {
     expect(formatClaimValue(12700, "thousands")).toBe("12.70M");
+  });
+});
+
+describe("shortLarge", () => {
+  it("drops a .00 that adds nothing and keeps one that does", () => {
+    expect(shortLarge(412e9)).toBe("412B");
+    expect(shortLarge(329.6e9)).toBe("329.60B");
+    expect(shortLarge(4.11e12)).toBe("4.11T");
+    expect(shortLarge(33e6)).toBe("33M");
   });
 });

@@ -9,11 +9,13 @@
  *
  * Design (per ``docs/screenshots/image-1777831007647.png``):
  *
- *   ● UNPROFITABLE · TTM           — red dot, strata-neg accent
- *   ⚠ LIQUIDITY WATCH              — warning glyph, strata-risk accent
- *   ● BEATS UNDER 30% OF QUARTERS  — strata-neg (was "bottom decile",
+ *   ● Unprofitable, last 12 months — red dot, strata-neg accent
+ *   ⚠ Liquidity watch              — warning glyph, strata-risk accent
+ *   ● Beats under 30% of quarters  — strata-neg (was "bottom decile",
  *     a ranking we never computed)
- *   ▲ DEBT RISING · CASH FALLING   — strata-risk
+ *   ▲ Debt rising, cash falling    — strata-risk
+ *
+ * Sentence case, like every label since 2026-12 (they were capitals).
  *
  * The runway threshold is < 6 quarters (≈ 18 months — short enough
  * that a capital raise becomes the dominant Q1 question).
@@ -38,28 +40,28 @@ interface PillSpec {
 const RUNWAY_WATCH_THRESHOLD = 6;
 
 const PILL_UNPROFITABLE: PillSpec = {
-  label: "UNPROFITABLE · TTM",
+  label: "Unprofitable, last 12 months",
   glyph: "●",
   glyphClass: "text-strata-neg",
   accentClass: "text-strata-fg",
 };
 
 const PILL_LIQUIDITY: PillSpec = {
-  label: "LIQUIDITY WATCH",
+  label: "Liquidity watch",
   glyph: "⚠",
   glyphClass: "text-strata-risk",
   accentClass: "text-strata-fg",
 };
 
 const PILL_BEAT_RATE: PillSpec = {
-  label: "BEATS UNDER 30% OF QUARTERS",
+  label: "Beats under 30% of quarters",
   glyph: "●",
   glyphClass: "text-strata-neg",
   accentClass: "text-strata-fg",
 };
 
 const PILL_DEBT_RISING: PillSpec = {
-  label: "DEBT RISING · CASH FALLING",
+  label: "Debt rising, cash falling",
   glyph: "▲",
   glyphClass: "text-strata-risk",
   accentClass: "text-strata-fg",

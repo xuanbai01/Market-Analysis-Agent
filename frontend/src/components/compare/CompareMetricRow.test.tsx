@@ -50,7 +50,7 @@ const VALUATION_CELLS: CompareMetricCell[] = [
 const QUALITY_CELLS: CompareMetricCell[] = [
   {
     key: "gross_margin",
-    label: "GROSS MARGIN",
+    label: "Gross margin",
     description: "Gross margin",
     valueA: 0.748,
     valueB: 0.738,
@@ -58,7 +58,7 @@ const QUALITY_CELLS: CompareMetricCell[] = [
   },
   {
     key: "operating_margin",
-    label: "OPERATING MARGIN",
+    label: "Operating margin",
     description: "Operating margin",
     valueA: 0.612,
     valueB: 0.421,

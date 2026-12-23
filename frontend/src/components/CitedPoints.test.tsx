@@ -24,6 +24,19 @@ describe("CitedPoints", () => {
     expect(chips[1]).toHaveTextContent("98 days out");
   });
 
+  it("shows the whole description, so a year at its end isn't cut off", () => {
+    render(
+      <CitedPoints
+        evidenceTestId="evidence"
+        points={[{ text: "x", title: null, claim_refs: [{ section: "Lens", index: 0 }] }]}
+        facts={[{ description: "Highest capex intensity, CY2025: ALFA", value: 0.22, unit: "fraction", source, history: [] }]}
+      />,
+    );
+    const description = screen.getByText("Highest capex intensity, CY2025: ALFA");
+    expect(description.className).not.toMatch(/truncate|max-w-/);
+    expect(description.className).not.toMatch(/font-mono/);
+  });
+
   it("skips a reference to a fact that isn't there", () => {
     render(<CitedPoints evidenceTestId="evidence" points={[{ text: "x", title: null, claim_refs: [{ section: "Options", index: 5 }] }]} facts={[]} />);
     expect(screen.queryByTestId("evidence")).toBeNull();

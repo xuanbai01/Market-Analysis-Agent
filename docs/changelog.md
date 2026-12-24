@@ -889,3 +889,13 @@ Per-PR task checklists for Phases 1–5 are in [tasks/archive-phases-1-5.md](../
   - **Checked:** frontend 1215 tests (27 more), 26 browser runs (the options page's now draws every group of key stats), and the panel and table by eye at both sizes. The options chunk is 17.5 KB (2.5 more); the main chunk is unchanged.
   - **From #192's review:** the key stats show when Yahoo's chain has no usable quotes (overnight), since the stock's day and the stored totals don't need it; tastytrade's year extremes are named by the date they run from when the history is under a year; the volume note's arithmetic is written out (it was right: 180M on 200M is −10%).
     - **Not changed:** a stored session never lacks its volume (the columns are `NOT NULL`), so the all-or-none check only meets a report built before the field; a 52-week high of 0 can't arrive (`_price` drops it); the range's screen-reader label gives the stored range, the dot's value after it.
+- **The watchlist screener's backend (2026-12-23, `feature/watchlist-screener`, #193):** the front-door plan's step 5 and ADR 0010's find stage, before its page.
+  - **`GET /v1/owner/screener?symbols=`** (`owner_screener`): the watchlist's tastytrade market metrics in one call. For each ticker: IV30 and the IV index, tastytrade's IV rank and percentile, HV30/60/90, the 30-day move IV30 prices (IV30·√(30/365), as the options page counts days), and the next report's date, time of day and days away.
+    - The rows come in the order asked, and the tickers tastytrade sent nothing for are listed.
+    - It's a minute in memory for at most 4 watchlists, never stored, with one read at a time and a 20 s deadline.
+    - It takes at most 40 tickers: a watchlist, not a market scan, which tastytrade's terms forbid.
+  - **Checked twice:** the route checks each ticker and the service checks tastytrade's form again, so no comma or other syntax reaches the query. A bad list is a 422, since the page reads a 404 as a refused key.
+  - **What tastytrade sends is checked:** every figure through `metrics_of`'s range checks. A report date in the past, or one that isn't a date, is none, and a report time is BMO, AMC or none.
+  - **A boolean is no number to any owner module now** (`owner_positions.finite_number`): `float(True)` is 1.0, so a flag where a figure belongs would have read as a 1% IV or a quantity of one.
+  - **Started before the owner's check** of tastytrade's IV rank against tastytrade's app, at their word. The check stays open in `tasks/owner-todo.md`.
+  - **Checked:** backend 2583 tests (53 more).

@@ -8,7 +8,7 @@ import { getStoredToken, setStoredToken } from "../../lib/auth";
 import { fetchOptionsReport } from "../../lib/options-api";
 import { type OptionsReport, OptionsReportSchema } from "../../lib/options-schemas";
 import { clearOwnerKey, getOwnerKey, setOwnerKey } from "../../lib/owner";
-import { fetchOwnerPositions } from "../../lib/owner-api";
+import { fetchOwnerPositions, fetchScreener } from "../../lib/owner-api";
 import { OwnerPositionsSchema } from "../../lib/owner-schemas";
 import { RAW_NO_OPTIONS_REPORT, RAW_OPTIONS_REPORT } from "../options/fixture";
 import TodayPage from "./TodayPage";
@@ -17,6 +17,7 @@ vi.mock("../../lib/options-api", () => ({ fetchOptionsReport: vi.fn() }));
 vi.mock("../../lib/owner-api", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../lib/owner-api")>()),
   fetchOwnerPositions: vi.fn(),
+  fetchScreener: vi.fn(),
 }));
 
 const BASE = OptionsReportSchema.parse(RAW_OPTIONS_REPORT);
@@ -75,6 +76,7 @@ afterEach(() => {
   clearOwnerKey();
   vi.mocked(fetchOptionsReport).mockReset();
   vi.mocked(fetchOwnerPositions).mockReset();
+  vi.mocked(fetchScreener).mockReset();
 });
 
 describe("TodayPage", () => {
@@ -146,6 +148,17 @@ describe("TodayPage", () => {
     await card("SPY");
     expect(screen.queryByTestId("today-positions")).toBeNull();
     expect(fetchOwnerPositions).not.toHaveBeenCalled();
+  });
+
+  it("screens the watchlist under the cards with the owner key, and not without it", async () => {
+    const { unmount } = renderPage();
+    await card("SPY");
+    expect(screen.queryByTestId("screener")).toBeNull();
+    unmount();
+    setOwnerKey("k".repeat(40));
+    vi.mocked(fetchOwnerPositions).mockResolvedValue(POSITIONS);
+    renderPage();
+    expect(await screen.findByTestId("screener")).toBeInTheDocument();
   });
 
   it("with the owner key, sums the positions in a line that opens the page", async () => {

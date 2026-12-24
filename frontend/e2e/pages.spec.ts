@@ -119,6 +119,24 @@ test("the options page", async ({ page }) => {
   await expectHealthy(page, watch);
 });
 
+test("the options page with the owner key: the strategy's fees and the owner's record", async ({ page }) => {
+  await signIn(page, { owner: true });
+  const watch = await mockApi(page, {
+    "GET /v1/market/overview": OVERVIEW,
+    "GET /v1/options/NVDA": OPTIONS_WITH_KEY_STATS,
+    "GET /v1/options/NVDA/read": new Fail(404, "There's nothing to read for NVDA."),
+    "GET /v1/market/NVDA/prices": prices("NVDA", "5Y"),
+    // The IV history panel's read: not this test's subject.
+    "GET /v1/owner/options/NVDA/history": new Fail(422, "tastytrade has no history for NVDA."),
+    "GET /v1/owner/trades": TRADES,
+  });
+  await page.goto("/options/NVDA");
+  const owner = page.getByTestId("pretrade-owner");
+  await expect(owner.getByTestId("pretrade-fees")).toContainText("at your average per contract");
+  await expect(owner.getByTestId("pretrade-record-row").nth(1)).toContainText(/NVDA\s*3 closed/);
+  await expectHealthy(page, watch);
+});
+
 test("a fund's options page: its macro events and the VIX curve", async ({ page }) => {
   await signIn(page);
   const watch = await mockApi(page, {

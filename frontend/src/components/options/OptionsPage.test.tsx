@@ -9,7 +9,7 @@ import * as api from "../../lib/api";
 import { fetchOptionsMacro, fetchOptionsReport } from "../../lib/options-api";
 import { OptionsReportSchema } from "../../lib/options-schemas";
 import { clearOwnerKey, getOwnerKey, setOwnerKey } from "../../lib/owner";
-import { fetchIvHistory, fetchOwnerTrades } from "../../lib/owner-api";
+import { fetchOwnerTrades } from "../../lib/owner-api";
 import { OwnerTradesSchema } from "../../lib/owner-schemas";
 import { RAW_NO_OPTIONS_REPORT, RAW_OPTIONS_REPORT } from "./fixture";
 import OptionsPage from "./OptionsPage";
@@ -150,7 +150,7 @@ describe("OptionsPage", () => {
     expect(await screen.findByTestId("pretrade-fees")).toHaveTextContent(
       "About $1.28 to open and close this leg at your average per contract; the most it can make has no limit.",
     );
-    expect(screen.getAllByTestId("pretrade-record-row")[0]).toHaveTextContent("Long call1 closed, 100% won, +$120");
+    expect(screen.getAllByTestId("pretrade-record-row")[0]).toHaveTextContent("Long call1 closed, 100% won, +$120 (few to go by)");
     expect(fetchOwnerTrades).toHaveBeenCalledWith(OWNER_KEY);
   });
 

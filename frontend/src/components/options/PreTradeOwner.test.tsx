@@ -47,8 +47,8 @@ describe("PreTradeOwnerBody", () => {
     render(<PreTradeOwnerBody symbol="NVDA" analysis={VERTICAL} trades={TRADES} error={null} />);
     const rows = screen.getAllByTestId("pretrade-record-row");
     expect(rows.map((r) => r.textContent)).toEqual([
-      "Call vertical, debit3 closed, 67% won, +$80",
-      "NVDA3 closed, 67% won, +$70",
+      "Call vertical, debit3 closed, 67% won, +$80 (few to go by)",
+      "NVDA3 closed, 67% won, +$70 (few to go by)",
       "Both2 closed, 50% won, +$50 (few to go by)",
     ]);
   });

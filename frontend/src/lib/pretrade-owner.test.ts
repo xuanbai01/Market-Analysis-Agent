@@ -188,7 +188,9 @@ describe("recordOn", () => {
 
 describe("recordText", () => {
   it("says the count, the share won and the total", () => {
-    expect(recordText(recordOn(JOURNAL, "call vertical, debit", "NVDA").structure)).toBe("3 closed, 67% won, +$80");
+    expect(recordText(recordOn(JOURNAL, "call vertical, debit", "NVDA").structure)).toBe("3 closed, 67% won, +$80 (few to go by)");
+    const five = recordOn([...JOURNAL, position("7", "NVDA", "call vertical, debit", 10), position("8", "NVDA", "call vertical, debit", 10)], "call vertical, debit", "NVDA");
+    expect(recordText(five.structure)).toBe("5 closed, 80% won, +$100"); // the journal's small sample is under 5
     expect(recordText(recordOn(JOURNAL, "call vertical, debit", "NVDA").both)).toBe("2 closed, 50% won, +$50 (few to go by)");
     expect(recordText({ label: "x", count: 1, wins: 0, winRate: 0, total: -12.4, average: -12.4, small: true })).toBe("1 closed, 0% won, −$12 (few to go by)");
     expect(recordText(null)).toBe("none closed");

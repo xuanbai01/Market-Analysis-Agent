@@ -250,7 +250,8 @@ describe("PositionsPage", () => {
     await waitFor(() => expect(within(watch).getByTestId("positions-watch-row")).toHaveTextContent("reports Nov 17, before Dec 11"));
     const row = within(watch).getByTestId("positions-watch-row");
     expect(row).toHaveTextContent("NVDA");
-    expect(row).toHaveTextContent("short $175 call 7.2% above, 0.5σ by Dec 11");
+    // Once the held expiry's chain is in, the sigma is its at-the-money IV's (60.4%), not the leg's 58%.
+    await waitFor(() => expect(row).toHaveTextContent("short $175 call 7.2% above, 0.4σ by Dec 11"));
     await waitFor(() => expect(within(watch).getByTestId("positions-watch-notes")).toHaveTextContent("No walls or report for SPY"));
     // The cards' reads, shared: one report a holding.
     expect(vi.mocked(fetchOptionsReport).mock.calls.map(([s]) => s).sort()).toEqual(["NVDA", "SPY"]);

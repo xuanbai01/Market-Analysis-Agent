@@ -48,6 +48,6 @@ describe("PositionsWatchBody", () => {
     const notes = screen.getByTestId("positions-watch-notes");
     expect(notes).toHaveTextContent("Reading the walls and reports…");
     expect(notes).toHaveTextContent("No walls or report for SPY: its option data couldn't be read.");
-    expect(notes).toHaveTextContent("Walls and reports are read for the first 10 holdings; the other 3 show their short strikes only.");
+    expect(notes).toHaveTextContent("Walls and reports are read for the first 10 holdings; the other 3 are judged by their short strikes only.");
   });
 });

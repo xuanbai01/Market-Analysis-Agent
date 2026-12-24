@@ -35,7 +35,7 @@ export function PositionsWatchBody({ entries, reading, beyond }: { entries: Watc
   const notes = [
     ...(reading ? ["Reading the walls and reports…"] : []),
     ...failed.map((u) => `No walls or report for ${u}: its option data couldn't be read.`),
-    ...(beyond > 0 ? [`Walls and reports are read for the first ${MAX_CONTEXT} holdings; the other ${beyond} show their short strikes only.`] : []),
+    ...(beyond > 0 ? [`Walls and reports are read for the first ${MAX_CONTEXT} holdings; the other ${beyond} are judged by their short strikes only.`] : []),
   ];
   return (
     <section data-testid="positions-watch" className="mb-6 rounded-md border border-strata-border bg-strata-surface p-4 sm:p-5">
@@ -103,7 +103,8 @@ export function PositionsWatch({ positions, valuedAt }: { positions: OwnerPositi
       failed: reads[i] && error !== null && !unauthorized(error),
     };
   });
-  const reading = groups.some((_, i) => reads[i] && (reports[i].isLoading || (reports[i].isSuccess && chains[i].isLoading)));
+  // Pending, not loading: between the report and the chain's read starting, it's still reading.
+  const reading = groups.some((_, i) => reads[i] && (reports[i].isPending || (reports[i].isSuccess && chains[i].isPending)));
   const beyond = groups.filter((g, i) => i >= MAX_CONTEXT && firstExpiry(g) !== null).length;
   return <PositionsWatchBody entries={entries} reading={reading} beyond={beyond} />;
 }

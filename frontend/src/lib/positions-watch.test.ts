@@ -64,6 +64,26 @@ describe("watchItems", () => {
     expect(item).toMatchObject({ kind: "short", strike: 175 });
   });
 
+  it("measures the sigma by the expiry's at-the-money IV, the move its options price, before the leg's own", () => {
+    // The leg's 30% would put 175 at 0.88σ; the expiry's 60% puts it at 0.44σ.
+    const [item] = watchItems(group([option("call", 175, -1, 0.3)]), ctx({ chain: CHAIN }), AT);
+    expect(item.kind === "short" && item.sigmas).toBeCloseTo(0.442, 2);
+    const [own] = watchItems(group([option("call", 175, -1, 0.3)]), ctx(), AT);
+    expect(own.kind === "short" && own.sigmas).toBeCloseTo(0.885, 2);
+  });
+
+  it("takes the IV of any account's leg on the contract", () => {
+    const twice = [option("call", 175, -1, null), { ...option("call", 175, -2), account: 2 }];
+    const [item] = watchItems(group(twice), ctx(), AT);
+    expect(item).toMatchObject({ kind: "short", strike: 175 });
+  });
+
+  it("judges a wall by the distance it shows", () => {
+    // A day's 3.78% at 60%: 103.85 is 3.85% up, outside, though its log distance (3.78%) isn't.
+    const chain = { ...CHAIN, positioning: { ...CHAIN.positioning!, call_wall: 103.85, put_wall: 50 } } as ExpiryChain;
+    expect(watchItems(group([option("call", 240, -1)]), ctx({ spot: 100, chain }), AT)).toEqual([]);
+  });
+
   it("counts one short strike once, across accounts", () => {
     const twice = [option("call", 175, -1), { ...option("call", 175, -2), account: 2 }];
     expect(watchItems(group(twice), ctx(), AT)).toHaveLength(1);

@@ -3,10 +3,11 @@
  * what about each holding is worth a look, each with how near. Three rules,
  * each said on the page:
  *
- * - a short strike in the money, or within a one-sigma move by its expiry
- *   (the leg's live IV, else the held expiry's chain's);
+ * - a short strike in the money, or within a one-sigma move by its expiry:
+ *   the move its options price, from the expiry's at-the-money IV (the held
+ *   expiry's chain), else the leg's own live IV;
  * - the price within a normal day's one-sigma move of the call or put wall
- *   (the held expiry's chain: its IV over √252);
+ *   (the held expiry's chain: its IV over √252), by the distance shown;
  * - a report before the first expiry (`earningsBefore`, the card's rule).
  *
  * Figures from what the card already reads; nothing here ranks or advises.
@@ -42,13 +43,18 @@ export type WatchItem =
 
 const positive = (v: number | null | undefined): v is number => typeof v === "number" && Number.isFinite(v) && v > 0;
 
+const contract = (leg: PositionGroup["legs"][number]) => `${leg.kind}-${leg.strike}-${leg.expiry}`;
+
 function shortStrikes(group: PositionGroup, ctx: WatchContext, spot: number, at: Date): WatchItem[] {
+  // A contract's live IV from whichever account's leg has one.
+  const legIv = new Map<string, number>();
+  for (const leg of group.legs) if (positive(leg.quote?.iv) && !legIv.has(contract(leg))) legIv.set(contract(leg), leg.quote.iv);
   const seen = new Set<string>();
   const tested: WatchItem[] = [];
   const near: (WatchItem & { kind: "short" })[] = [];
   for (const leg of group.legs) {
     if (leg.kind === "stock" || leg.quantity >= 0 || leg.adjusted || !positive(leg.strike) || leg.expiry === null) continue;
-    const key = `${leg.kind}-${leg.strike}-${leg.expiry}`;
+    const key = contract(leg);
     if (seen.has(key)) continue; // one strike, across accounts
     seen.add(key);
     const years = yearsTo(leg.expiry, at, group.legs);
@@ -59,7 +65,7 @@ function shortStrikes(group: PositionGroup, ctx: WatchContext, spot: number, at:
       tested.push({ kind: "tested", side, strike: leg.strike, expiry: leg.expiry, distance: spot / leg.strike - 1 });
       continue;
     }
-    const iv = positive(leg.quote?.iv) ? leg.quote.iv : ctx.chain?.expiry === leg.expiry && positive(ctx.chain.atm_iv) ? ctx.chain.atm_iv : null;
+    const iv = ctx.chain?.expiry === leg.expiry && positive(ctx.chain.atm_iv) ? ctx.chain.atm_iv : (legIv.get(key) ?? null);
     if (iv === null) continue; // no IV to tell how near it is
     const sigmas = Math.abs(Math.log(leg.strike / spot)) / (iv * Math.sqrt(years));
     if (sigmas <= SHORT_SIGMAS) {
@@ -76,7 +82,7 @@ function walls(ctx: WatchContext, spot: number): WatchItem[] {
   const dayMove = iv / Math.sqrt(SESSIONS_A_YEAR);
   const found: WatchItem[] = [];
   for (const [side, strike] of [["call", positioning.call_wall], ["put", positioning.put_wall]] as const) {
-    if (positive(strike) && Math.abs(Math.log(strike / spot)) <= dayMove) {
+    if (positive(strike) && Math.abs(strike / spot - 1) <= dayMove) {
       found.push({ kind: "wall", side, strike, distance: strike / spot - 1, dayMove });
     }
   }

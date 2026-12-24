@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import math
 import sys
 from collections.abc import Sequence
 from datetime import date
@@ -198,6 +199,73 @@ def test_the_dividend_yield_is_a_fraction(monkeypatch: pytest.MonkeyPatch, raw: 
     _install(monkeypatch, _FakeTicker(["2026-11-16"], {**_UNDERLYING, "trailingAnnualDividendYield": raw}))
     fetched = oc.fetch_chain("KO", lambda listed, _quote: listed)
     assert fetched is not None and fetched.dividend_yield == pytest.approx(expected)
+
+
+_DAY_AND_YEAR = {
+    "regularMarketOpen": 99.5,
+    "regularMarketDayLow": 99.0,
+    "regularMarketDayHigh": 101.0,
+    "regularMarketVolume": 61_234_567,
+    "averageDailyVolume3Month": 70_000_000,
+    "fiftyTwoWeekLow": 80.0,
+    "fiftyTwoWeekHigh": 120.0,
+}
+
+
+def test_the_fetch_carries_the_stock_s_day_and_year_from_the_same_quote(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The options page's key stats (the front-door plan's step 4): Yahoo's
+    option quote carries the underlying's day and year, so they cost no call."""
+    ticker = _FakeTicker(["2026-11-16"], {**_UNDERLYING, **_DAY_AND_YEAR})
+    _install(monkeypatch, ticker)
+    fetched = oc.fetch_chain("SPY", lambda listed, _quote: listed)
+    assert fetched is not None
+    assert fetched.stock == oc.StockQuote(
+        open=99.5, day_low=99.0, day_high=101.0, volume=61_234_567, average_volume=70_000_000,
+        year_low=80.0, year_high=120.0, dividend_yield=0.01,
+    )
+
+
+@pytest.mark.parametrize("raw", [None, "abc", math.nan, math.inf, -1.0, 0.0, [1.0], True])
+def test_a_price_that_isnt_one_is_no_figure(monkeypatch: pytest.MonkeyPatch, raw: Any) -> None:
+    prices = ("regularMarketOpen", "regularMarketDayLow", "regularMarketDayHigh", "fiftyTwoWeekLow", "fiftyTwoWeekHigh")
+    _install(monkeypatch, _FakeTicker(["2026-11-16"], {**_UNDERLYING, **_DAY_AND_YEAR, **dict.fromkeys(prices, raw)}))
+    fetched = oc.fetch_chain("SPY", lambda listed, _quote: listed)
+    assert fetched is not None and fetched.stock is not None
+    stock = fetched.stock
+    assert (stock.open, stock.day_low, stock.day_high, stock.year_low, stock.year_high) == (None,) * 5
+
+
+@pytest.mark.parametrize(("raw", "expected"), [("12", 12), (12.0, 12), (0, 0), (None, None), (-5, None), (math.nan, None), ("abc", None), (1e13, None)])
+def test_a_volume_is_a_whole_count_of_shares(monkeypatch: pytest.MonkeyPatch, raw: Any, expected: int | None) -> None:
+    # 0 is a volume (before the open); a negative, NaN or absurd one isn't.
+    quote = {**_UNDERLYING, **_DAY_AND_YEAR, "regularMarketVolume": raw, "averageDailyVolume3Month": raw}
+    _install(monkeypatch, _FakeTicker(["2026-11-16"], quote))
+    fetched = oc.fetch_chain("SPY", lambda listed, _quote: listed)
+    assert fetched is not None and fetched.stock is not None
+    assert (fetched.stock.volume, fetched.stock.average_volume) == (expected, expected)
+
+
+def test_a_quote_with_none_of_the_day_and_year_has_no_stock_block(monkeypatch: pytest.MonkeyPatch) -> None:
+    _install(monkeypatch, _FakeTicker(["2026-11-16"], {**_UNDERLYING, "trailingAnnualDividendYield": None}))
+    fetched = oc.fetch_chain("SPY", lambda listed, _quote: listed)
+    assert fetched is not None and fetched.stock is None
+
+
+def test_a_range_upside_down_is_no_range(monkeypatch: pytest.MonkeyPatch) -> None:
+    quote = {**_UNDERLYING, **_DAY_AND_YEAR, "regularMarketDayLow": 102.0, "fiftyTwoWeekHigh": 70.0}
+    _install(monkeypatch, _FakeTicker(["2026-11-16"], quote))
+    fetched = oc.fetch_chain("SPY", lambda listed, _quote: listed)
+    assert fetched is not None and fetched.stock is not None
+    assert (fetched.stock.day_low, fetched.stock.day_high, fetched.stock.year_low, fetched.stock.year_high) == (None,) * 4
+
+
+@pytest.mark.parametrize(("raw", "expected"), [(0.0216, 0.0216), (2.16, 0.0216), (0.0, 0.0), (None, None), (-0.01, None), ("abc", None)])
+def test_the_stock_s_dividend_yield_is_a_fraction_or_none(monkeypatch: pytest.MonkeyPatch, raw: Any, expected: float | None) -> None:
+    # Unlike the forward's fallback, a missing yield shows as none, not 0%.
+    _install(monkeypatch, _FakeTicker(["2026-11-16"], {**_UNDERLYING, **_DAY_AND_YEAR, "trailingAnnualDividendYield": raw}))
+    fetched = oc.fetch_chain("KO", lambda listed, _quote: listed)
+    assert fetched is not None and fetched.stock is not None
+    assert fetched.stock.dividend_yield == (None if expected is None else pytest.approx(expected))
 
 
 def test_the_picker_sees_the_quote_and_the_fetch_carries_name_and_estimate(

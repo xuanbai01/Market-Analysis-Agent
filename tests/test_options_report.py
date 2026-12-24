@@ -26,6 +26,7 @@ class _Yahoo:
         self.skip: set[date] = set()
         self.listed = (EXP_20, EXP_48)
         self.closes = CLOSES
+        self.stock: Any = None
 
     def fetch_chain(self, symbol: str, pick: Any, *, history_period: str = "6mo", provider: str = "yfinance") -> Any:
         self.calls.append(symbol)
@@ -38,7 +39,7 @@ class _Yahoo:
         chosen = [d for d in pick(self.listed, {"quoteType": "EQUITY"}) if d not in self.skip]
         return ChainFetch(
             symbol=symbol, spot=SPOT, market_time=int(QUOTED_AT.timestamp()), dividend_yield=DIVIDEND,
-            expiries=self.listed, chains={d: _chain(d, _flat(0.25)) for d in chosen}, closes=self.closes,
+            expiries=self.listed, chains={d: _chain(d, _flat(0.25)) for d in chosen}, closes=self.closes, stock=self.stock,
             name="Test Co", quote_type="EQUITY",
         )
 
@@ -106,6 +107,24 @@ async def test_a_report_carries_the_previous_session_s_close(world: Any) -> None
     report = await _report()
     assert report.quoted_at == QUOTED_AT  # Friday's close, so the change is Friday's
     assert report.previous_close == 97.5
+
+
+async def test_a_report_carries_the_stock_s_day_and_year(world: Any) -> None:
+    yahoo, _store, _clock = world
+    yahoo.stock = orp.options_chain.StockQuote(
+        open=99.5, day_low=99.0, day_high=101.0, volume=61_000_000, average_volume=70_000_000,
+        year_low=80.0, year_high=120.0, dividend_yield=0.012,
+    )
+    report = await _report()
+    assert report.stock is not None
+    assert (report.stock.day_low, report.stock.day_high, report.stock.volume, report.stock.average_volume) == (99.0, 101.0, 61_000_000, 70_000_000)
+    assert (report.stock.year_low, report.stock.year_high, report.stock.dividend_yield, report.stock.open) == (80.0, 120.0, 0.012, 99.5)
+
+
+async def test_a_report_without_the_quote_s_day_has_no_stock_block(world: Any) -> None:
+    report = await _report()  # the fake fetch carries none
+    assert report.stock is None
+    assert (await orp.get_report(None, "BRK-A", now=NOW)).stock is None  # type: ignore[arg-type]  # no options at all
 
 
 async def test_a_report_read_for_the_positions_page_records_no_view(world: Any) -> None:
@@ -312,14 +331,22 @@ async def test_the_report_carries_the_whole_chain_open_interest_history(world: A
 
     _yahoo, store, _clock = world
     store.totals = [
-        SimpleNamespace(trade_date=date(2026, 11, 12), call_open_interest=9_270_000, put_open_interest=8_780_000, expiries=24, listed=24),
-        SimpleNamespace(trade_date=date(2026, 11, 13), call_open_interest=10_240_000, put_open_interest=9_020_000, expiries=23, listed=24),
+        SimpleNamespace(
+            trade_date=date(2026, 11, 12), call_open_interest=9_270_000, put_open_interest=8_780_000,
+            call_volume=4_100_000, put_volume=3_900_000, expiries=24, listed=24,
+        ),
+        SimpleNamespace(
+            trade_date=date(2026, 11, 13), call_open_interest=10_240_000, put_open_interest=9_020_000,
+            call_volume=5_200_000, put_volume=6_000_000, expiries=23, listed=24,
+        ),
     ]
     report = await _report()
     assert [(t.date, t.call, t.put, t.expiries, t.listed) for t in report.open_interest_history] == [
         (date(2026, 11, 12), 9_270_000, 8_780_000, 24, 24),
         (date(2026, 11, 13), 10_240_000, 9_020_000, 23, 24),
     ]
+    # Each session's volume too, for the key stats' 30-session averages.
+    assert [(t.call_volume, t.put_volume) for t in report.open_interest_history] == [(4_100_000, 3_900_000), (5_200_000, 6_000_000)]
 
 
 async def test_a_symbol_that_fails_leaves_no_lock_behind(world: Any) -> None:

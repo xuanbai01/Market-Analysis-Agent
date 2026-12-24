@@ -869,3 +869,10 @@ Per-PR task checklists for Phases 1–5 are in [tasks/archive-phases-1-5.md](../
   - **Shared with the options page:** its IV percentile tile and headline expiry moved into `lib/options-text.ts` (`ivPercentileTile`, `headlineExpiry`), so the two pages can't drift.
   - **Not as planned:** the expected move is the options page's headline one, to the expiry nearest 30 days, not the next monthly, so the two pages agree.
   - **Checked:** frontend 1188 tests (21 more), 26 browser runs (Today with the positions line and the research page at both sizes are new), and the page by eye at both sizes from the browser tests' made-up data.
+- **Key stats' backend (2026-12-23, `feature/options-key-stats`, #191):** the front-door plan's step 4, before its page. No new Yahoo call.
+  - **The stock's day and year on the options report** (`stock`): open, day range, volume and Yahoo's three-month average, 52-week range and trailing dividend yield. They come from the quote Yahoo already sends with the option chain (`options_chain.StockQuote`), checked live on SPY.
+    - Each field is read defensively: text, a list, NaN, True and a negative price are no figure; 0 is a volume (before the open) but not a price; a volume past 10^12 shares is none.
+    - A range with one end missing, or upside down, is no range. A missing dividend yield is none, not the 0% the forward's fallback uses.
+  - **Each stored session's volume** (`open_interest_history[].call_volume`, `put_volume`): `option_oi_totals` stored it from the start, but the report returned open interest only. The page will set each against its 30-session average.
+  - **Each expiry's net delta exposure** (`expiries[].net_dex`), beside its max pain and net gamma (`options_positioning.headline`), for the every-expiry table.
+  - **Checked:** backend 2530 tests (27 more).

@@ -100,7 +100,7 @@ def expiry_summary(
     puts = {q.strike: q for q in chain.puts if usable(q)}
     strike = min(calls.keys() & puts.keys(), key=lambda k: abs(k - s.forward), default=None)
     call_oi, put_oi, call_vol, put_vol = _totals(chain)
-    pain, net_gex = op.headline(chain, s)
+    pain, net_gex, net_dex = op.headline(chain, s)
     return ExpirySummary(
         expiry=s.expiry,
         days=s.days,
@@ -120,6 +120,7 @@ def expiry_summary(
         includes_earnings=reaction is not None and s.expiry >= reaction[1],
         max_pain=pain,
         net_gex=net_gex,
+        net_dex=net_dex,
     )
 
 

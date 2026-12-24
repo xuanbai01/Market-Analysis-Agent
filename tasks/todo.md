@@ -53,7 +53,7 @@ Active sprint for the Market Analysis Agent.
    - **The research search** moves to Research › Companies.
    - **Data:** from routes that exist, plus the previous session's close on the options report for the day's change (none had it). IWM joins `OPTIONS_SNAPSHOT_SYMBOLS` (fly.toml) so its IV history starts.
    - **Cost:** each card is an options report read, cached 15 minutes. A cold one spends one of the hour's 60 options lookups, so a visit costs at most three. If that's too many, read the cards from the stored snapshot instead.
-4. [ ] **Key stats on the options page,** shaped like OptionCharts' overview (backend `feature/options-key-stats`, then the page):
+4. [ ] **Key stats on the options page,** shaped like OptionCharts' overview (backend `feature/options-key-stats`, then the page) *(backend 2026-12-23, #191: the stock's day and year from the quote Yahoo already sends with the chain, each stored session's volume, each expiry's net delta; the page next)*:
    - **IV:** IV30, rank, percentile, HV, and the 52-week IV low and high with their dates (tastytrade's daily IV with the owner key; our snapshot once it holds a year);
    - **Open interest and volume:** totals, put/call, calls and puts, each against its 30-day average. `option_oi_totals` stores volume already; its route returns open interest only;
    - **The stock:** day range, open, volume and its average, 52-week range, dividend yield (one Yahoo call);

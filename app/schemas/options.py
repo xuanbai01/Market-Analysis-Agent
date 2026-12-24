@@ -86,6 +86,7 @@ class ExpirySummary(BaseModel):
     includes_earnings: bool = False
     max_pain: float | None = Field(default=None, description="the settle among the strikes that pays holders least")
     net_gex: float | None = Field(default=None, description="net gamma exposure, dollars per 1% move (dealer assumption)")
+    net_dex: float | None = Field(default=None, description="net delta exposure, dollars per 1% move (the options' own delta)")
 
 
 class SmilePoint(BaseModel):
@@ -210,8 +211,24 @@ class OpenInterestTotal(BaseModel):
     date: date
     call: int
     put: int
+    call_volume: int = Field(description="contracts traded that session, every listed expiry")
+    put_volume: int
     expiries: int
     listed: int
+
+
+class StockStats(BaseModel):
+    """The underlying's day and year, from the quote Yahoo sends with the
+    option chain: no call of its own. The day is the quote's session."""
+
+    open: float | None = None
+    day_low: float | None = None
+    day_high: float | None = None
+    volume: int | None = Field(default=None, description="shares traded in the quote's session")
+    average_volume: int | None = Field(default=None, description="Yahoo's three-month average daily volume")
+    year_low: float | None = Field(default=None, description="Yahoo's 52-week low, intraday")
+    year_high: float | None = None
+    dividend_yield: float | None = Field(default=None, description="trailing annual, a fraction")
 
 
 class ExpiryOpenInterest(BaseModel):
@@ -265,6 +282,7 @@ class OptionsReport(BaseModel):
     name: str | None = None
     status: Literal["ok", "no_options", "no_usable_quotes"]
     spot: float | None
+    stock: StockStats | None = Field(default=None, description="the underlying's day and year; none when Yahoo's quote had neither")
     previous_close: float | None = Field(
         default=None,
         description="the close of the session before the quote's: the day's change is spot against it",

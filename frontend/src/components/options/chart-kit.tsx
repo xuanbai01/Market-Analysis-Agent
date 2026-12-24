@@ -88,6 +88,10 @@ export function markerText(x: number, width: number): { x: number; anchor: "star
   return x > width - PAD.right - 110 ? { x: x - 4, anchor: "end" } : { x: x + 4, anchor: "start" };
 }
 
+const AXIS_SIZE = 12;
+// JetBrains Mono, like most monospace fonts, advances 0.6 em a character.
+const MONO_ADVANCE = 0.6;
+
 export function AxisText({
   x,
   y,
@@ -98,22 +102,25 @@ export function AxisText({
   x: number;
   y: number;
   anchor?: "start" | "middle" | "end";
-  /** A ring of the chart's background round the letters, so text over bars stays readable. */
+  /** A box of the chart's background behind the label, so neither a bar
+   * nor another marker's line shows through it. A ring round each letter
+   * left the gaps between them open (#188). */
   halo?: boolean;
   children: ReactNode;
 }) {
-  return (
-    <text
-      x={x}
-      y={y}
-      textAnchor={anchor}
-      fontSize={12}
-      fill={COLOR.axis}
-      fontFamily={FONT}
-      {...(halo ? { stroke: COLOR.surface, strokeWidth: 4, strokeLinejoin: "round" as const, paintOrder: "stroke" } : {})}
-    >
+  const text = (
+    <text x={x} y={y} textAnchor={anchor} fontSize={AXIS_SIZE} fill={COLOR.axis} fontFamily={FONT}>
       {children}
     </text>
+  );
+  if (!halo || typeof children !== "string") return text;
+  const width = children.length * MONO_ADVANCE * AXIS_SIZE + 4;
+  const left = anchor === "start" ? x - 2 : anchor === "end" ? x - width + 2 : x - width / 2;
+  return (
+    <g>
+      <rect x={left} y={y - 11} width={width} height={15} rx={2} fill={COLOR.surface} />
+      {text}
+    </g>
   );
 }
 

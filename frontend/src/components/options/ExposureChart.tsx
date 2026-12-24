@@ -2,7 +2,7 @@
  * ExposureChart — one expiry's net gamma or delta exposure by strike, in
  * dollars per 1% move: a bar up where calls dominate (the calls' blue),
  * down where puts do (the puts' orange), the price and, for gamma, the
- * flip marked. The walls go in the stats table under it, and the dealer
+ * flip marked. Its figures go in the stats table under it, and the dealer
  * assumption is the caller's to state beside it.
  */
 import { useState } from "react";

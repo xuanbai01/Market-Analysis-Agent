@@ -19,7 +19,7 @@ const MARKERS = [
 ] as const;
 
 function draw() {
-  render(
+  return render(
     <OpenInterestBars points={POINTS} spot={100.5} maxPain={100} walls={{ call: 105, put: 95 }} domain={[90, 110]} label="test chart" testId="t" />,
   );
 }
@@ -36,8 +36,28 @@ describe("OpenInterestBars", () => {
     for (const [id, text] of [["t-price", "price $100.50"], ...MARKERS]) {
       const marker = screen.getByTestId(id);
       expect(marker.querySelector("text")).toHaveTextContent(text);
+      // On a box of the background, at least as wide as its characters, so nothing shows between the letters.
+      const box = marker.querySelector("rect");
+      expect(box?.compareDocumentPosition(marker.querySelector("text")!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+      expect(Number(box?.getAttribute("width"))).toBeGreaterThanOrEqual(text.length * 7.2);
       // Painted last: nothing drawn after a marker but other markers.
       expect([...svg.children].slice([...svg.children].indexOf(marker)).every((el) => el.getAttribute("data-testid")?.startsWith("t-"))).toBe(true);
+    }
+  });
+
+  it("draws every line before any label, so no line crosses a label", () => {
+    // On a phone the price's label spans the lines beside it (max pain, a wall).
+    for (const width of [900, 360]) {
+      measured.width = width;
+      const { unmount } = draw();
+      const svg = screen.getByRole("img", { name: "test chart" });
+      const order = [...svg.children].map((el) => el.getAttribute("data-testid") ?? "");
+      const lines = order.flatMap((id, i) => (id.endsWith("-line") ? [i] : []));
+      const labels = order.flatMap((id, i) => (/^t-(price|max-pain|call-wall|put-wall)$/.test(id) ? [i] : []));
+      expect(lines).toHaveLength(4);
+      expect(labels).toHaveLength(4);
+      expect(Math.max(...lines)).toBeLessThan(Math.min(...labels));
+      unmount();
     }
   });
 

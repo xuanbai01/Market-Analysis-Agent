@@ -165,7 +165,7 @@ describe("PositionsPage", () => {
     expect(within(nvda).getByTestId("position-whatif-pnl")).toHaveTextContent(/today, at today's IVs/);
   });
 
-  it("marks max pain and the walls on the payoff, with the assumption beside them", async () => {
+  it("marks max pain and the walls on the payoff, with what the walls are beside them", async () => {
     const positioning = PositioningSchema.parse({
       call_open_interest: 1000, put_open_interest: 800, put_call: 0.8, max_pain: 160, call_gex: 1, put_gex: -1, net_gex: 0,
       call_dex: 1, put_dex: -1, net_dex: 0, call_wall: 175, put_wall: 150, gamma_flip: null, assumption: "Dealers long calls, short puts.",
@@ -179,7 +179,11 @@ describe("PositionsPage", () => {
     for (const mark of ["maxpain", "putwall", "callwall"]) expect(within(nvda).getByTestId(`position-payoff-mark-${mark}`)).toBeInTheDocument();
     expect(within(nvda).getByText("max pain $160")).toBeInTheDocument();
     expect(within(nvda).getByTestId("position-walls-info")).toHaveAccessibleName("About the walls");
-    expect(within(nvda).getByTestId("position-walls")).toHaveTextContent("Dealers long calls, short puts.");
+    expect(within(nvda).getByTestId("position-marks-note")).toHaveTextContent(/^Max pain and the walls come from open interest/);
+    // The walls are where contracts sit, not a figure under the dealer assumption.
+    const walls = within(nvda).getByTestId("position-walls");
+    expect(walls).toHaveTextContent("Walls: calls $175, puts $150: the strike above the price with the most calls open");
+    expect(walls).not.toHaveTextContent("Dealers");
   });
 
   it("drops the chain's marks when a later read of it fails, as the card says", async () => {

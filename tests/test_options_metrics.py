@@ -219,3 +219,42 @@ def test_a_chain_without_a_30_day_figure_is_not_a_snapshot() -> None:
     result = metrics.snapshot_metrics(fetched, QUOTED_AT, RATE)
     assert result.iv30 is None
     assert result.status == "no_usable_quotes"
+
+
+# ── the previous session's close (the day's change on the Today page) ────
+
+_WEEK = {
+    date(2026, 11, 12): 98.0,  # Thursday
+    date(2026, 11, 13): 99.0,  # Friday
+    date(2026, 11, 16): 101.0,  # Monday
+    date(2026, 11, 17): 103.0,  # Tuesday: in a session, the live price
+}
+
+
+@pytest.mark.parametrize(
+    ("quoted_at", "expected"),
+    [
+        # In a session: the last session's close, never today's moving bar.
+        (datetime(2026, 11, 17, 11, tzinfo=mc.ET), 101.0),
+        # At a close: the close before it, so the change is that session's.
+        (datetime(2026, 11, 16, 16, tzinfo=mc.ET), 99.0),
+        # Across a weekend: Monday's previous session is Friday.
+        (datetime(2026, 11, 16, 11, tzinfo=mc.ET), 99.0),
+        # Friday's close, read on the weekend (quote_time's last close).
+        (QUOTED_AT, 98.0),
+    ],
+)
+def test_the_previous_close_is_the_session_before_the_quote(quoted_at: datetime, expected: float) -> None:
+    assert metrics.previous_close(_WEEK.items(), quoted_at) == expected
+
+
+def test_a_missing_previous_session_is_no_close_rather_than_an_older_one() -> None:
+    # Yahoo left out Monday's bar: Friday's close would make Tuesday's change two days'.
+    gap = {d: c for d, c in _WEEK.items() if d != date(2026, 11, 16)}
+    assert metrics.previous_close(gap.items(), datetime(2026, 11, 17, 11, tzinfo=mc.ET)) is None
+
+
+@pytest.mark.parametrize("close", [0.0, -1.0, math.nan, math.inf])
+def test_a_close_that_is_no_price_is_no_previous_close(close: float) -> None:
+    week = {**_WEEK, date(2026, 11, 16): close}
+    assert metrics.previous_close(week.items(), datetime(2026, 11, 17, 11, tzinfo=mc.ET)) is None

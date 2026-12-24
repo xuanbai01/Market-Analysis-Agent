@@ -25,6 +25,7 @@ class _Yahoo:
         self.broken = False
         self.skip: set[date] = set()
         self.listed = (EXP_20, EXP_48)
+        self.closes = CLOSES
 
     def fetch_chain(self, symbol: str, pick: Any, *, history_period: str = "6mo", provider: str = "yfinance") -> Any:
         self.calls.append(symbol)
@@ -37,7 +38,7 @@ class _Yahoo:
         chosen = [d for d in pick(self.listed, {"quoteType": "EQUITY"}) if d not in self.skip]
         return ChainFetch(
             symbol=symbol, spot=SPOT, market_time=int(QUOTED_AT.timestamp()), dividend_yield=DIVIDEND,
-            expiries=self.listed, chains={d: _chain(d, _flat(0.25)) for d in chosen}, closes=CLOSES,
+            expiries=self.listed, chains={d: _chain(d, _flat(0.25)) for d in chosen}, closes=self.closes,
             name="Test Co", quote_type="EQUITY",
         )
 
@@ -96,6 +97,15 @@ async def test_a_report_from_a_chain(world: Any) -> None:
     assert report.at_close  # a Saturday: Friday's close
     assert any(c.description.startswith("Implied volatility, 30 days") for c in report.claims)
     assert report.earnings is not None and report.earnings.refused == "no earnings date"
+    assert report.previous_close is None  # the fixture's closes end on Nov 8, before Thursday's
+
+
+async def test_a_report_carries_the_previous_session_s_close(world: Any) -> None:
+    yahoo, _store, _clock = world
+    yahoo.closes = (*CLOSES, (date(2026, 11, 12), 97.5), (date(2026, 11, 13), 98.25))
+    report = await _report()
+    assert report.quoted_at == QUOTED_AT  # Friday's close, so the change is Friday's
+    assert report.previous_close == 97.5
 
 
 async def test_a_report_read_for_the_positions_page_records_no_view(world: Any) -> None:

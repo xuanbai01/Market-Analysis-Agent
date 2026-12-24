@@ -156,6 +156,13 @@ async def test_a_negative_or_crossed_quote_is_no_price(account: _Tastytrade) -> 
     assert quotes.quotes[0].call is None
 
 
+async def test_the_underlyings_price_is_its_first_positive_mark_or_mid(account: _Tastytrade) -> None:
+    for mark, mid, expected in ((-3.0, 670.5, 670.5), (0.0, 670.5, 670.5), (671.0, 670.5, 671.0), (0.0, -1.0, None)):
+        roll.reset()
+        account.quotes["SPY"] = {"symbol": "SPY", "mark": mark, "mid": mid}
+        assert (await roll.roll_quotes("SPY", LATER, [650.0])).spot == expected, (mark, mid)
+
+
 async def test_the_underlyings_quote_refused_leaves_the_options(account: _Tastytrade) -> None:
     account.refuse_equity = True  # an index such as SPX, asked for as an equity
     quotes = await roll.roll_quotes("SPY", LATER, [650.0])

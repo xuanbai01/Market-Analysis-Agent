@@ -147,7 +147,8 @@ async def _build(symbol: str, expiry: date, strikes: tuple[float, ...]) -> RollQ
         if exc.status is None or not 400 <= exc.status < 500 or exc.status in (401, 429):
             raise
         equity = {}  # refused (an index such as SPX, asked for as an equity): the options stand
-    spot = finite_number(field_of(equity, "mark")) or finite_number(field_of(equity, "mid"))
+    # The first of the mark and the mid that's a price: a 0 or a negative one isn't.
+    spot = next((v for v in (finite_number(field_of(equity, name)) for name in ("mark", "mid")) if v is not None and v > 0), None)
     quoted = [
         RollStrike(
             strike=k,
@@ -158,7 +159,7 @@ async def _build(symbol: str, expiry: date, strikes: tuple[float, ...]) -> RollQ
     ]
     logger.info("owner roll quotes: %d strikes asked, %d listed, %d quotes", len(strikes), len(found), len(options))
     return RollQuotes(
-        symbol=symbol, expiry=expiry, quoted_at=quoted_at, spot=spot if spot and spot > 0 else None,
+        symbol=symbol, expiry=expiry, quoted_at=quoted_at, spot=spot,
         expiries=expiries, strikes=[k for k, _, _ in listed], quotes=quoted, unlisted=unlisted,
     )
 

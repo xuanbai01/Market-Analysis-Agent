@@ -174,6 +174,15 @@ describe("OptionsPage", () => {
     expect(await screen.findByTestId("options-empty")).toHaveTextContent(/no two-sided quotes/i);
   });
 
+  it("keeps the key stats when nothing can be priced: the stock's day and the stored totals don't need the chain (#192's review)", async () => {
+    const stock = { open: 160, day_low: 158, day_high: 163, volume: 1_000_000, average_volume: 2_000_000, year_low: 90, year_high: 210, dividend_yield: 0.001 };
+    vi.mocked(fetchOptionsReport).mockResolvedValue({ ...REPORT, status: "no_usable_quotes", expiries: [], chain: null, iv30: null, stock });
+    renderPage();
+    const stats = await screen.findByTestId("options-key-stats");
+    expect(within(stats).getByRole("group", { name: "The stock" })).toBeInTheDocument();
+    expect(within(stats).getByTestId("key-iv30")).toHaveTextContent("—");
+  });
+
   it("sends a stale sign-in back to the sign-in page", async () => {
     vi.mocked(fetchOptionsReport).mockRejectedValue(new ApiError({ status: 401, title: "Unauthorized" }));
     renderPage();

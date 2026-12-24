@@ -213,6 +213,8 @@ export default function OptionsPage() {
           back one-sided overnight: the owner still gets it. */}
       {report && report.status === "no_usable_quotes" && (
         <div className="mt-6">
+          {/* The stock's day and the stored totals don't need the chain either (#192's review). */}
+          <KeyStats report={report} />
           <IvHistoryPanel symbol={symbol} />
           <WholeChainPanel symbol={symbol} />
         </div>

@@ -181,7 +181,8 @@ function OpenInterestGroup({ report }: { report: OptionsReport }) {
 }
 
 function StockGroup({ stock, price }: { stock: StockStats; price: number | null }) {
-  const volume = stock.volume !== null && stock.average_volume ? versusAverage([stock.average_volume, stock.volume], 1) : null;
+  // The session's volume against Yahoo's three-month average: 180M on 200M is −10%.
+  const volumeChange = stock.volume !== null && stock.average_volume ? stock.volume / stock.average_volume - 1 : null;
   const belowHigh = price !== null && stock.year_high !== null ? (stock.year_high - price) / stock.year_high : null;
   return (
     <Group title="The stock">
@@ -193,7 +194,7 @@ function StockGroup({ stock, price }: { stock: StockStats; price: number | null 
         testId="key-volume"
         label="Volume"
         value={stock.volume === null ? "—" : compactCount(stock.volume)}
-        note={volume ? `${changeLabel(volume.change)} vs 3-month avg` : null}
+        note={volumeChange === null ? null : `${changeLabel(volumeChange)} vs 3-month avg`}
       />
       {price !== null && stock.year_low !== null && stock.year_high !== null && (
         <>

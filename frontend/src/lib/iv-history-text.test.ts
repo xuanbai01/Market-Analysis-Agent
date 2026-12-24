@@ -65,6 +65,14 @@ describe("ivHistoryStats", () => {
     expect(rows["52-week IV high"]).toBe("49.9% on Oct 26, 2024");
   });
 
+  it("names a shorter history's extremes by the date they run from, not as 52 weeks (#192's review)", () => {
+    const short = history({ points: Array.from({ length: 15 }, (_, i) => point(i, 0.3 + i / 100)) });
+    const rows = Object.fromEntries(ivHistoryStats(short).map((r) => [r.label, r.value]));
+    expect(rows["52-week IV low"]).toBeUndefined();
+    expect(rows["IV low since Jan 1, 2024"]).toBe("30.0% on Jan 1, 2024");
+    expect(rows["IV high since Jan 1, 2024"]).toBe("44.0% on Jan 15, 2024");
+  });
+
   it("leaves the year's extremes out without IV in it", () => {
     const blank = history({ points: Array.from({ length: 10 }, (_, i) => point(i, null)) });
     const labels = ivHistoryStats(blank).map((r) => r.label);

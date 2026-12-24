@@ -933,4 +933,4 @@ Per-PR task checklists for Phases 1–5 are in [tasks/archive-phases-1-5.md](../
       - the cap of six doesn't hide a seventh from the check on shared expiries;
       - no expiry past the 60-day window is read;
       - the calendar's end is stated (`THROUGH`, 31 Dec 2027), not taken from the latest date of one list.
-  - **Checked:** backend 2649 tests (44 more).
+  - **Checked:** backend 2645 tests (40 more).

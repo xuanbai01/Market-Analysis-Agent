@@ -176,6 +176,8 @@ export const OPTIONS_WITH_KEY_STATS = {
     call: 9_000_000 + i * 20_000, put: 8_500_000 + i * 10_000, call_volume: 3_000_000 + (i % 5) * 100_000, put_volume: 2_600_000,
     expiries: 24, listed: 24,
   })),
+};
+
 /** The watchlist screener's answer for NVDA, KO and a ticker tastytrade has nothing for. Made up. */
 export const SCREENER = {
   as_of: "2026-12-23T15:00:00Z",

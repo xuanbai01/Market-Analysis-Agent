@@ -66,13 +66,14 @@ def test_max_pain_in_one_pass_matches_every_settle_tried() -> None:
 def test_the_headline_figures_agree_with_the_full_positioning() -> None:
     c = chain(calls={100.0: 300, 105.0: 900, 110.0: 200}, puts={90.0: 200, 95.0: 800, 100.0: 100})
     full = op.positioning(c, smile(), spot=100.0)
-    pain, net = op.headline(c, smile())
+    pain, net, delta = op.headline(c, smile())
     assert pain == full.max_pain
     assert net == pytest.approx(full.net_gex, rel=1e-9)
+    assert delta == pytest.approx(full.net_dex, rel=1e-9)
 
 
 def test_the_headline_of_an_expiry_with_no_open_interest_is_empty() -> None:
-    assert op.headline(chain({100.0: 0}, {100.0: 0}), smile()) == (None, None)
+    assert op.headline(chain({100.0: 0}, {100.0: 0}), smile()) == (None, None, None)
 
 
 def test_gamma_exposure_at_the_money_matches_its_closed_form() -> None:

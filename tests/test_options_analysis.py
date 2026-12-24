@@ -107,7 +107,7 @@ def test_the_chain_carries_its_positioning_for_the_strikes_shown() -> None:
     assert all(float(e.gex).is_integer() for e in p.exposure)  # whole dollars
 
 
-def test_a_summary_carries_max_pain_and_net_gamma() -> None:
+def test_a_summary_carries_max_pain_and_net_gamma_and_delta() -> None:
     chain = _chain(EXP_20, _flat(0.25))
     s = _smile(chain)
     summary = oa.expiry_summary(chain, s, None, QUOTED_AT)
@@ -115,6 +115,8 @@ def test_a_summary_carries_max_pain_and_net_gamma() -> None:
     assert full is not None
     assert summary.max_pain == full.max_pain
     assert summary.net_gex == pytest.approx(full.net_gex, rel=1e-9)
+    # The key stats' every-expiry table (the front-door plan's step 4).
+    assert summary.net_dex == pytest.approx(full.net_dex, rel=1e-9)
 
 
 def test_positioning_stays_small_on_the_wire() -> None:

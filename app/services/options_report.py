@@ -19,7 +19,7 @@ import asyncio
 import logging
 import time
 from collections import OrderedDict
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from datetime import UTC, date, datetime
 from typing import Any, Literal, TypedDict
 
@@ -32,6 +32,7 @@ from app.schemas.options import (
     ExpirySummary,
     OpenInterestTotal,
     OptionsReport,
+    StockStats,
 )
 from app.services import earnings_calendar, options_chain
 from app.services import market_calendar as mc
@@ -79,6 +80,7 @@ class _Parts(TypedDict):
     name: str | None
     status: Literal["ok", "no_options", "no_usable_quotes"]
     spot: float | None
+    stock: StockStats | None
     previous_close: float | None
     quoted_at: datetime
     at_close: bool
@@ -170,7 +172,7 @@ def _parts(
     rate_assumed: bool,
 ) -> _Parts:
     empty: _Parts = {
-        "symbol": symbol, "name": None, "status": "no_options", "spot": None, "previous_close": None,
+        "symbol": symbol, "name": None, "status": "no_options", "spot": None, "stock": None, "previous_close": None,
         "quoted_at": quoted_at,
         "at_close": mc.is_close(quoted_at),
         "rate": rate, "rate_assumed": rate_assumed, "iv30": None, "iv30_extrapolated": False, "iv90": None,
@@ -193,6 +195,7 @@ def _parts(
         "name": fetched.name,
         "status": "ok" if smiles else "no_usable_quotes",
         "spot": spot,
+        "stock": StockStats(**asdict(fetched.stock)) if fetched.stock else None,
         "previous_close": om.previous_close(fetched.closes, quoted_at),
         "iv30": metrics.iv30,
         "iv30_extrapolated": metrics.iv30_extrapolated,
@@ -260,7 +263,7 @@ async def _assemble(session: AsyncSession, built: _Built, now: datetime, track: 
             totals = [
                 OpenInterestTotal(
                     date=t.trade_date, call=t.call_open_interest, put=t.put_open_interest,
-                    expiries=t.expiries, listed=t.listed,
+                    call_volume=t.call_volume, put_volume=t.put_volume, expiries=t.expiries, listed=t.listed,
                 )
                 for t in await store.open_interest_history(session, built.symbol)
             ]

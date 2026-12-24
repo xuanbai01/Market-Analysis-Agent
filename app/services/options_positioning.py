@@ -154,20 +154,22 @@ class _Strike:
         )
 
 
-def headline(chain: ExpiryQuotes, s: Smile) -> tuple[float | None, float | None]:
-    """(max pain, net gamma exposure) for the across-expiries table: no
-    by-strike rows and no flip, so it stays cheap over every expiry read.
-    Both None for an expiry with no open interest at all."""
+def headline(chain: ExpiryQuotes, s: Smile) -> tuple[float | None, float | None, float | None]:
+    """(max pain, net gamma exposure, net delta exposure) for the
+    across-expiries table: no by-strike rows and no flip, so it stays cheap
+    over every expiry read. All None for an expiry with no open interest."""
     calls, puts = open_interest_by_strike(chain)
     if not any(calls.values()) and not any(puts.values()):
-        return None, None
+        return None, None, None
     years = max(s.years, _MIN_YEARS)
-    net = sum(
-        om.gamma76(s.forward, k, years, _vol_at(s, k)) * s.forward * s.forward * (calls.get(k, 0) - puts.get(k, 0))
-        for k in calls.keys() | puts.keys()
-        if calls.get(k, 0) != puts.get(k, 0)
-    )
-    return max_pain(chain), net
+    gex = dex = 0.0
+    for k in calls.keys() | puts.keys():
+        c, p = calls.get(k, 0), puts.get(k, 0)
+        vol = _vol_at(s, k)
+        gex += om.gamma76(s.forward, k, years, vol) * s.forward * s.forward * (c - p)
+        delta = om.delta76(s.forward, k, years, vol)
+        dex += delta * s.forward * c + (delta - 1) * s.forward * p
+    return max_pain(chain), gex, dex
 
 
 def positioning(chain: ExpiryQuotes, s: Smile, spot: float, shown: Iterable[float] | None = None) -> Positioning:

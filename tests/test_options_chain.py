@@ -245,6 +245,12 @@ def test_a_volume_is_a_whole_count_of_shares(monkeypatch: pytest.MonkeyPatch, ra
     assert (fetched.stock.volume, fetched.stock.average_volume) == (expected, expected)
 
 
+def test_a_quote_with_none_of_the_day_and_year_has_no_stock_block(monkeypatch: pytest.MonkeyPatch) -> None:
+    _install(monkeypatch, _FakeTicker(["2026-11-16"], {**_UNDERLYING, "trailingAnnualDividendYield": None}))
+    fetched = oc.fetch_chain("SPY", lambda listed, _quote: listed)
+    assert fetched is not None and fetched.stock is None
+
+
 def test_a_range_upside_down_is_no_range(monkeypatch: pytest.MonkeyPatch) -> None:
     quote = {**_UNDERLYING, **_DAY_AND_YEAR, "regularMarketDayLow": 102.0, "fiftyTwoWeekHigh": 70.0}
     _install(monkeypatch, _FakeTicker(["2026-11-16"], quote))
@@ -256,7 +262,7 @@ def test_a_range_upside_down_is_no_range(monkeypatch: pytest.MonkeyPatch) -> Non
 @pytest.mark.parametrize(("raw", "expected"), [(0.0216, 0.0216), (2.16, 0.0216), (0.0, 0.0), (None, None), (-0.01, None), ("abc", None)])
 def test_the_stock_s_dividend_yield_is_a_fraction_or_none(monkeypatch: pytest.MonkeyPatch, raw: Any, expected: float | None) -> None:
     # Unlike the forward's fallback, a missing yield shows as none, not 0%.
-    _install(monkeypatch, _FakeTicker(["2026-11-16"], {**_UNDERLYING, "trailingAnnualDividendYield": raw}))
+    _install(monkeypatch, _FakeTicker(["2026-11-16"], {**_UNDERLYING, **_DAY_AND_YEAR, "trailingAnnualDividendYield": raw}))
     fetched = oc.fetch_chain("KO", lambda listed, _quote: listed)
     assert fetched is not None and fetched.stock is not None
     assert fetched.stock.dividend_yield == (None if expected is None else pytest.approx(expected))

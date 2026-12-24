@@ -64,6 +64,21 @@ class ExpiryQuotes:
 
 
 @dataclass(frozen=True)
+class StockQuote:
+    """The underlying's day and year, from the quote Yahoo sends with the
+    option chain (no call of its own): the options page's key stats."""
+
+    open: float | None
+    day_low: float | None
+    day_high: float | None
+    volume: int | None  # shares traded in the quote's session
+    average_volume: int | None  # Yahoo's three-month average daily volume
+    year_low: float | None  # Yahoo's 52-week range, intraday
+    year_high: float | None
+    dividend_yield: float | None  # trailing annual, as a fraction
+
+
+@dataclass(frozen=True)
 class ChainFetch:
     symbol: str
     spot: float
@@ -75,6 +90,7 @@ class ChainFetch:
     name: str | None = None
     quote_type: str | None = None  # "EQUITY", "ETF"...
     earnings_estimated: bool = False  # Yahoo marks the next report date as an estimate
+    stock: StockQuote | None = None
 
 
 class SymbolNotFound(Exception):
@@ -127,6 +143,58 @@ def _dividend_yield(underlying: dict[str, Any]) -> float:
     return value / 100 if value > 1 else value
 
 
+# A share volume past this is no figure: SPY trades about 10^8 a day.
+MAX_SHARES = 10**12
+
+
+def _figure(value: Any) -> float | None:
+    """A finite number from Yahoo's quote, or None: a missing field, text,
+    a list, NaN and True (``float(True)`` is 1.0) aren't figures."""
+    if isinstance(value, bool):
+        return None
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return None
+    return number if math.isfinite(number) else None
+
+
+def _price(value: Any) -> float | None:
+    number = _figure(value)
+    return number if number is not None and number > 0 else None
+
+
+def _shares(value: Any) -> int | None:
+    """A share volume: 0 before the open; a negative or absurd one is none."""
+    number = _figure(value)
+    return int(number) if number is not None and 0 <= number <= MAX_SHARES else None
+
+
+def _range(low: float | None, high: float | None) -> tuple[float | None, float | None]:
+    """A low and high that make a range, or neither: one alone, or the two
+    upside down, would draw a range that isn't."""
+    return (low, high) if low is not None and high is not None and low <= high else (None, None)
+
+
+def _stock(underlying: dict[str, Any]) -> StockQuote | None:
+    """The day and year from Yahoo's option quote; None when it has none of them."""
+    day_low, day_high = _range(_price(underlying.get("regularMarketDayLow")), _price(underlying.get("regularMarketDayHigh")))
+    year_low, year_high = _range(_price(underlying.get("fiftyTwoWeekLow")), _price(underlying.get("fiftyTwoWeekHigh")))
+    raw_yield = _figure(underlying.get("trailingAnnualDividendYield"))
+    stock = StockQuote(
+        open=_price(underlying.get("regularMarketOpen")),
+        day_low=day_low,
+        day_high=day_high,
+        volume=_shares(underlying.get("regularMarketVolume")),
+        average_volume=_shares(underlying.get("averageDailyVolume3Month")),
+        year_low=year_low,
+        year_high=year_high,
+        # As ``_dividend_yield`` reads it, but a missing one is none, not 0%.
+        dividend_yield=None if raw_yield is None or raw_yield < 0 else (raw_yield / 100 if raw_yield > 1 else raw_yield),
+    )
+    return None if all(v is None for v in vars(stock).values()) else stock
+
+
 def _fetch_yfinance_chain(symbol: str, pick: ExpiryPicker, history_period: str) -> ChainFetch | None:
     import yfinance  # noqa: PLC0415  -- lazy: tests swap in a fake module
 
@@ -168,6 +236,7 @@ def _fetch_yfinance_chain(symbol: str, pick: ExpiryPicker, history_period: str) 
         name=underlying.get("longName") or underlying.get("shortName"),
         quote_type=underlying.get("quoteType"),
         earnings_estimated=bool(underlying.get("isEarningsDateEstimate")),
+        stock=_stock(underlying),
     )
 
 

@@ -97,7 +97,8 @@ describe("rollBreakevens", () => {
     expect(rollBreakevens(group([call, later]), [{ leg: call, strike: 700 }], 100)).toBeNull();
     const two = option("put", 640, 2, 2, 1.4, 1.5);
     expect(rollBreakevens(group([SHORT_PUT, two]), [{ leg: SHORT_PUT, strike: 650 }, { leg: two, strike: 640 }], 100)).toBeNull();
-    expect(rollBreakevens(group([{ ...SHORT_PUT, average_open: null }]), [{ leg: SHORT_PUT, strike: 650 }], 100)).toBeNull();
+    const noOpen = { ...SHORT_PUT, average_open: null };
+    expect(rollBreakevens(group([noOpen]), [{ leg: noOpen, strike: 650 }], 100)).toBeNull(); // no open price to count from
   });
 });
 

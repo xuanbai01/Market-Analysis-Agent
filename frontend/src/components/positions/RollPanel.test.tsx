@@ -30,7 +30,7 @@ describe("RollPanelBody", () => {
     expect(screen.getByTestId("roll-net-mid")).toHaveTextContent("Credit $390");
     expect(screen.getByTestId("roll-net-natural")).toHaveTextContent("Credit $375");
     expect(screen.getByTestId("roll-days")).toHaveTextContent("+28 days");
-    expect(screen.getByTestId("roll-per-day")).toHaveTextContent("$13.93 a day added");
+    expect(screen.getByTestId("roll-per-day").textContent).toBe("$13.93");
     expect(screen.getByTestId("roll-breakevens")).toHaveTextContent("$641.10");
     const leg = screen.getByTestId("roll-leg");
     expect(leg).toHaveTextContent("Short $650 put");

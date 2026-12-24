@@ -22,6 +22,7 @@ Active mitigations for the OWASP Top 10, scoped to this project's stack (FastAPI
     - **A refused key:** a 403 or 404 on an owner request clears it, and the unlock form asks again. The form checks a key against `/v1/owner/status` before keeping it. The options page's owner panels (the Live switch, the IV history, every expiry, the pre-trade check's fees and record) clear it on a 403 only: there a 404 can't be told from a deploy in flight, and the pages with the unlock form (`/positions`, `/trades`) handle a server with no owner key.
     - **Requests:** owner requests refuse redirects (`redirect: "error"`), since a redirect would carry the header elsewhere, and are never cached.
     - **The positions in memory:** tastytrade's figures live only in the query cache, never persisted. The positions query has `gcTime: 0` and is removed whenever the key goes.
+    - **The roll's quotes:** the positions page reads them only when a card's roll panel is opened, under keys of their own with `gcTime: 0`, so they leave memory with the panel.
     - **The trades on the options page:** the strategy builder's pre-trade check reads `/v1/owner/trades` under the trades page's query key, with `gcTime: 0`, and removes it whenever the key goes. Its fees and record are worked out in the page and go nowhere (since 2026-12-24).
   - **No list of holdings:** the positions page reads option reports with `track=false`, so the owner's underlyings aren't recorded as option-page views.
   - **Held to expiry** (`held_to_expiry`, `/v1/owner/trades/held-to-expiry`):

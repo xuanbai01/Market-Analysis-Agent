@@ -11,7 +11,9 @@ import { Link, useParams } from "react-router";
 
 import { fetchOptionsReport } from "../../lib/options-api";
 import type { ExpirySummary, OptionsReport } from "../../lib/options-schemas";
-import { GLOSSARY, acrossSentence, compactCount, coneSentence, daysLabel, openInterestHistorySentence, termSentence } from "../../lib/options-text";
+import {
+  GLOSSARY, acrossSentence, compactCount, coneSentence, daysLabel, headlineExpiry, ivPercentileTile, openInterestHistorySentence, termSentence,
+} from "../../lib/options-text";
 import { pushRecent } from "../../lib/recent";
 import { ROUTES } from "../../lib/routes";
 import { ErrorBanner } from "../ErrorBanner";
@@ -29,17 +31,6 @@ import { OptionsReadCard } from "./OptionsReadCard";
 import { Panel } from "./Panel";
 import { TermStructureChart } from "./TermStructureChart";
 import { useSignOutOn401 } from "./useSignOutOn401";
-
-// The backend's rules (options_analysis): a percentile from 63 stored
-// sessions, over the last 252.
-const PERCENTILE_SESSIONS = 63;
-const HISTORY_WINDOW = 252;
-
-function ordinal(n: number): string {
-  const tens = n % 100;
-  const suffix = tens >= 11 && tens <= 13 ? "th" : ({ 1: "st", 2: "nd", 3: "rd" } as Record<number, string>)[n % 10] ?? "th";
-  return `${n}${suffix}`;
-}
 
 function asOf(report: OptionsReport): string {
   const when = new Date(report.quoted_at);
@@ -76,14 +67,8 @@ function ivSub(report: OptionsReport): string | undefined {
 }
 
 function Tiles({ report }: { report: OptionsReport }) {
-  const { history, chain } = report;
-  const nearest = report.expiries.find((e) => e.expiry === chain?.expiry);
-  const ivRank =
-    history.percentile !== null
-      ? `percentile of the last ${Math.min(history.sessions, HISTORY_WINDOW)} sessions`
-      : history.sessions < PERCENTILE_SESSIONS
-        ? `Collecting: ${history.sessions} of ${PERCENTILE_SESSIONS} sessions`
-        : "No IV30 today to rank";
+  const nearest = headlineExpiry(report);
+  const percentile = ivPercentileTile(report.history);
   return (
     <div data-testid="options-tiles" className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
       <Tile
@@ -95,8 +80,8 @@ function Tiles({ report }: { report: OptionsReport }) {
       <Tile label="Implied vol, 30 days" value={report.iv30 !== null ? pct(report.iv30) : "—"} sub={ivSub(report)} info={GLOSSARY.iv30} />
       <Tile
         label="IV vs its past"
-        value={history.percentile !== null ? ordinal(Math.round(history.percentile)) : "—"}
-        sub={ivRank}
+        value={percentile.value}
+        sub={percentile.sub}
         info={GLOSSARY.ivHistory}
       />
       <Tile

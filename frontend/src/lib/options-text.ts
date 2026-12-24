@@ -6,7 +6,35 @@
  *
  * A sentence is a list of segments: plain text, or a figure to set in bold.
  */
-import type { ExpiryChain, ExpirySummary, OpenInterestTotal, Positioning, TopContract } from "./options-schemas";
+import type { ExpiryChain, ExpirySummary, IvHistory, OpenInterestTotal, OptionsReport, Positioning, TopContract } from "./options-schemas";
+
+// The backend's rules (options_analysis): a percentile from 63 stored
+// sessions, over the last 252.
+const PERCENTILE_SESSIONS = 63;
+const HISTORY_WINDOW = 252;
+
+export function ordinal(n: number): string {
+  const tens = n % 100;
+  const suffix = tens >= 11 && tens <= 13 ? "th" : ({ 1: "st", 2: "nd", 3: "rd" } as Record<number, string>)[n % 10] ?? "th";
+  return `${n}${suffix}`;
+}
+
+/** Where today's IV30 sits among the stored sessions, as a tile shows it:
+ *  the percentile, or how many sessions are still to collect. */
+export function ivPercentileTile(history: IvHistory): { value: string; sub: string } {
+  if (history.percentile !== null) {
+    return { value: ordinal(Math.round(history.percentile)), sub: `percentile of the last ${Math.min(history.sessions, HISTORY_WINDOW)} sessions` };
+  }
+  return {
+    value: "—",
+    sub: history.sessions < PERCENTILE_SESSIONS ? `Collecting: ${history.sessions} of ${PERCENTILE_SESSIONS} sessions` : "No IV30 today to rank",
+  };
+}
+
+/** The expiry the report's chain reads (nearest 30 days): its expected move is the headline one. */
+export function headlineExpiry(report: Pick<OptionsReport, "expiries" | "chain">): ExpirySummary | undefined {
+  return report.expiries.find((e) => e.expiry === report.chain?.expiry);
+}
 
 export type Segment = string | { strong: string };
 export type Sentence = Segment[];

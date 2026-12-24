@@ -231,13 +231,34 @@ test("the positions page, at a glance", async ({ page }) => {
   await expectHealthy(page, watch);
 });
 
-test("the home page and the search", async ({ page }) => {
+test("Today: the index cards and the owner's positions", async ({ page }) => {
+  await signIn(page, { owner: true });
+  // Each ETF priced as the fixture's chain, a day's change on top.
+  const etf = (url: URL) => ({ ...RAW_OPTIONS_REPORT, symbol: url.pathname.split("/")[3], spot: 600, previous_close: 597 });
+  const watch = await mockApi(page, {
+    "GET /v1/market/overview": OVERVIEW,
+    "GET /v1/options/*": etf,
+    "GET /v1/owner/positions": OPEN_POSITIONS,
+  });
+  await page.goto("/");
+  await expect(page.getByTestId("today-title")).toBeVisible();
+  for (const symbol of ["SPY", "QQQ", "IWM"]) {
+    const card = page.getByRole("region", { name: `${symbol} options` });
+    await expect(card.getByTestId("today-change")).toHaveText("+0.50% on Nov 13");
+    await expect(card.getByTestId("today-iv-bars")).toBeVisible();
+    await expect(card.getByRole("link", { name: symbol })).toHaveAttribute("href", `/options/${symbol}`);
+  }
+  await expect(page.getByTestId("today-positions-pnl")).toHaveText("+$1,310");
+  await expectHealthy(page, watch);
+});
+
+test("the research search and past reports", async ({ page }) => {
   await signIn(page);
   const watch = await mockApi(page, {
     "GET /v1/market/overview": OVERVIEW,
     "GET /v1/research": PAST_REPORTS,
   });
-  await page.goto("/");
+  await page.goto("/research");
   await expect(page.getByRole("heading", { name: "Research any ticker" })).toBeVisible();
   for (const symbol of ["ACME", "BOLT", "CRUX"]) {
     await expect(page.getByRole("main").getByRole("button", { name: new RegExp(symbol) })).toBeVisible();

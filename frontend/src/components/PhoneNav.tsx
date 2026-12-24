@@ -5,7 +5,7 @@
  * Research like the sidebar, the watchlist, sign out). Until 2026-12-22 a
  * 64 px icon rail took about 15% of a phone's width on every page.
  *
- * The bar follows the trading loop (ADR 0010, amended 2026-12-22): Home,
+ * The bar follows the trading loop (ADR 0010, amended 2026-12-22): Today,
  * Options, Search, then Positions when an owner key is stored (Compare
  * otherwise), and More. Watchlist rows open the options page; recent
  * tickers are in search.
@@ -78,7 +78,7 @@ export function PhoneNav(props: PhoneNavProps) {
       >
         <ul className="grid grid-cols-5">
           <li>
-            <Tab to={ROUTES.landing} label="Home" icon={<IconHome />} active={pathname === ROUTES.landing} />
+            <Tab to={ROUTES.landing} label="Today" icon={<IconHome />} active={pathname === ROUTES.landing} />
           </li>
           <li>
             <Tab to={optionsHref} label="Options" icon={<IconOptions />} active={pathname.startsWith("/options/")} />
@@ -124,6 +124,7 @@ export function PhoneNav(props: PhoneNavProps) {
           <Watchlist tickers={watchlist} currentTicker={currentTicker} pathname={pathname} onPick={close} onRemove={onUnwatch} />
           <nav aria-label="Research" className="mb-4 flex flex-col gap-0.5">
             <h3 className="mb-1 text-label text-strata-muted">Research</h3>
+            <SheetLink to={ROUTES.research} label="Companies" icon={<IconResearch />} active={pathname.startsWith(ROUTES.research)} onPick={close} />
             {owner && (
               <SheetLink to={compareHref} label="Compare" ariaLabel={compareName} icon={<IconCompare />} active={onCompare} onPick={close} />
             )}

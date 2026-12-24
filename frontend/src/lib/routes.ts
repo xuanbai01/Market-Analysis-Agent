@@ -5,7 +5,10 @@
 
 export const ROUTES = {
   login: "/login",
+  /** Today: the index ETFs' options and the owner's positions (the front-door plan's step 3). */
   landing: "/",
+  /** Research › Companies: the research search and past reports (until 2026-12-23 the home page). */
+  research: "/research",
   symbol: (ticker: string) => `/symbol/${ticker.toUpperCase()}`,
   /** Phase 4.6 — placeholder until that PR ships. */
   compare: "/compare",
@@ -28,6 +31,7 @@ export const ROUTES = {
 export const ROUTE_PATHS = {
   login: "/login",
   landing: "/",
+  research: "/research",
   symbol: "/symbol/:ticker",
   compare: "/compare",
   lenses: "/lens",

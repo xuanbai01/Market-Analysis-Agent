@@ -3,7 +3,8 @@
  * Phase 4.7 — SymbolDetailPage also lazy-loaded for bundle hygiene.
  *
  *   /login           → LoginScreen (unauthenticated; stays in main)
- *   /                → LandingPage (entry; stays in main)
+ *   /                → TodayPage (lazy chunk; the front-door plan's step 3)
+ *   /research        → LandingPage, the research search (lazy chunk)
  *   /symbol/:ticker  → SymbolDetailPage (lazy chunk; Phase 4.7)
  *   /compare         → ComparePage (lazy chunk; Phase 4.6.A)
  *   /lens, /lens/:id → lens index + LensPage (lazy chunks; ADR 0007 layer 3)
@@ -22,7 +23,6 @@ import { Suspense, useEffect, useState } from "react";
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from "react-router";
 
 import { AppShell } from "./components/AppShell";
-import { LandingPage } from "./components/LandingPage";
 import { LoadingState } from "./components/LoadingState";
 import { LoginScreen } from "./components/LoginScreen";
 import { RequireAuth } from "./components/RequireAuth";
@@ -30,6 +30,10 @@ import { getStoredToken } from "./lib/auth";
 import { lazyWithReload } from "./lib/lazy-with-reload";
 import { ROUTE_PATHS, ROUTES } from "./lib/routes";
 
+// Today and the research search: their own chunks, so neither the options
+// schemas nor the past reports' code sit in the main chunk.
+const TodayPage = lazyWithReload(() => import("./components/today/TodayPage"));
+const LandingPage = lazyWithReload(() => import("./components/LandingPage"));
 const ComparePage = lazyWithReload(() => import("./components/compare/ComparePage"));
 // Cross-company lenses (ADR 0007 layer 3) — their own chunks.
 const LensIndexPage = lazyWithReload(() => import("./components/lens/LensIndexPage"));
@@ -108,7 +112,22 @@ export function App() {
             </RequireAuth>
           }
         >
-          <Route path={ROUTES.landing} element={<LandingPage />} />
+          <Route
+            path={ROUTES.landing}
+            element={
+              <Suspense fallback={null}>
+                <TodayPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path={ROUTE_PATHS.research}
+            element={
+              <Suspense fallback={null}>
+                <LandingPage />
+              </Suspense>
+            }
+          />
           <Route
             path="/symbol/:ticker"
             element={

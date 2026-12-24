@@ -4,7 +4,9 @@
  * for SPY, QQQ and IWM (the price and its change on the day, 30-day IV
  * against what the ETF moved, where IV sits in its own history, and the
  * expected move to the options page's headline expiry), each opening its
- * options page. With the owner key, a line sums the owner's positions.
+ * options page. With the owner key, a line sums the owner's positions, and
+ * the watchlist is screened under the cards from tastytrade's market
+ * metrics (WatchlistScreener).
  *
  * Each card is the options report read untracked, under the positions
  * page's keys, so a look here isn't recorded as a view of the options
@@ -29,6 +31,7 @@ import { INDEX_CARDS, dayChange, ivGapSentence } from "../../lib/today-text";
 import { ErrorBanner } from "../ErrorBanner";
 import { SentenceText, money, pct, shortDate } from "../options/chart-kit";
 import { useSignOutOn401 } from "../options/useSignOutOn401";
+import { WatchlistScreener } from "./WatchlistScreener";
 
 const FIVE_MINUTES = 5 * 60_000;
 const FIFTEEN_SECONDS = 15_000;
@@ -220,6 +223,8 @@ export default function TodayPage() {
           <IndexCard key={card.symbol} symbol={card.symbol} tracks={card.tracks} />
         ))}
       </div>
+      {/* tastytrade's figures, so the owner's alone (ADR 0009). */}
+      {ownerKey && <WatchlistScreener ownerKey={ownerKey} />}
       <p className="mt-6 text-caption text-strata-muted">
         From Yahoo&rsquo;s option chains through our own IV code, about 15 minutes delayed in a session. Realized is the last 20 sessions&rsquo; moves; the expected move is one standard deviation to the expiry nearest 30 days.
       </p>

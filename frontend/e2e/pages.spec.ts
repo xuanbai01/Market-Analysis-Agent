@@ -13,6 +13,7 @@ import {
   LENSES,
   OPEN_POSITIONS,
   OPTIONS_WITH_KEY_STATS,
+  SCREENER,
   OVERVIEW,
   PAST_REPORTS,
   POSITIONS_CHAIN,
@@ -233,14 +234,16 @@ test("the positions page, at a glance", async ({ page }) => {
   await expectHealthy(page, watch);
 });
 
-test("Today: the index cards and the owner's positions", async ({ page }) => {
+test("Today: the index cards, the owner's positions and the watchlist screener", async ({ page }) => {
   await signIn(page, { owner: true });
+  await page.addInitScript(() => window.localStorage.setItem("market-agent.watchlist", JSON.stringify(["NVDA", "KO", "ZZZZ"])));
   // Each ETF priced as the fixture's chain, a day's change on top.
   const etf = (url: URL) => ({ ...RAW_OPTIONS_REPORT, symbol: url.pathname.split("/")[3], spot: 600, previous_close: 597 });
   const watch = await mockApi(page, {
     "GET /v1/market/overview": OVERVIEW,
     "GET /v1/options/*": etf,
     "GET /v1/owner/positions": OPEN_POSITIONS,
+    "GET /v1/owner/screener": SCREENER,
   });
   await page.goto("/");
   await expect(page.getByTestId("today-title")).toBeVisible();
@@ -251,6 +254,9 @@ test("Today: the index cards and the owner's positions", async ({ page }) => {
     await expect(card.getByRole("link", { name: symbol })).toHaveAttribute("href", `/options/${symbol}`);
   }
   await expect(page.getByTestId("today-positions-pnl")).toHaveText("+$1,310");
+  await expect(page.getByTestId("screener-row")).toHaveCount(2);
+  await expect(page.getByTestId("screener-missing")).toContainText("ZZZZ");
+  await expect(page.getByRole("img", { name: "IV rank 62%" })).toBeAttached();
   await expectHealthy(page, watch);
 });
 

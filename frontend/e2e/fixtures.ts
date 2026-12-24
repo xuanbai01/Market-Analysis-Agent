@@ -178,6 +178,25 @@ export const OPTIONS_WITH_KEY_STATS = {
   })),
 };
 
+/** The watchlist screener's answer for NVDA, KO and a ticker tastytrade has nothing for. Made up. */
+export const SCREENER = {
+  as_of: "2026-12-23T15:00:00Z",
+  rows: [
+    {
+      symbol: "NVDA",
+      metrics: { iv_index: 0.5, iv30: 0.5, iv_rank: 0.62, iv_percentile: 0.7, hv30: 0.4, hv60: 0.42, hv90: 0.45, updated_at: null },
+      expected_move_30d: 0.143, next_report: "2027-01-28", report_time: "AMC", report_estimated: true, days_to_report: 36,
+    },
+    {
+      symbol: "KO",
+      metrics: { iv_index: 0.18, iv30: 0.18, iv_rank: 0.15, iv_percentile: 0.2, hv30: 0.2, hv60: 0.19, hv90: 0.18, updated_at: null },
+      expected_move_30d: 0.052, next_report: "2027-02-10", report_time: "BMO", report_estimated: null, days_to_report: 49,
+    },
+  ],
+  missing: ["ZZZZ"],
+  source: "tastytrade",
+};
+
 /** The home page's past reports: made-up tickers, newest first. */
 export const PAST_REPORTS = [
   { symbol: "ACME", focus: "full", report_date: "2026-12-18", generated_at: "2026-12-18T21:00:00Z", overall_confidence: "high" },

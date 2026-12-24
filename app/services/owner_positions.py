@@ -223,7 +223,9 @@ def _fraction(iv: float | None) -> float | None:
     return iv if iv is not None and 0 < iv < IV_FRACTION_MAX else None
 
 
-def _live_quote(item: dict[str, Any]) -> LiveQuote:
+def live_quote(item: dict[str, Any]) -> LiveQuote:
+    """tastytrade's quote for one symbol, every figure checked (a number that
+    isn't finite is none; an IV in points is none)."""
     stamp = field_of(item, "updated-at")
     try:
         updated = datetime.fromisoformat(stamp) if isinstance(stamp, str) else None
@@ -269,7 +271,7 @@ async def _quote_batch(kind: str, batch: list[str], quotes: dict[str, LiveQuote]
     for item in items_of(payload, strict=True):  # a wrong shape fails the read, not "no quotes"
         symbol = field_of(item, "symbol")
         if isinstance(symbol, str) and symbol in batch:
-            quotes[symbol] = _live_quote(item)
+            quotes[symbol] = live_quote(item)
     return True
 
 

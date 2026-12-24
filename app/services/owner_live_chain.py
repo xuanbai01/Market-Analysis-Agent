@@ -85,6 +85,10 @@ _live: dict[tuple[str, date], tuple[float, LiveChain]] = {}
 # lock free before the waiter it wakes has taken it).
 _locks: dict[tuple[str, date], asyncio.Lock] = {}
 _users: dict[tuple[str, date], int] = {}
+# One download of a symbol's chain at a time: reads of several expiries, or
+# the roll's of several strikes, would each pull SPX's megabytes at once.
+_chain_locks: dict[str, asyncio.Lock] = {}
+_chain_users: dict[str, int] = {}
 
 
 def reset() -> None:
@@ -93,6 +97,8 @@ def reset() -> None:
     _live.clear()
     _locks.clear()
     _users.clear()
+    _chain_locks.clear()
+    _chain_users.clear()
 
 
 def _remember_chain(symbol: str, chain: Chain) -> None:
@@ -142,18 +148,35 @@ def _kept_for(symbol: str) -> float | None:
 
 async def _expirations(symbol: str, *, fresh: bool = False) -> Chain:
     """The standard chain (a non-standard deliverable is left out) as plain
-    rows by expiry, kept CHAIN_SECONDS; ``fresh`` reads it again."""
+    rows by expiry, kept CHAIN_SECONDS; ``fresh`` reads it again. One read
+    of a symbol's chain at a time: a caller that waited gets the chain the
+    one before it read, if it was read since it asked."""
     kept = None if fresh else _kept(symbol)
     if kept is not None:
         return kept
+    asked = _clock()
+    _chain_users[symbol] = _chain_users.get(symbol, 0) + 1
+    lock = _chain_locks.setdefault(symbol, asyncio.Lock())
     try:
-        payload = await tt.get(f"/option-chains/{tt.symbol_path(symbol)}/nested", op="option_chain")
-    except tt.TastytradeNotFound:
-        payload = {"data": {"items": []}}  # no options on it: nothing listed, not an outage
-    # Tens of thousands of strikes for SPY or SPX: read on the options thread.
-    chain = await options_chain.on_options_thread(_compact, payload)
-    _remember_chain(symbol, chain)
-    return chain
+        async with lock:
+            cached = _chains.get(symbol)
+            if cached is not None and cached[0] >= asked:  # read while this one waited
+                return cached[1]
+            if not fresh and (kept := _kept(symbol)) is not None:
+                return kept
+            try:
+                payload = await tt.get(f"/option-chains/{tt.symbol_path(symbol)}/nested", op="option_chain")
+            except tt.TastytradeNotFound:
+                payload = {"data": {"items": []}}  # no options on it: nothing listed, not an outage
+            # Tens of thousands of strikes for SPY or SPX: read on the options thread.
+            chain = await options_chain.on_options_thread(_compact, payload)
+            _remember_chain(symbol, chain)
+            return chain
+    finally:
+        _chain_users[symbol] -= 1
+        if _chain_users[symbol] == 0:  # no lock left behind per symbol ever asked
+            del _chain_users[symbol]
+            _chain_locks.pop(symbol, None)
 
 
 def _is_day(text: str) -> bool:
@@ -319,9 +342,15 @@ async def live_chain(symbol: str, expiry: date) -> LiveChain:
 # ── For the whole chain (owner_whole_chain) ────────────────────────────
 
 
-async def expirations(symbol: str) -> Chain:
-    """The standard chain as plain rows by expiry, kept CHAIN_SECONDS."""
-    return await _expirations(symbol)
+async def expirations(symbol: str, *, fresh: bool = False) -> Chain:
+    """The standard chain as plain rows by expiry, kept CHAIN_SECONDS;
+    ``fresh`` reads it again."""
+    return await _expirations(symbol, fresh=fresh)
+
+
+def kept_for(symbol: str) -> float | None:
+    """How long ago the kept chain was read; None when there's none."""
+    return _kept_for(symbol)
 
 
 def standard_strikes(chain: Chain, expiry: date, root: str, low: float = 0.0,

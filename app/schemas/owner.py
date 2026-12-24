@@ -280,6 +280,36 @@ class LiveChain(_Finite):
 
 
 
+class RollStrike(_Finite):
+    """One strike's call and put at tastytrade's live quotes; none for a side
+    tastytrade sent no quote for."""
+
+    strike: float
+    call: LiveQuote | None = None
+    put: LiveQuote | None = None
+
+
+class RollQuotes(_Finite):
+    """What a roll needs beyond the positions read (owner_roll): the expiries
+    tastytrade lists, one expiry's listed strikes and live quotes for the
+    strikes asked. Shown to the owner only; never stored."""
+
+    symbol: str
+    expiry: date
+    # When the quotes were asked for (the last close outside a session).
+    quoted_at: datetime
+    # tastytrade's price for the underlying; none when it sent none.
+    spot: float | None = None
+    # Standard expiries still open, soonest first.
+    expiries: list[date] = Field(default_factory=list)
+    # ``expiry``'s listed strikes, ascending.
+    strikes: list[float] = Field(default_factory=list)
+    quotes: list[RollStrike] = Field(default_factory=list)
+    # Strikes asked for that ``expiry`` doesn't list.
+    unlisted: list[float] = Field(default_factory=list)
+    source: Literal["tastytrade"] = "tastytrade"
+
+
 class IvMetrics(_Finite):
     """tastytrade's figures for today, as fractions (0.41 = 41%)."""
 

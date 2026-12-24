@@ -352,7 +352,7 @@ async def get(path: str, params: dict[str, Any] | None = None, *, op: str) -> di
             response: httpx.Response | None
             try:
                 response = await _get_once(client, path, params, token, op)
-            except httpx.TransportError:  # timeouts included
+            except (httpx.TransportError, httpx.DecodingError):  # timeouts and a garbled body included
                 response = None
             if response is not None and response.status_code == 401 and not signed_in_again:
                 signed_in_again = True

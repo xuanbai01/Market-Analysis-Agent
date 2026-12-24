@@ -31,6 +31,13 @@ function netLabel(net: number | null): string {
   return `${word} $${Math.abs(rounded).toLocaleString("en-US")}`;
 }
 
+/** "Credit $13.93", "Debit $6.79": a day's share, to the cent, its sign after rounding. */
+function perDayLabel(perDay: number): string {
+  const cents = Math.round(perDay * 100);
+  const word = cents > 0 ? "Credit" : cents < 0 ? "Debit" : "Even";
+  return `${word} $${(Math.abs(cents) / 100).toFixed(2)}`;
+}
+
 const legName = (leg: PositionLeg) => `${leg.quantity > 0 ? "Long" : "Short"} ${leg.strike === null ? "?" : strikeLabel(leg.strike)} ${leg.kind}`;
 
 function midOf(quote: LiveQuote | null | undefined, side: 1 | -1): string {
@@ -136,7 +143,7 @@ export function RollPanelBody({ group, legs, expiries, target, onTarget, strikes
             <Figure
               testId="roll-per-day"
               label="Per day added, at mid"
-              value={mid === null || days <= 0 ? dash : `${mid < 0 ? "−" : ""}$${Math.abs(mid / days).toFixed(2)}`}
+              value={mid === null || days <= 0 ? dash : perDayLabel(mid / days)}
             />
           </dl>
           {(mid === null || natural === null) && (
@@ -154,7 +161,13 @@ export function RollPanelBody({ group, legs, expiries, target, onTarget, strikes
               Breakevens at {target ? dateLabel(target) : "the new expiry"} after the roll, at mid:
             </span>{" "}
             <span data-testid="roll-breakevens" className="font-mono text-strata-hi">
-              {evens === null ? "not for this position (shares, a later leg or uneven sizes)" : evens.length ? evens.map((b) => `$${b.toFixed(2)}`).join(", ") : "none"}
+              {mid === null
+                ? "none without a mid to count the roll from"
+                : evens === null
+                  ? "not for this position (shares, a later leg or uneven sizes)"
+                  : evens.length
+                    ? evens.map((b) => `$${b.toFixed(2)}`).join(", ")
+                    : "none"}
             </span>
             , counting what the position has taken in and paid so far.
           </p>
@@ -199,9 +212,11 @@ export function RollPanel({ ownerKey, group }: { ownerKey: string; group: Positi
   const expiries = first.data?.expiries ?? [];
   const tgt = target ?? (held ? defaultTarget(expiries, held) : null);
   const strikes = chosen ?? legs.map((leg) => leg.strike as number);
+  // Each strike once: two legs (two accounts) can share one.
+  const asked = [...new Set(strikes)].sort((a, b) => a - b);
   const second = useQuery({
-    queryKey: ["owner-roll", group.symbol, tgt, strikes.join(",")],
-    queryFn: () => fetchRollQuotes(ownerKey, group.symbol, tgt as string, strikes),
+    queryKey: ["owner-roll", group.symbol, tgt, asked.join(",")],
+    queryFn: () => fetchRollQuotes(ownerKey, group.symbol, tgt as string, asked),
     enabled: tgt !== null,
     staleTime: TEN_SECONDS,
     gcTime: 0,

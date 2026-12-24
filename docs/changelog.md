@@ -1007,5 +1007,6 @@ Per-PR task checklists for Phases 1–5 are in [tasks/archive-phases-1-5.md](../
     - each read's 401 signs out and each read's 403 forgets the key, not only the first error's;
     - the breakevens say they're at mid;
     - no empty expiry picker while the expiries are read;
-    - a leg with no strike is named, not moved to the lowest listed one.
-  - **Checked:** frontend 1343 tests (18 more), the positions page's browser runs at both sizes, now opening the roll, and both by eye. The positions chunk is 11.3 KB (2.5 more); the main chunk unchanged.
+    - a leg with no strike is named, not moved to the lowest listed one;
+    - from its second full review: each strike is asked for once, and a position with more than 8 is told the route takes at most 8, not that tastytrade couldn't be read; the breakevens say "none without a mid" when there's no mid to count from; the figure per day says credit or debit; a leg with nothing held isn't rolled.
+  - **Checked:** frontend 1344 tests (19 more), the positions page's browser runs at both sizes, now opening the roll, and both by eye. The positions chunk is 11.3 KB (2.5 more); the main chunk unchanged.

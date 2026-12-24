@@ -48,6 +48,9 @@ describe("rollableLegs", () => {
   it("says why a holding can't be rolled here", () => {
     expect(rollableLegs(group([stock(100)]))).toEqual({ why: "No option to roll." });
     expect(rollableLegs(group([option("put", 650, -1, 5, 4, 4.1, { strike: null })]))).toEqual({ why: "A leg's strike isn't known." });
+    expect(rollableLegs(group([option("put", 650, 0, 5, 4, 4.1)]))).toEqual({ why: "No option to roll." }); // nothing held
+    const wide = group(Array.from({ length: 9 }, (_, i) => option("put", 600 + 5 * i, -1, 5, 4, 4.1)));
+    expect(rollableLegs(wide)).toEqual({ why: "A roll here takes at most 8 strikes; this position has 9." });
     expect(rollableLegs(group([option("put", 650, -1, 5, 4, 4.1, { adjusted: true })]))).toEqual({
       why: "An adjusted contract (not 100 plain shares) can't be priced for a roll here.",
     });
@@ -74,6 +77,9 @@ describe("rollNet", () => {
     expect(rollNet([{ leg: { ...SHORT_PUT, quote: null }, strike: 650 }], quotes([{ strike: 650, put: [7.9, 8.1] }]), "mid")).toBeNull();
     // Nothing bid for the new put: nothing to sell it for, at the natural price or at mid.
     expect(rollNet([{ leg: SHORT_PUT, strike: 650 }], quotes([{ strike: 650, put: [0, 8.1] }]), "natural")).toBeNull();
+    expect(rollNet([{ leg: SHORT_PUT, strike: 650 }], quotes([{ strike: 650, put: [0, 8.1] }]), "mid")).toBeNull();
+    // A one-sided held quote (no bid) has no mid either.
+    expect(rollNet([{ leg: option("put", 650, -1, 5, null, 4.15), strike: 650 }], quotes([{ strike: 650, put: [7.9, 8.1] }]), "mid")).toBeNull();
   });
 });
 

@@ -13,6 +13,8 @@ import type { LiveQuote, PositionGroup, PositionLeg, RollQuotes } from "./owner-
 import { costBasis, firstExpiry } from "./positions-math";
 
 const DAY_MS = 86_400_000;
+/** The roll route quotes at most this many strikes a read (`owner_roll.MAX_STRIKES`). */
+export const MAX_ROLL_STRIKES = 8;
 
 /** A held leg and the strike it would move to. */
 export interface RollTarget {
@@ -26,9 +28,13 @@ const isOption = (leg: PositionLeg) => leg.kind !== "stock";
  * later legs stay. Or why the holding can't be rolled here. */
 export function rollableLegs(group: PositionGroup): { legs: PositionLeg[] } | { why: string } {
   const expiry = firstExpiry(group);
-  const legs = group.legs.filter((leg) => isOption(leg) && leg.expiry === expiry);
+  const legs = group.legs.filter((leg) => isOption(leg) && leg.expiry === expiry && leg.quantity !== 0);
   if (expiry === null || legs.length === 0) return { why: "No option to roll." };
   if (legs.some((leg) => leg.strike === null)) return { why: "A leg's strike isn't known." };
+  const strikes = new Set(legs.map((leg) => leg.strike));
+  if (strikes.size > MAX_ROLL_STRIKES) {
+    return { why: `A roll here takes at most ${MAX_ROLL_STRIKES} strikes; this position has ${strikes.size}.` };
+  }
   if (legs.some((leg) => leg.adjusted)) return { why: "An adjusted contract (not 100 plain shares) can't be priced for a roll here." };
   return { legs };
 }

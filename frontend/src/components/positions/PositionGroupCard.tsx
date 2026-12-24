@@ -48,6 +48,8 @@ import { ROUTES } from "../../lib/routes";
 import { InfoTip, SentenceText, money } from "../options/chart-kit";
 import { Badge, Chip, ExposurePanel, OddsPanel, PnlFigure, WhatIfFigure } from "./PositionGlance";
 import { PositionPayoffChart } from "./PositionPayoffChart";
+import { RollPanel } from "./RollPanel";
+import { useOwnerKey } from "../../lib/owner";
 import { SCROLL_FOCUS, scrollRegion } from "../../lib/scroll-region";
 
 const AN_HOUR = 60 * 60_000;
@@ -146,6 +148,8 @@ export function PositionGroupCard({
     retry: false,
   });
   const [scenario, setScenario] = useState<Scenario>(NO_CHANGE);
+  const [rolling, setRolling] = useState(false);
+  const ownerKey = useOwnerKey();
 
   const spot = group.quote?.mark || report.data?.spot || null; // a mark of 0 (a halted stock) is no price
   const rate = report.data?.rate ?? 0;
@@ -295,6 +299,22 @@ export function PositionGroupCard({
           )}
         </div>
       </details>
+
+      {hasOptions && (
+        <div className="mt-3 border-t border-strata-line pt-3">
+          <button
+            type="button"
+            aria-expanded={rolling}
+            onClick={() => setRolling(!rolling)}
+            data-testid="position-roll-toggle"
+            className="text-caption text-strata-dim hover:text-strata-hi"
+          >
+            Roll this position
+          </button>
+          {/* Read from tastytrade only once asked. */}
+          {rolling && ownerKey && <RollPanel ownerKey={ownerKey} group={group} />}
+        </div>
+      )}
     </section>
   );
 }

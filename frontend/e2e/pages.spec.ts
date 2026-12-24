@@ -22,6 +22,7 @@ import {
   POSITIONS_CHAIN,
   RAW_OPTIONS_REPORT,
   TRADES,
+  rollQuotes,
   openInterest,
 } from "./fixtures";
 import { Fail, expectHealthy, mockApi, signIn } from "./mock-api";
@@ -265,6 +266,7 @@ test("the positions page, at a glance", async ({ page }) => {
     "GET /v1/options/*": nvdaOnly(RAW_OPTIONS_REPORT),
     "GET /v1/options/*/chain/*": nvdaOnly(POSITIONS_CHAIN),
     "GET /v1/market/*/prices": (url: URL) => prices(url.pathname.split("/")[3], "5Y"),
+    "GET /v1/owner/options/*/roll/*": rollQuotes,
   });
   await page.goto("/positions");
   await expect(page.getByTestId("positions-total-pnl")).toContainText("+$1,310");
@@ -283,6 +285,13 @@ test("the positions page, at a glance", async ({ page }) => {
 
   await nvda.getByText("Legs, quotes and the figures in words").click();
   await expect(nvda.getByTestId("position-legs")).toBeVisible();
+  await expectHealthy(page, watch);
+
+  // The roll, read on demand: SPY's long put out to January, a debit.
+  const spy = page.getByTestId("position-group").nth(1);
+  await spy.getByTestId("position-roll-toggle").click();
+  await expect(spy.getByTestId("roll-net-mid")).toContainText("Debit");
+  await expect(spy.getByTestId("roll-expiry")).toHaveValue("2027-01-15");
   await expectHealthy(page, watch);
 });
 

@@ -225,6 +225,29 @@ export type HeldToExpiry = z.infer<typeof HeldToExpirySchema>;
 
 /** One expiry at tastytrade's live quotes, shaped like the delayed chain
  * (our own IVs from their mids). The owner's only; never persisted. */
+/** One strike's call and put at tastytrade's live quotes, for a roll; null
+ * for a side tastytrade sent nothing for. */
+const RollStrikeSchema = z.object({
+  strike: z.number(),
+  call: z._default(z.nullable(LiveQuoteSchema), null),
+  put: z._default(z.nullable(LiveQuoteSchema), null),
+});
+
+/** What a roll to ``expiry`` needs (`owner_roll`): tastytrade's open
+ * expiries, the expiry's listed strikes and quotes for the strikes asked. */
+export const RollQuotesSchema = z.object({
+  symbol: z.string(),
+  expiry: z.string(),
+  quoted_at: z.string(),
+  spot: MaybeNum,
+  expiries: z._default(z.array(z.string()), []),
+  strikes: z._default(z.array(z.number()), []),
+  quotes: z._default(z.array(RollStrikeSchema), []),
+  unlisted: z._default(z.array(z.number()), []),
+  source: z.literal("tastytrade"),
+});
+export type RollQuotes = z.infer<typeof RollQuotesSchema>;
+
 export const LiveChainSchema = z.object({
   symbol: z.string(),
   expiry: z.string(),

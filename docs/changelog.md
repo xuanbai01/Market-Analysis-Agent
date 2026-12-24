@@ -992,3 +992,21 @@ Per-PR task checklists for Phases 1–5 are in [tasks/archive-phases-1-5.md](../
     - **Outside the route:** an unhandled error's log line now masks an owner route's ticker (`masked_path`), and the tastytrade client treats a garbled body (`httpx.DecodingError`) as no answer, retried, not a 500.
   - **From the AI review (#201):** the underlying's price is the first of tastytrade's mark and mid that's a price, so a negative or 0 mark gives way to the mid rather than leaving none.
   - **Checked:** backend 2678 tests (25 more; the owner routes' pin takes the new one).
+- **Roll and manage, the roll panel (2026-12-24, `feature/roll-panel`, #202; ADR 0010, feature 4, its last part):** "Roll this position" on each card of `/positions`, read only when opened (`RollPanel`, `lib/roll.ts`), from #201's route.
+  - **What it asks:** tastytrade's later expiries (the next one first, each with the days it adds), and a new strike for each option leg on the first expiry: the held strike by default, a picked one carried across expiries, and one the expiry doesn't list moved to its nearest listed one. Shares and later legs stay put.
+  - **What it shows:**
+    - what closing the held legs at their live quotes and opening the same sides there would credit or cost, at mid and at the natural price (each leg at its worse side);
+    - the days it adds and the figure per day added;
+    - the breakevens at the new expiry, counting what the position has taken in and paid so far, for options of one size on one expiry only (with shares or a later leg it says it has none);
+    - a strike the new expiry doesn't list, a leg with no price on a basis, and why a holding can't be rolled here (an adjusted contract).
+
+    Before fees; a figure, not a suggestion.
+  - **The owner's data:** two reads when the panel opens (tastytrade's expiries, then the new strikes' quotes) and one per change, under keys of their own with `gcTime: 0`. A 403 forgets the key, as the Live switch does, and a 401 signs out.
+  - **From the AI review (#202):**
+    - a strike picked by hand carries over to another expiry, and only one the new expiry doesn't list moves to its nearest;
+    - each read's 401 signs out and each read's 403 forgets the key, not only the first error's;
+    - the breakevens say they're at mid;
+    - no empty expiry picker while the expiries are read;
+    - a leg with no strike is named, not moved to the lowest listed one;
+    - from its second full review: each strike is asked for once, and a position with more than 8 is told the route takes at most 8, not that tastytrade couldn't be read; the breakevens say "none without a mid" when there's no mid to count from; the figure per day says credit or debit; a leg with nothing held isn't rolled.
+  - **Checked:** frontend 1344 tests (19 more), the positions page's browser runs at both sizes, now opening the roll, and both by eye. The positions chunk is 11.3 KB (2.5 more); the main chunk unchanged.

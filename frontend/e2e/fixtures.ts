@@ -151,6 +151,20 @@ export const OPEN_POSITIONS = {
   unanalysed: [],
 };
 
+/** The roll route's answer for a held position (made up): tastytrade's
+ *  expiries, the asked expiry's strikes and a quote for each strike asked. */
+export function rollQuotes(url: URL) {
+  const expiry = url.pathname.split("/").pop() as string;
+  const asked = (url.searchParams.get("strikes") ?? "").split(",").filter(Boolean).map(Number);
+  const strikes = [630, 640, 650, 660, 670];
+  return {
+    symbol: url.pathname.split("/")[4], expiry, quoted_at: "2026-11-16T15:00:05Z", spot: 671,
+    expiries: ["2026-12-18", "2027-01-15", "2027-02-19"], strikes,
+    quotes: asked.filter((k) => strikes.includes(k)).map((k) => ({ strike: k, call: quote(4 + (671 - k) / 10), put: quote(4 + (k - 630) / 10) })),
+    unlisted: asked.filter((k) => !strikes.includes(k)), source: "tastytrade",
+  };
+}
+
 /** The options page fixture's chain, with positioning, so max pain and the walls draw. */
 export const POSITIONS_CHAIN = {
   ...RAW_OPTIONS_REPORT.chain,

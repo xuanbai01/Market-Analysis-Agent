@@ -17,6 +17,8 @@ import {
   OwnerStatusSchema,
   type OwnerTrades,
   OwnerTradesSchema,
+  type RollQuotes,
+  RollQuotesSchema,
   type Screener,
   ScreenerSchema,
   type WholeChain,
@@ -85,6 +87,16 @@ export function fetchIvHistory(key: string, symbol: string): Promise<IvHistory> 
 export function fetchWholeChain(key: string, symbol: string): Promise<WholeChain> {
   const ticker = encodeURIComponent(symbol.toUpperCase());
   return ownerGet(`/v1/owner/options/${ticker}/chain`, key, (resp) => parseJsonAndValidate(resp, WholeChainSchema));
+}
+
+/** What a roll to ``expiry`` needs: tastytrade's expiries, the expiry's
+ * listed strikes and live quotes for ``strikes`` (at most 8), at most 10 s old. */
+export function fetchRollQuotes(key: string, symbol: string, expiry: string, strikes: number[]): Promise<RollQuotes> {
+  const ticker = encodeURIComponent(symbol.toUpperCase());
+  const query = strikes.length ? `?strikes=${encodeURIComponent(strikes.join(","))}` : "";
+  return ownerGet(`/v1/owner/options/${ticker}/roll/${encodeURIComponent(expiry)}${query}`, key, (resp) =>
+    parseJsonAndValidate(resp, RollQuotesSchema),
+  );
 }
 
 /** The watchlist's tastytrade market metrics, in one call (at most 40 tickers). */

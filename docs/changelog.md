@@ -978,3 +978,12 @@ Per-PR task checklists for Phases 1–5 are in [tasks/archive-phases-1-5.md](../
   - **What it can't say, it names:** a holding whose report couldn't be read (no walls or report), or only its chain (no walls), one with no price to judge it by, the holdings past the first 10 (short strikes only), and "reading" while the context loads.
   - **From the AI review (#200):** the sigma is the expiry's at-the-money IV first (a leg's own IV sits on the skew, so the same strike read nearer or farther than the move the options price); a wall is judged by the simple distance the page prints, not its log, so the words can't say "3.85% above, inside a day's ±3.78%"; "reading" holds until each chain read is in, not only while it's fetching; a strike in two accounts takes either one's IV; and the holdings past the first 10 are "judged by their short strikes only". Its second full review: a chain that failed alone no longer says the report is missing too, and a holding with no price says so.
   - **Checked:** frontend 1325 tests (16 more), the positions page's browser runs at both sizes, and both by eye. The positions chunk is 8.9 KB (1.5 more).
+- **Roll and manage, the roll's backend (2026-12-24, `feature/roll-quotes`, #201; ADR 0010, feature 4; ADR 0009):** `GET /v1/owner/options/{symbol}/roll/{expiry}?strikes=` (`owner_roll`), behind the owner key: what a roll to `expiry` needs beyond the positions read, for the roll panel to come.
+  - **What it gives:**
+    - tastytrade's standard expiries still open, soonest first (an adjusted root and an expiry that has closed left out);
+    - the expiry's listed strikes;
+    - tastytrade's price for the underlying;
+    - live quotes (bid, ask, mark, IV, Greeks, read by `owner_positions.live_quote`, now public) for up to 8 strikes asked, with a side tastytrade sent nothing for as none, and a strike the expiry doesn't list named in `unlisted` and never asked for.
+  - **Why not the live chain:** its rows are the 30 strikes nearest the money, so a held strike further out could be missing; here each strike is quoted by name, from the nested chain the live chain already keeps (10 minutes).
+  - **Bounds:** 10 s in memory for at most 8 reads, one build per read, a 20 s deadline. A 422 for an expiry tastytrade doesn't list (not a 404, which the page reads as "no owner key") or a list that isn't strikes, and a 503 with the reason otherwise. Logged as counts.
+  - **Checked:** backend 2668 tests (15 more; the owner routes' pin takes the new one).

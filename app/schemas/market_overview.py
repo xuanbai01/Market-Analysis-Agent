@@ -41,7 +41,22 @@ class SentimentEstimate(BaseModel):
     methodology: str
 
 
+class VolPoint(BaseModel):
+    """One of Cboe's volatility indexes at its constant maturity, as Yahoo
+    quotes it: the VIX family (the S&P 500's) and VXN (the Nasdaq-100's),
+    for the options page to set its own term structure against
+    (ADR 0008, amended 2026-12-23). Cboe's figures, not ours."""
+
+    symbol: str
+    label: str
+    tracks: str = Field(description="the index whose options it's computed from")
+    days: int = Field(description="its constant maturity in calendar days")
+    value: float = Field(description="annualized volatility in percent points (20.0 = 20%)")
+    as_of: date
+
+
 class MarketOverview(BaseModel):
     quotes: list[MarketQuote]
     sentiment: SentimentEstimate | None
+    vol_curve: list[VolPoint] = Field(default_factory=list)
     generated_at: datetime

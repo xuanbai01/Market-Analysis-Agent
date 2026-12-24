@@ -47,6 +47,7 @@ describe("rollableLegs", () => {
 
   it("says why a holding can't be rolled here", () => {
     expect(rollableLegs(group([stock(100)]))).toEqual({ why: "No option to roll." });
+    expect(rollableLegs(group([option("put", 650, -1, 5, 4, 4.1, { strike: null })]))).toEqual({ why: "A leg's strike isn't known." });
     expect(rollableLegs(group([option("put", 650, -1, 5, 4, 4.1, { adjusted: true })]))).toEqual({
       why: "An adjusted contract (not 100 plain shares) can't be priced for a roll here.",
     });

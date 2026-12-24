@@ -28,6 +28,7 @@ export function rollableLegs(group: PositionGroup): { legs: PositionLeg[] } | { 
   const expiry = firstExpiry(group);
   const legs = group.legs.filter((leg) => isOption(leg) && leg.expiry === expiry);
   if (expiry === null || legs.length === 0) return { why: "No option to roll." };
+  if (legs.some((leg) => leg.strike === null)) return { why: "A leg's strike isn't known." };
   if (legs.some((leg) => leg.adjusted)) return { why: "An adjusted contract (not 100 plain shares) can't be priced for a roll here." };
   return { legs };
 }

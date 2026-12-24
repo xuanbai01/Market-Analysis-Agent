@@ -66,21 +66,23 @@ export function RollPanelBody({ group, legs, expiries, target, onTarget, strikes
   const cell = "px-2 py-1 text-right";
   return (
     <div data-testid="roll-panel" className="mt-3 space-y-3">
-      <label className="flex flex-wrap items-center gap-2 text-caption text-strata-dim">
-        Roll to
-        <select
-          data-testid="roll-expiry"
-          value={target ?? ""}
-          onChange={(e) => onTarget(e.target.value)}
-          className="rounded-md border border-strata-border bg-strata-canvas px-2 py-1 text-strata-fg"
-        >
-          {later.map((e) => (
-            <option key={e} value={e}>
-              {`${dateLabel(e, true)} · +${daysAdded(held, e)} days`}
-            </option>
-          ))}
-        </select>
-      </label>
+      {later.length > 0 && (
+        <label className="flex flex-wrap items-center gap-2 text-caption text-strata-dim">
+          Roll to
+          <select
+            data-testid="roll-expiry"
+            value={target ?? ""}
+            onChange={(e) => onTarget(e.target.value)}
+            className="rounded-md border border-strata-border bg-strata-canvas px-2 py-1 text-strata-fg"
+          >
+            {later.map((e) => (
+              <option key={e} value={e}>
+                {`${dateLabel(e, true)} · +${daysAdded(held, e)} days`}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       <table className="w-full font-mono text-xs tabular-nums">
         <thead className="font-sans font-medium text-strata-muted">
           <tr className="border-b border-strata-border">
@@ -148,7 +150,9 @@ export function RollPanelBody({ group, legs, expiries, target, onTarget, strikes
             </p>
           )}
           <p className="text-caption text-strata-dim">
-            Breakevens at {target ? dateLabel(target) : "the new expiry"} after the roll:{" "}
+            <span data-testid="roll-breakevens-label">
+              Breakevens at {target ? dateLabel(target) : "the new expiry"} after the roll, at mid:
+            </span>{" "}
             <span data-testid="roll-breakevens" className="font-mono text-strata-hi">
               {evens === null ? "not for this position (shares, a later leg or uneven sizes)" : evens.length ? evens.map((b) => `$${b.toFixed(2)}`).join(", ") : "none"}
             </span>
@@ -204,19 +208,21 @@ export function RollPanel({ ownerKey, group }: { ownerKey: string; group: Positi
     retry: false,
   });
   const error = first.error ?? second.error;
-  const unauthorized = useSignOutOn401(error);
-  const refused = error instanceof ApiError && error.status === 403; // only a 403 says the key is wrong, as on the Live switch
+  // Each read's own: a 401 on one mustn't hide behind the other's error.
+  const unauthorized = [useSignOutOn401(first.error), useSignOutOn401(second.error)].some(Boolean);
+  // Only a 403 says the key is wrong, as on the Live switch.
+  const refused = [first.error, second.error].some((e) => e instanceof ApiError && e.status === 403);
   useEffect(() => {
     if (refused) clearOwnerKey();
   }, [refused]);
-  // A strike the new expiry doesn't list moves to its nearest listed one, until one is picked.
-  const listed = second.data?.strikes;
-  const unlisted = second.data?.unlisted ?? [];
+  // A strike the new expiry doesn't list moves to its nearest listed one; the rest, picked or held, stay.
+  const read = second.data;
+  const listed = read?.strikes;
   useEffect(() => {
-    if (chosen !== null || !listed?.length || unlisted.length === 0) return;
-    const nearest = (k: number) => listed.reduce((best, s) => (Math.abs(s - k) < Math.abs(best - k) ? s : best));
-    setChosen(legs.map((leg) => nearest(leg.strike as number)));
-  }, [chosen, listed, unlisted.length, legs]);
+    if (!read || read.unlisted.length === 0 || read.strikes.length === 0) return;
+    const nearest = (k: number) => read.strikes.reduce((best, s) => (Math.abs(s - k) < Math.abs(best - k) ? s : best));
+    setChosen((prev) => (prev ?? legs.map((leg) => leg.strike as number)).map((k) => (read.strikes.includes(k) ? k : nearest(k))));
+  }, [read, legs]);
 
   if ("why" in rollable) {
     return <p data-testid="roll-why" className="mt-3 text-caption text-strata-dim">{rollable.why}</p>;
@@ -235,10 +241,7 @@ export function RollPanel({ ownerKey, group }: { ownerKey: string; group: Positi
       legs={legs}
       expiries={expiries}
       target={tgt}
-      onTarget={(e) => {
-        setTarget(e);
-        setChosen(null); // the held strikes again, at the new expiry
-      }}
+      onTarget={setTarget} // picked strikes carry over; one the new expiry doesn't list moves to its nearest
       strikes={listed ?? []}
       chosen={strikes}
       onStrike={(i, k) => setChosen(strikes.map((s, j) => (j === i ? k : s)))}

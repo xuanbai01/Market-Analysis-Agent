@@ -32,6 +32,7 @@ describe("RollPanelBody", () => {
     expect(screen.getByTestId("roll-days")).toHaveTextContent("+28 days");
     expect(screen.getByTestId("roll-per-day").textContent).toBe("$13.93");
     expect(screen.getByTestId("roll-breakevens")).toHaveTextContent("$641.10");
+    expect(screen.getByTestId("roll-breakevens-label")).toHaveTextContent("Breakevens at Jan 15 after the roll, at mid:");
     const leg = screen.getByTestId("roll-leg");
     expect(leg).toHaveTextContent("Short $650 put");
     expect(leg).toHaveTextContent("4.10"); // to close, at mid
@@ -60,8 +61,10 @@ describe("RollPanelBody", () => {
     expect(screen.getByTestId("roll-unpriced")).toHaveTextContent("A leg has no price on that basis: no bid, or no offer, to trade it at.");
   });
 
-  it("says why there are no figures yet", () => {
-    render(<RollPanelBody {...base} quotes={null} note="Reading tastytrade's quotes…" />);
+  it("says why there are no figures yet, and offers no expiry before tastytrade's are read", () => {
+    const { rerender } = render(<RollPanelBody {...base} expiries={[]} target={null} quotes={null} note="Reading tastytrade's expiries…" />);
+    expect(screen.queryByTestId("roll-expiry")).toBeNull();
+    rerender(<RollPanelBody {...base} quotes={null} note="Reading tastytrade's quotes…" />);
     expect(screen.queryByTestId("roll-net-mid")).toBeNull();
     expect(screen.getByTestId("roll-note")).toHaveTextContent("Reading tastytrade's quotes…");
   });

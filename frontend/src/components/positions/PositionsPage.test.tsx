@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -277,6 +277,43 @@ describe("PositionsPage", () => {
       ["SPY", "2026-12-18", []],
       ["SPY", "2027-01-15", [650]],
     ]);
+  });
+
+  it("moves a strike the new expiry doesn't list to its nearest, and keeps a picked one across expiries", async () => {
+    setOwnerKey("k".repeat(40));
+    vi.mocked(fetchOwnerPositions).mockResolvedValue(POSITIONS);
+    const q = (bid: number, ask: number) => ({ bid, ask, mark: null, iv: null, delta: null, gamma: null, theta: null, vega: null, updated_at: null });
+    const listed: Record<string, number[]> = { "2026-12-18": [650], "2027-01-15": [645, 655, 660], "2027-02-19": [640, 645, 660] };
+    vi.mocked(fetchRollQuotes).mockImplementation(async (_key, symbol, expiry, strikes) => ({
+      symbol, expiry, quoted_at: "2026-11-16T15:00:00Z", spot: 671, expiries: Object.keys(listed), strikes: listed[expiry],
+      quotes: strikes.filter((k) => listed[expiry].includes(k)).map((k) => ({ strike: k, call: null, put: q(7.9, 8.1) })),
+      unlisted: strikes.filter((k) => !listed[expiry].includes(k)), source: "tastytrade" as const,
+    }));
+    renderPage();
+    const [, spy] = await screen.findAllByTestId("position-group");
+    act(() => within(spy).getByText("Roll this position").click());
+    // January lists no 650: the leg moves to its nearest listed strike, 645.
+    await within(spy).findByTestId("roll-net-mid");
+    await waitFor(() => expect(within(spy).getByRole("combobox", { name: /New strike/ })).toHaveValue("645"));
+    act(() => {
+      fireEvent.change(within(spy).getByRole("combobox", { name: /New strike/ }), { target: { value: "660" } });
+    });
+    await waitFor(() => expect(vi.mocked(fetchRollQuotes).mock.calls.at(-1)?.slice(2)).toEqual(["2027-01-15", [660]]));
+    // February lists 660 too: the pick carries over.
+    act(() => {
+      fireEvent.change(within(spy).getByTestId("roll-expiry"), { target: { value: "2027-02-19" } });
+    });
+    await waitFor(() => expect(vi.mocked(fetchRollQuotes).mock.calls.at(-1)?.slice(2)).toEqual(["2027-02-19", [660]]));
+  });
+
+  it("forgets an owner key the roll route refuses", async () => {
+    setOwnerKey("k".repeat(40));
+    vi.mocked(fetchOwnerPositions).mockResolvedValue(POSITIONS);
+    vi.mocked(fetchRollQuotes).mockRejectedValue(new ApiError({ status: 403, title: "Forbidden" }));
+    renderPage();
+    const [, spy] = await screen.findAllByTestId("position-group");
+    act(() => within(spy).getByText("Roll this position").click());
+    await waitFor(() => expect(getOwnerKey()).toBeNull());
   });
 
   it("asks for the held expiry only once the report is in", async () => {

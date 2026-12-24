@@ -47,11 +47,11 @@ Active sprint for the Market Analysis Agent.
      - With the owner key, a Live switch reads tastytrade's every-expiry chain (all strikes, out to 120 days), never stored.
    - **A known gap:** Yahoo's chain leaves out some far strikes. For NVDA's Dec 23 expiry it listed about 250,000 contracts against optioncharts.io's 306,000. The 240 and 245 calls (about 35,000) were missing, which is why optioncharts.io named $245 as the strike with the most calls. The strikes Yahoo lists matched to the contract (the 170, 150 and 145 calls) or within 2%. The page says the data is Yahoo's.
    - **Checked by hand on 2026-12-22:** our max pain matched optioncharts.io's on all 11 NVDA expiries the options page reads, and on SPY's next-day expiry.
-3. [ ] **Today, the home page** (`feature/today`):
+3. [ ] **Today, the home page** (`feature/today`) *(backend done 2026-12-23, #189: the options report's previous close for the day's change, IWM in the snapshot, and the alarm judging a ticker from its first stored session; the page next)*:
    - **Index cards for SPY, QQQ and IWM:** price change, IV30 against RV20, IV rank, and the expected move to the next monthly expiry. Each opens its options page.
    - **A positions line** with the owner key.
    - **The research search** moves to Research › Companies.
-   - **Data:** from routes that exist. IWM joins `OPTIONS_SNAPSHOT_SYMBOLS` (fly.toml) so its IV history starts.
+   - **Data:** from routes that exist, plus the previous session's close on the options report for the day's change (none had it). IWM joins `OPTIONS_SNAPSHOT_SYMBOLS` (fly.toml) so its IV history starts.
    - **Cost:** each card is an options report read, cached 15 minutes. A cold one spends one of the hour's 60 options lookups, so a visit costs at most three. If that's too many, read the cards from the stored snapshot instead.
 4. [ ] **Key stats on the options page,** shaped like OptionCharts' overview (backend `feature/options-key-stats`, then the page):
    - **IV:** IV30, rank, percentile, HV, and the 52-week IV low and high with their dates (tastytrade's daily IV with the owner key; our snapshot once it holds a year);

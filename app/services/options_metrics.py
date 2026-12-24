@@ -245,6 +245,16 @@ def completed_closes(closes: Iterable[tuple[date, float]], quoted_at: datetime) 
     return [(d, c) for d, c in closes if d < today or (d == today and finished)]
 
 
+def previous_close(closes: Iterable[tuple[date, float]], quoted_at: datetime) -> float | None:
+    """The close of the session before the quote's: in a session, the last
+    one's; at a close (or read after it), the one before, so the change is
+    that session's. None when Yahoo left that session's bar out (an older
+    close would make the change two days'), or its close is no price."""
+    day = mc.previous_session(quoted_at.astimezone(mc.ET).date())
+    found = next((c for d, c in closes if d == day), None)
+    return found if found is not None and math.isfinite(found) and found > 0 else None
+
+
 def _round(value: float) -> float:
     return round(value, _DETAIL_DIGITS)
 

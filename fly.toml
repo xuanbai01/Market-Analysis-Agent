@@ -45,8 +45,9 @@ kill_timeout = '10s'            # give in-flight requests time to drain
   # appears once a signed-in visit has built its report. Empty = off.
   DEMO_SYMBOLS = 'AAPL,NVDA,KO,JPM,RIVN,XOM'
   # Tickers the daily IV snapshot always records (ADR 0008); symbols whose
-  # options page was opened are added, up to 30.
-  OPTIONS_SNAPSHOT_SYMBOLS = 'QQQ,SPY,NVDA'
+  # options page was opened are added, up to 30. IWM since 2026-12-23, for
+  # the Today page's index cards.
+  OPTIONS_SNAPSHOT_SYMBOLS = 'QQQ,SPY,NVDA,IWM'
   # Of those, the ones whose whole chain the daily run reads for total
   # open interest across every expiry (one Yahoo call per expiry).
   OPTIONS_FULL_CHAIN_SYMBOLS = 'QQQ,SPY,NVDA'

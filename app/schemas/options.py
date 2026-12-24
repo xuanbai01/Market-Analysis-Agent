@@ -265,6 +265,10 @@ class OptionsReport(BaseModel):
     name: str | None = None
     status: Literal["ok", "no_options", "no_usable_quotes"]
     spot: float | None
+    previous_close: float | None = Field(
+        default=None,
+        description="the close of the session before the quote's: the day's change is spot against it",
+    )
     quoted_at: datetime = Field(description="when the quotes were made: 15 minutes ago in a session, else the last close")
     # No default: the report is built fresh (never read back from storage),
     # so a build path that forgot it should fail, not say "delayed".

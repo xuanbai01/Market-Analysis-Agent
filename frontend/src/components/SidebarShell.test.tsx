@@ -4,8 +4,8 @@
  *
  * Pinned:
  *   1. Navigation is links with real hrefs; actions are buttons.
- *   2. Trade first (Home, Options, the owner's pages), Research last.
- *   3. Active state follows the URL (Home, Options, Compare, the ticker row).
+ *   2. Trade first (Today, Options, the owner's pages), Research last.
+ *   3. Active state follows the URL (Today, Options, Compare, the ticker row).
  *   4. Compare names the pair it opens in its accessible name.
  *   5. Watchlist rows open the options page; a row action opens the
  *      research dashboard, another unstars it; an empty list says how
@@ -53,12 +53,12 @@ describe("SidebarShell — navigation", () => {
     expect(screen.getByRole("link", { name: "Positions" })).toHaveAttribute("href", "/positions");
   });
 
-  it("links the brand mark and Home to the landing page", () => {
+  it("links the brand mark and Today to the home page", () => {
     renderSidebar();
     expect(
       screen.getByRole("link", { name: /market analysis agent home/i }),
     ).toHaveAttribute("href", "/");
-    expect(screen.getByRole("link", { name: "Home" })).toHaveAttribute("href", "/");
+    expect(screen.getByRole("link", { name: "Today" })).toHaveAttribute("href", "/");
   });
 
   it("opens search from a button that shows the shortcut", () => {
@@ -75,7 +75,7 @@ describe("SidebarShell — navigation", () => {
     expect(screen.getByRole("heading", { name: "Trade" })).toBeInTheDocument();
     const main = within(screen.getByRole("navigation", { name: "Main" }));
     expect(main.getAllByRole("link").map((a) => a.getAttribute("aria-label"))).toEqual([
-      "Home",
+      "Today",
       "Options",
       "Walls",
       "Positions",
@@ -84,7 +84,9 @@ describe("SidebarShell — navigation", () => {
     expect(main.getByRole("link", { name: "Walls" })).toHaveAttribute("href", "/walls");
     const research = within(screen.getByRole("navigation", { name: "Research" }));
     expect(research.getByRole("heading", { name: "Research" })).toBeInTheDocument();
-    expect(research.getAllByRole("link").map((a) => a.textContent)).toEqual(["Compare", "Lenses"]);
+    expect(research.getAllByRole("link").map((a) => a.textContent)).toEqual(["Companies", "Compare", "Lenses"]);
+    // The research search moved off the home page (Today) to its own page.
+    expect(research.getByRole("link", { name: "Companies" })).toHaveAttribute("href", "/research");
   });
 
   it("Options opens the ticker it's given and is active on any options page", () => {
@@ -103,16 +105,16 @@ describe("SidebarShell — navigation", () => {
     expect(compare).toHaveTextContent(/^Compare$/);
   });
 
-  it("marks Home active on the landing page only", () => {
+  it("marks Today active on the home page only", () => {
     renderSidebar({ pathname: "/" });
-    expect(screen.getByRole("link", { name: "Home" })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("link", { name: "Today" })).toHaveAttribute("aria-current", "page");
     expect(screen.getByRole("link", { name: /^compare/i })).not.toHaveAttribute("aria-current");
   });
 
   it("marks Compare active on the compare page", () => {
     renderSidebar({ pathname: "/compare" });
     expect(screen.getByRole("link", { name: /^compare/i })).toHaveAttribute("aria-current", "page");
-    expect(screen.getByRole("link", { name: "Home" })).not.toHaveAttribute("aria-current");
+    expect(screen.getByRole("link", { name: "Today" })).not.toHaveAttribute("aria-current");
   });
 
   it("links to the lenses and marks them active on a lens page", () => {
@@ -157,7 +159,7 @@ describe("SidebarShell — watchlist", () => {
     const { unmount } = renderSidebar({ pathname: "/options/KO", currentTicker: "KO", watchlist: ["NVDA", "KO"] });
     expect(screen.getByRole("link", { name: "KO" })).toHaveAttribute("aria-current", "page");
     expect(screen.getByRole("link", { name: "NVDA" })).not.toHaveAttribute("aria-current");
-    expect(screen.getByRole("link", { name: "Home" })).not.toHaveAttribute("aria-current");
+    expect(screen.getByRole("link", { name: "Today" })).not.toHaveAttribute("aria-current");
     unmount();
     // The row links to the options page, so on the dashboard it isn't the page on screen.
     renderSidebar({ pathname: "/symbol/KO", currentTicker: "KO", watchlist: ["NVDA", "KO"] });
@@ -182,9 +184,9 @@ describe("SidebarShell — watchlist", () => {
 describe("SidebarShell — collapsed rail", () => {
   it("drops the text labels but keeps every accessible name", () => {
     renderSidebar({ collapsed: true, watchlist: ["NVDA"] });
-    expect(screen.queryByText("Home")).toBeNull();
+    expect(screen.queryByText("Today")).toBeNull();
     expect(screen.queryByText("Ctrl K")).toBeNull();
-    expect(screen.getByRole("link", { name: "Home" })).toHaveAttribute("title", "Home");
+    expect(screen.getByRole("link", { name: "Today" })).toHaveAttribute("title", "Today");
     expect(screen.getByRole("button", { name: /search tickers/i })).toHaveAttribute(
       "title",
       "Search (Ctrl K)",

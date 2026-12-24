@@ -29,9 +29,9 @@ function renderNav(over: Partial<PhoneNavProps> = {}) {
 const bar = () => within(screen.getByTestId("phone-nav"));
 
 describe("PhoneNav", () => {
-  it("puts the trading loop in the bar: Home, Options, Search, Compare, More", () => {
+  it("puts the trading loop in the bar: Today, Options, Search, Compare, More", () => {
     renderNav();
-    expect(bar().getByRole("link", { name: "Home" })).toHaveAttribute("href", "/");
+    expect(bar().getByRole("link", { name: "Today" })).toHaveAttribute("href", "/");
     expect(bar().getByRole("link", { name: "Options" })).toHaveAttribute("href", "/options/SPY");
     expect(bar().getByRole("button", { name: "Search tickers" })).toBeInTheDocument();
     expect(bar().getByRole("link", { name: "Compare NVDA vs AAPL" })).toHaveAttribute("href", "/compare?a=NVDA&b=AAPL");
@@ -55,7 +55,7 @@ describe("PhoneNav", () => {
   it("marks the page on screen", () => {
     renderNav({ owner: true, pathname: "/positions" });
     expect(bar().getByRole("link", { name: "Positions" })).toHaveAttribute("aria-current", "page");
-    expect(bar().getByRole("link", { name: "Home" })).not.toHaveAttribute("aria-current");
+    expect(bar().getByRole("link", { name: "Today" })).not.toHaveAttribute("aria-current");
   });
 
   it("opens search from the bar", () => {
@@ -73,6 +73,7 @@ describe("PhoneNav", () => {
     const research = within(sheet.getByRole("navigation", { name: "Research" }));
     expect(research.getByRole("link", { name: "Compare NVDA vs AAPL" })).toBeInTheDocument();
     expect(research.getByRole("link", { name: "Lenses" })).toHaveAttribute("href", "/lens");
+    expect(research.getByRole("link", { name: "Companies" })).toHaveAttribute("href", "/research");
     const watchlist = within(sheet.getByRole("region", { name: "Watchlist" }));
     expect(watchlist.getByRole("link", { name: "NVDA" })).toHaveAttribute("href", "/options/NVDA");
     expect(watchlist.getByRole("link", { name: "NVDA research dashboard" })).toHaveAttribute("href", "/symbol/NVDA");

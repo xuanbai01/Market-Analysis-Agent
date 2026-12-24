@@ -51,6 +51,30 @@ describe("feeRates", () => {
     expect(rates.open).toBeCloseTo(9.12 / 8, 9);
   });
 
+  it("drops a fill whose day isn't a date, rather than failing the page", () => {
+    const bad = [
+      fill(30, "2026-12-01T15:30:00Z", "Buy to Open", 1, 9), // a timestamp sorts above the day it's on
+      fill(31, "n/a", "Buy to Open", 1, 9),
+      fill(32, "99999-01-01", "Buy to Open", 1, 9),
+      fill(33, "", "Buy to Open", 1, 9),
+      fill(34, "2026-02-30", "Buy to Open", 1, 9), // no such day
+      { ...fill(35, "x", "Buy to Open", 1, 9), date: null, executed_at: "garbage" },
+    ];
+    expect(feeRates([...FILLS, ...bad])).toEqual(feeRates(FILLS));
+    expect(feeRates(bad)).toEqual({ open: null, close: null, opened: 0, closed: 0, through: null });
+  });
+
+  it("drops a fill that was reversed, and its reversal, as the journal does", () => {
+    const busted = fill(40, "2026-11-10", "Buy to Open", 10, 6.5);
+    const reversal = fill(41, "2026-11-10", "Sell to Close", 10, -6.5, { reverses_id: 40 });
+    expect(feeRates([...FILLS, busted, reversal])).toEqual(feeRates(FILLS));
+  });
+
+  it("drops a fill of a size no order has", () => {
+    const absurd = [fill(50, "2026-11-10", "Buy to Open", 1e12, 1), fill(51, "2026-11-10", "Buy to Open", 1.5, 1)];
+    expect(feeRates([...FILLS, ...absurd])).toEqual(feeRates(FILLS));
+  });
+
   it("counts a rebate against the rest", () => {
     const rates = feeRates([fill(1, "2026-11-02", "Buy to Open", 2, 2.3), fill(2, "2026-11-03", "Buy to Open", 2, -0.1)]);
     expect(rates.open).toBeCloseTo(0.55, 9);

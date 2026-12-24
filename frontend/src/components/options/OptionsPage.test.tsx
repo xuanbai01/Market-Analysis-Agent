@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -44,8 +44,7 @@ const MY_TRADES = OwnerTradesSchema.parse({
   },
 });
 
-function renderPage(path = "/options/nvda") {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+function renderPage(path = "/options/nvda", client = new QueryClient({ defaultOptions: { queries: { retry: false } } })) {
   return render(
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[path]}>
@@ -152,6 +151,19 @@ describe("OptionsPage", () => {
     );
     expect(screen.getAllByTestId("pretrade-record-row")[0]).toHaveTextContent("Long call1 closed, 100% won, +$120 (few to go by)");
     expect(fetchOwnerTrades).toHaveBeenCalledWith(OWNER_KEY);
+  });
+
+  it("drops the owner's trades from memory when the key goes", async () => {
+    setOwnerKey(OWNER_KEY);
+    vi.mocked(fetchOptionsReport).mockResolvedValue(REPORT);
+    vi.mocked(fetchOwnerTrades).mockResolvedValue(MY_TRADES);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    renderPage("/options/nvda", client);
+    await screen.findByTestId("pretrade-fees");
+    expect(client.getQueryData(["owner-trades"])).toBeDefined();
+    act(() => clearOwnerKey()); // a sign-out, or a key refused by another owner panel
+    await vi.waitFor(() => expect(client.getQueryCache().find({ queryKey: ["owner-trades"] })).toBeUndefined());
+    expect(screen.queryByTestId("pretrade-owner")).toBeNull();
   });
 
   it("forgets an owner key the trades route refuses", async () => {

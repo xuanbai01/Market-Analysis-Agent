@@ -181,7 +181,7 @@ export function PreTradeCheck({ context, expiry, analysis, basis }: { context: P
       closes={closes}
       pricesFailed={prices.isError}
       scheduled={scheduled}
-      owner={ownerKey !== null && <PreTradeOwner ownerKey={ownerKey} symbol={symbol} analysis={analysis} />}
+      owner={ownerKey ? <PreTradeOwner ownerKey={ownerKey} symbol={symbol} analysis={analysis} /> : null}
     />
   );
 }

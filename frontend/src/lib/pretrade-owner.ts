@@ -17,6 +17,16 @@ const DAY_MS = 86_400_000;
 // The fees of the year up to the newest fill: tastytrade's schedule changes.
 const FEE_WINDOW_DAYS = 365;
 const EQUITY_OPTION = "equity option";
+// More contracts than any order of the owner's: a fill past it is a garbled one.
+const MAX_FILL_CONTRACTS = 100_000;
+const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+/** A real calendar day as YYYY-MM-DD (not a timestamp, not Feb 30). */
+function isDay(value: string): boolean {
+  if (!ISO_DAY.test(value)) return false;
+  const t = Date.parse(`${value}T00:00:00Z`);
+  return Number.isFinite(t) && new Date(t).toISOString().slice(0, 10) === value;
+}
 
 export interface FeeRates {
   /** Fees per contract to open, and to close by a trade; null with no such fills. */
@@ -36,7 +46,8 @@ interface Fill {
   fees: number;
 }
 
-/** An equity option fill that opens or closes a position, or null. */
+/** An equity option fill that opens or closes a position, or null: one
+ * whose day or size doesn't read is left out, never let fail the page. */
 function fillOf(trade: OwnerTrade): Fill | null {
   const action = (trade.action ?? "").toLowerCase();
   const opens = action.includes("to open");
@@ -44,14 +55,21 @@ function fillOf(trade: OwnerTrade): Fill | null {
   if ((trade.instrument_type ?? "").toLowerCase() !== EQUITY_OPTION) return null;
   const day = trade.date ?? trade.executed_at?.slice(0, 10) ?? null;
   const contracts = trade.quantity;
-  if (day === null || contracts === null || !(contracts > 0) || !Number.isFinite(trade.fees)) return null;
+  if (day === null || !isDay(day) || !Number.isFinite(trade.fees)) return null;
+  if (contracts === null || !Number.isInteger(contracts) || contracts <= 0 || contracts > MAX_FILL_CONTRACTS) return null;
   return { day, opens, contracts, fees: trade.fees };
 }
 
 /** The owner's fees per contract to open and to close, over their equity
- * option fills in the year up to the newest; a rebate counts against the rest. */
+ * option fills in the year up to the newest; a rebate counts against the
+ * rest. A fill that was reversed, and its reversal, are left out, as the
+ * journal leaves them out (`trade_journal.build_journal`). */
 export function feeRates(trades: readonly OwnerTrade[]): FeeRates {
-  const fills = trades.map(fillOf).filter((f): f is Fill => f !== null);
+  const reversed = new Set(trades.map((t) => t.reverses_id).filter((id): id is number => id !== null));
+  const fills = trades
+    .filter((t) => t.reverses_id === null && !reversed.has(t.id))
+    .map(fillOf)
+    .filter((f): f is Fill => f !== null);
   if (fills.length === 0) return { open: null, close: null, opened: 0, closed: 0, through: null };
   const through = fills.reduce((latest, f) => (f.day > latest ? f.day : latest), fills[0].day);
   const from = new Date(Date.parse(`${through}T00:00:00Z`) - FEE_WINDOW_DAYS * DAY_MS).toISOString().slice(0, 10);

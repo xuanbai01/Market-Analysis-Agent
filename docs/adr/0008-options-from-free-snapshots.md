@@ -172,6 +172,7 @@ Decided:
 3. **`GET /v1/options/{symbol}/open-interest`** serves a session's row (the latest, or `?date=`), with the sessions stored, newest first. Stored data only: it never asks Yahoo, so it isn't rate-limited. 404 for a ticker or a session not stored.
 4. **The backup holds it** (`snapshot_backup`), 20 rows a statement rather than 500.
 5. **Yahoo's chain leaves out some far strikes.** For NVDA's Dec 23 expiry it listed about 250,000 contracts against optioncharts.io's 306,000: the 240 and 245 calls were missing. The strikes it lists matched to the contract or within 2%, and max pain matched on all 11 expiries compared.
+6. **The walls are a ceiling and a floor, on every page.** The call wall is the strike above the price with the most calls open, the put wall the strike below it with the most puts; a tie goes to the strike nearer the price. The options page's walls (and the positions page's, which reads them) were the strikes with the most call and put gamma exposure, which put both on the price for a near expiry (NVDA 135 and 135 on Dec 23); they follow the walls page's rule since #188, every strike of the expiry counted, and the owner's whole chain adds its expiries' open interest up first. The walls page counts the strikes inside the range it draws. The gamma figures, the net and the flip, are unchanged.
 
 ### Revisit when
 

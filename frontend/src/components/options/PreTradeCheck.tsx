@@ -121,13 +121,18 @@ function MacroBeforeExpiry({ moves, failed, expiry }: { moves: MacroMoves | null
               <span className="text-strata-fg">{event.label}</span>
               <span className="text-strata-dim">{weekdayLabel(event.day)}</span>
               {event.implied_move === null ? (
-                <span className="text-right text-strata-dim">not priced apart</span>
+                <span className="text-right text-strata-dim">no move priced</span>
               ) : (
                 <span className="text-right font-mono text-strata-hi">{move(event.implied_move)}</span>
               )}
             </li>
           ))}
         </ul>
+      )}
+      {moves.unavailable && before.events.length > 0 && (
+        <p data-testid="pretrade-macro-unavailable" className={note}>
+          No move is priced: {moves.unavailable.replace(/\.$/, "")}.
+        </p>
       )}
       {said && (
         <p data-testid="pretrade-macro-note" className={note}>

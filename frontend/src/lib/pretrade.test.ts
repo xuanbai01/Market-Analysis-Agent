@@ -83,8 +83,14 @@ describe("reportSentence", () => {
   });
 
   it("says when the next report comes after the expiry", () => {
-    // After the close on the expiry's own day: the market trades on it the day after.
-    expect(text(reportSentence("NVDA", EARNINGS, "2027-01-28"))).toBe("NVDA's next report, on **Jan 28**, comes after this expiry.");
+    expect(text(reportSentence("NVDA", EARNINGS, "2027-01-22"))).toBe("NVDA's next report, on **Jan 28**, comes after this expiry.");
+  });
+
+  it("says when the report is after the close on the expiry's own day", () => {
+    // The market trades on it the day after, once the options have expired.
+    expect(text(reportSentence("NVDA", EARNINGS, "2027-01-28"))).toBe(
+      "NVDA reports on **Jan 28** after the close, once this expiry's options have expired.",
+    );
   });
 
   it("says when no report date is known", () => {

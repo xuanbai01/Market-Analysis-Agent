@@ -106,8 +106,8 @@ describe("OptionsPage", () => {
     renderPage();
     const check = await screen.findByTestId("pretrade");
     expect(within(check).getByTestId("pretrade-report")).toHaveTextContent("NVDA reports on Nov 17, before this expiry: options imply a ±7.1% move");
-    // Quoted at the close on Fri Nov 13: 20 sessions to Dec 11's close.
-    expect(await within(check).findByTestId("pretrade-history")).toHaveTextContent("NVDA's moves across 20 sessions");
+    // Quoted at the close on Fri Nov 13: 19 sessions to Dec 11's close, Thanksgiving out.
+    expect(await within(check).findByTestId("pretrade-history")).toHaveTextContent("NVDA's moves across 19 sessions");
     expect(api.fetchMarketPrices).toHaveBeenCalledWith("NVDA", "5Y");
   });
 

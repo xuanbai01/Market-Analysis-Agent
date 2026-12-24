@@ -63,5 +63,9 @@ export function reportSentence(symbol: string, earnings: EarningsBlock, expiry: 
   const before = earningsSentence(symbol, earnings, expiry, "this expiry");
   if (before !== null) return before;
   if (earnings.next_date === null) return [`No report date is known for ${symbol}.`];
+  // Out after the close on the expiry's day (or before it, with the first session to trade on it after).
+  if (earnings.next_date <= expiry) {
+    return [`${symbol} reports on `, { strong: dateLabel(earnings.next_date) }, " after the close, once this expiry's options have expired."];
+  }
   return [`${symbol}'s next report, on `, { strong: dateLabel(earnings.next_date) }, ", comes after this expiry."];
 }

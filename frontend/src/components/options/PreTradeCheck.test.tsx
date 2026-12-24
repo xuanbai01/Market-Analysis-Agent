@@ -80,8 +80,16 @@ describe("PreTradeBody", () => {
     expect(rows[0]).toHaveTextContent("Jobs report");
     expect(rows[0]).toHaveTextContent("Fri, Jan 8");
     expect(rows[0]).toHaveTextContent("±0.72%");
-    expect(rows[1]).toHaveTextContent("not priced apart");
+    expect(rows[1]).toHaveTextContent("no move priced");
     expect(screen.queryByTestId("pretrade-macro-note")).toBeNull();
+  });
+
+  it("says once why no move is priced when Yahoo's expiries couldn't be read", () => {
+    const unavailable = { ...MOVES, unavailable: "Yahoo didn't answer for the expiries around the events; try again in a few minutes" };
+    render(<PreTradeBody {...base} symbol="SPY" closes={RISING} pricesFailed={false} scheduled={{ kind: "macro", moves: unavailable, failed: false }} />);
+    expect(screen.getByTestId("pretrade-macro-unavailable")).toHaveTextContent(
+      "No move is priced: Yahoo didn't answer for the expiries around the events; try again in a few minutes.",
+    );
   });
 
   it("says when no macro event comes before the expiry", () => {

@@ -12,6 +12,7 @@
  * adjusted contract (a non-standard deliverable) isn't modelled at all:
  * then the figures that need it are null, never guessed.
  */
+import { isHoliday } from "./market-calendar";
 import { black76 } from "./options-pricing";
 import { type Smile, probAbove } from "./options-strategy";
 import { type PastShare, pastMoveShare } from "./past-moves";
@@ -276,8 +277,8 @@ export function valuedAt(now: Date, pricedAt: string | null, asOf: string): Date
   return priced.getTime() < new Date(asOf).getTime() ? priced : now;
 }
 
-/** Whole trading sessions from ``now`` to the expiry's close (weekdays;
- * holidays aside): today's counts while the market hasn't opened. */
+/** Whole trading sessions from ``now`` to the expiry's close (weekdays but
+ * NYSE's holidays): today's counts while the market hasn't opened. */
 export function sessionsUntil(expiry: string, now: Date, legs: PositionLeg[]): number {
   if (expiryClose(expiry, legs).getTime() <= now.getTime()) return 0;
   const today = newYork(now);
@@ -287,6 +288,7 @@ export function sessionsUntil(expiry: string, now: Date, legs: PositionLeg[]): n
     if (day > expiry) break;
     const weekday = new Date(t).getUTCDay();
     if (weekday === 0 || weekday === 6) continue;
+    if (isHoliday(Number(day.slice(0, 4)), Number(day.slice(5, 7)), Number(day.slice(8, 10)))) continue;
     if (day === today.date && today.minute >= OPEN_MINUTE) continue; // under way or over
     count++;
   }

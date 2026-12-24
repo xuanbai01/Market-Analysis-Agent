@@ -136,7 +136,7 @@ test("a fund's options page: its macro events and the VIX curve", async ({ page 
   await expect(page.getByTestId("options-term-reference")).toHaveCount(4);
   // The strategy's check lists the same events before its Dec 11 expiry.
   await expect(page.getByTestId("pretrade").getByTestId("pretrade-event")).toHaveCount(3);
-  await expect(page.getByTestId("pretrade").getByTestId("pretrade-event").last()).toContainText("not priced apart");
+  await expect(page.getByTestId("pretrade").getByTestId("pretrade-event").last()).toContainText("no move priced");
   await expectHealthy(page, watch);
 });
 

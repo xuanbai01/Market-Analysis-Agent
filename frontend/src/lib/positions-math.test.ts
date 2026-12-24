@@ -218,6 +218,12 @@ describe("what history shows", () => {
     expect(sessionsUntil("2026-11-23", NOW, [])).toBe(5);
   });
 
+  it("leaves NYSE's holidays out", () => {
+    const monday = new Date("2026-11-23T15:00:00Z"); // 10 am, Thanksgiving week
+    expect(sessionsUntil("2026-11-27", monday, [])).toBe(3); // Tue, Wed, Fri: not Thursday
+    expect(sessionsUntil("2027-01-04", new Date("2026-12-23T21:00:00Z"), [])).toBe(6); // Dec 24, 28–31, Jan 4: not Christmas
+  });
+
   it("counts today's session while the market hasn't opened", () => {
     const preMarket = new Date("2026-11-16T12:00:00Z"); // 7 am in New York, a Monday
     expect(sessionsUntil("2026-11-20", preMarket, [])).toBe(5);

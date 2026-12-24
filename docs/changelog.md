@@ -938,3 +938,12 @@ Per-PR task checklists for Phases 1–5 are in [tasks/archive-phases-1-5.md](../
   - **What's in it:** VIX9D, VIX, VIX3M and VIX6M (the S&P 500's, at 9, 30, 93 and 183 days), and VXN (the Nasdaq-100's 30-day, for QQQ).
   - **No new call:** they come from the strip's own download, one batched Yahoo call cached 5 minutes. The strip's quotes are unchanged.
   - **Checked:** a reading outside 0–200, or NaN, is left out. Live on 2026-12-23: VIX9D 12.75, VIX 15.68, VIX3M 19.16, VIX6M 21.53, VXN 21.07. Backend 2651 tests (6 more).
+- **Macro events and the VIX curve on the options page (2026-12-23, `feature/macro-page`, #197; ADR 0008, amended):** the front-door plan's step 6, part C, its last.
+  - **A fund's "Macro events" panel** (`MacroEventsPanel`, `lib/macro-text.ts`), in place of the earnings panel a stock gets: each CPI release, jobs report and FOMC decision in the next 60 days. Each shows:
+    - the move the options price over its session beside a normal day's (from the base volatility with the events taken out), as two bars on one scale and in dollars at the spot;
+    - why there's no move, when there isn't one.
+
+    A sentence names the biggest move against a normal day's, and a caption says where the calendar comes from and how far it reaches. Read from `/v1/options/{symbol}/macro` after the report, under the same view tracking.
+  - **Cboe's curve beside the term structure:** SPY's chart carries VIX9D, VIX, VIX3M and VIX6M as diamonds on a dashed line, and QQQ's carries VXN, with their values in the stats under it. They come from the market strip's own read of the overview, shared by its query key, so there's no extra request.
+  - **ADR 0008's amendment** now says a refused event's variance stays in the base (from #195's review).
+  - **Checked:** frontend 1245 tests (13 more), 28 browser runs (a fund's options page, its events and the curve, is new at both sizes), and both by eye at both sizes. The options chunk is 19.0 KB (1.5 more); the main chunk 92.88 KB (the curve's schema, 0.04 more).

@@ -14,7 +14,7 @@ from app.api.v1.dependencies import get_session
 from app.api.v1.routers import options as options_router
 from app.core import settings as settings_module
 from app.main import app
-from app.schemas.options import ExpiryChain, IvHistory, OptionsRead, OptionsReport
+from app.schemas.options import ExpiryChain, IvHistory, MacroMoves, OptionsRead, OptionsReport
 from app.services.options_chain import SymbolNotFound
 from app.services.options_open_interest import NotStored
 from app.services.options_read import NothingToRead, ReadUnavailable
@@ -72,6 +72,18 @@ class _Service:
     def is_fresh(self, symbol: str) -> bool:
         return symbol in self.fresh
 
+    async def get_macro(self, _session: Any, symbol: str, *, track: bool = True) -> MacroMoves:
+        self.symbols.append(symbol)
+        self.tracks.append(track)
+        if self.fail:
+            raise self.fail
+        return MacroMoves(symbol=symbol, quoted_at=NOW, spot=600.0, events=[], calendar_through=date(2027, 12, 10))
+
+    def macro_fetches(self, symbol: str) -> int:
+        return self.fetches.get(symbol, 12 if symbol not in self.fresh else 0)
+
+    fetches: dict[str, int] = {}
+
     def has_chain(self, symbol: str, expiry: date) -> bool:
         return symbol in self.fresh and expiry in self.chains
 
@@ -96,6 +108,8 @@ async def setup(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[tuple[AsyncCli
     monkeypatch.setattr(options_router, "has_chain", service.has_chain)
     monkeypatch.setattr(options_router, "get_read", service.get_read)
     monkeypatch.setattr(options_router, "has_read", service.has_read)
+    monkeypatch.setattr(options_router, "get_macro", service.get_macro)
+    monkeypatch.setattr(options_router, "macro_fetches", service.macro_fetches)
     monkeypatch.setattr(settings_module.settings, "OPTIONS_READ_RATE_LIMIT_PER_HOUR", 2)
     monkeypatch.setattr(settings_module.settings, "BACKEND_SHARED_SECRET", "")
     monkeypatch.setattr(settings_module.settings, "OPTIONS_RATE_LIMIT_PER_HOUR", 2)
@@ -264,3 +278,50 @@ async def test_open_interest_maps_its_outcomes(setup: Any, monkeypatch: pytest.M
     outcome["error"] = RuntimeError("connection reset")
     down = await client.get("/v1/options/QQQ/open-interest")
     assert down.status_code == 503 and "connection" not in down.text
+
+
+async def test_the_macro_route(setup: Any) -> None:
+    client, service = setup
+    service.fresh = {"SPY"}  # cached, so the test is about the route, not the charge
+    response = await client.get("/v1/options/spy/macro")
+    assert response.status_code == 200
+    assert response.json()["symbol"] == "SPY" and service.symbols == ["SPY"]
+
+
+@pytest.mark.parametrize(("error", "status"), [(SymbolNotFound("ZZZZ"), 404), (RuntimeError("yahoo down"), 503)])
+async def test_macro_errors(setup: Any, error: Exception, status: int) -> None:
+    client, service = setup
+    service.fresh, service.fail = {"ZZZZ"}, error
+    assert (await client.get("/v1/options/ZZZZ/macro")).status_code == status
+
+
+async def test_a_macro_read_counts_a_lookup_per_six_expiries_it_asks_for(setup: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A build is about a dozen Yahoo calls, and so are six expiries (two
+    calls each): a cold read is the build and its worst batch, three
+    lookups; a batch already read is free (the security review)."""
+    client, service = setup
+    monkeypatch.setattr(settings_module.settings, "OPTIONS_RATE_LIMIT_PER_HOUR", 4)
+    deps.reset_options_rate_limit_for_tests()
+    assert (await client.get("/v1/options/T0/macro")).status_code == 200  # 1 + 2 of the 4
+    assert (await client.get("/v1/options/T1/macro")).status_code == 429  # 1 left, 3 asked
+    service.fresh = {"T0"}
+    service.fetches = {"T0": 0}
+    assert (await client.get("/v1/options/T0/macro")).status_code == 200  # free
+
+
+async def test_a_batch_on_a_cached_build_counts_its_expiries_only(setup: Any) -> None:
+    client, service = setup
+    service.fresh = {"T0", "T1"}
+    service.fetches = {"T0": 5, "T1": 7}
+    assert (await client.get("/v1/options/T0/macro")).status_code == 200  # 1 of 2
+    assert (await client.get("/v1/options/T1/macro")).status_code == 429  # 7 is two lookups
+
+
+async def test_the_macro_route_passes_track_through(setup: Any) -> None:
+    """track=false keeps the positions page's holdings out of options_tracked."""
+    client, service = setup
+    service.fresh = {"NVDA"}
+    await client.get("/v1/options/NVDA/macro?track=false")
+    await client.get("/v1/options/NVDA/macro")
+    assert service.tracks == [False, True]
+

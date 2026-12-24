@@ -172,3 +172,34 @@ def test_a_report_reacting_today_waits_for_todays_close() -> None:
     after_close = completed_closes(closes, datetime(2026, 11, 17, 16, tzinfo=mc.ET))
     assert [round(m.move, 4) for m in oe.past_moves([yesterday], after_close)] == [round(math.log(109 / 101), 4)]
 
+
+
+def test_an_earlier_event_s_variance_is_taken_out_before_the_next_is_solved() -> None:
+    """A macro calendar (ADR 0008, amended 2026-12-23): an event on 30 Nov
+    sits inside the expiry before one on 2 Dec. Unaccounted for, it swells
+    the base variance and shrinks the later event; taken out, both come back."""
+    first, second = date(2026, 11, 30), date(2026, 12, 2)
+    expiries = [date(2026, 11, 20), date(2026, 11, 27), date(2026, 12, 1), date(2026, 12, 2), date(2026, 12, 4)]
+
+    def smile(expiry: date) -> Smile:
+        years = mc.years_to_expiry(QUOTED_AT, expiry)
+        sessions = mc.sessions_between(QUOTED_AT.date(), expiry)
+        w = PER_SESSION * sessions + sum(EVENT_SIGMA**2 for day in (first, second) if expiry >= day)
+        return Smile(expiry, years, 100.0, True, 1.0, math.sqrt(w / years), (), ())
+
+    smiles = [smile(e) for e in expiries]
+    blind = oe.event_move(smiles, QUOTED_AT, (second, second), estimated=False)
+    assert blind.event_sigma is not None and blind.event_sigma < EVENT_SIGMA * 0.99
+    known = {first: EVENT_SIGMA**2}
+    move = oe.event_move(smiles, QUOTED_AT, (second, second), estimated=False, known=known)
+    assert move.expiries == (date(2026, 12, 1), date(2026, 12, 2))
+    assert move.event_sigma == pytest.approx(EVENT_SIGMA, rel=1e-9)
+    assert move.base_vol == pytest.approx(BASE_VOL, rel=1e-9)
+
+
+def test_without_known_events_the_move_is_as_before() -> None:
+    reaction = date(2026, 12, 2)
+    smiles = [_smile(e, reaction) for e in WEEKLIES]
+    assert oe.event_move(smiles, QUOTED_AT, (reaction, reaction), estimated=False, known={}) == oe.event_move(
+        smiles, QUOTED_AT, (reaction, reaction), estimated=False
+    )

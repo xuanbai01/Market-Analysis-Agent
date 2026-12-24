@@ -334,3 +334,31 @@ class OptionsReadDraft(BaseModel):
 
     headline: str = Field(description="One sentence: the main thing the option prices say.")
     points: list[ThesisDraftPoint] = Field(default_factory=list)
+
+
+class MacroEventMove(BaseModel):
+    """One scheduled day of CPI, the jobs report or an FOMC decision, and the
+    move the options price over it (ADR 0008, amended 2026-12-23)."""
+
+    day: date = Field(description="the event's session; each reacts the same day")
+    kinds: list[Literal["cpi", "jobs", "fomc"]]
+    label: str
+    implied_move: float | None = Field(description="the expected absolute move over the event, √(2/π)·σ, a fraction")
+    event_sigma: float | None = Field(description="one standard deviation of the event's log move")
+    base_vol: float | None = Field(description="annualized volatility on the other sessions, events taken out")
+    method: Literal["before_and_after", "two_after"] | None
+    refused: str | None = Field(description="why there's no implied move, when there isn't")
+    expiries: list[date] = Field(description="the expiries the move comes from")
+
+
+class MacroMoves(BaseModel):
+    """The macro calendar's events in the next 60 days and what the options
+    price over each, from the expiries around them (``options_macro``)."""
+
+    symbol: str
+    quoted_at: datetime
+    spot: float | None
+    events: list[MacroEventMove]
+    calendar_through: date = Field(description="the last day the calendar is complete through; none after it are known")
+    unavailable: str | None = Field(default=None, description="why no event has a move, when Yahoo's expiries couldn't be read")
+

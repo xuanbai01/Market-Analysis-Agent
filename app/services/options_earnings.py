@@ -30,7 +30,7 @@ says so.
 from __future__ import annotations
 
 import math
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime
 
@@ -67,15 +67,21 @@ def event_move(
     reaction: tuple[date, date] | None,
     *,
     estimated: bool,
+    known: Mapping[date, float] | None = None,
+    subject: str = "the report",
 ) -> EventMove:
-    """The report's implied move from the smiles' ATM vols. ``reaction`` is
-    the (earliest, latest) session that may trade on it."""
+    """The event's implied move from the smiles' ATM vols. ``reaction`` is
+    the (earliest, latest) session that may trade on it. ``known`` is the
+    variance of other events already solved, by their session: each is
+    taken out of every expiry that includes it, so an earlier macro release
+    doesn't swell the base variance behind the next (options_macro).
+    ``subject`` names the event in a refusal."""
     if reaction is None:
         return _refused("no earnings date")
     first, last = reaction
     today = quoted_at.astimezone(mc.ET).date()
     if last <= today:
-        return _refused("the report has already traded")
+        return _refused(f"{subject} has already traded")
 
     left = mc.session_left(quoted_at)  # inside a session, the rest of today carries variance too
 
@@ -83,16 +89,17 @@ def event_move(
         return mc.sessions_between(today, s.expiry) + left
 
     def variance(s: Smile) -> float:
-        return s.atm_vol * s.atm_vol * s.years
+        others = sum(v for day, v in (known or {}).items() if day <= s.expiry)
+        return s.atm_vol * s.atm_vol * s.years - others
 
     ordered = sorted(smiles, key=lambda s: s.expiry)
     before = [s for s in ordered if s.expiry < first and sessions(s) >= MIN_SESSIONS]
     after = [s for s in ordered if s.expiry >= last]
     if not after:
-        return _refused("no listed expiry after the report")
+        return _refused(f"no listed expiry after {subject}")
     e2 = after[0]
     if e2.days > MAX_EVENT_DAYS:
-        return _refused(f"the first expiry after the report is {round(e2.days)} days out")
+        return _refused(f"the first expiry after {subject} is {round(e2.days)} days out")
 
     if before:
         e1 = before[-1]
@@ -101,7 +108,7 @@ def event_move(
     else:
         e3 = next((s for s in after[1:] if sessions(s) - sessions(e2) >= MIN_SESSIONS), None)
         if e3 is None or e3.days > MAX_EVENT_DAYS:
-            return _refused("not enough expiries around the report")
+            return _refused(f"not enough expiries around {subject}")
         used, method = (e2, e3), "two_after"
         per_session = (variance(e3) - variance(e2)) / (sessions(e3) - sessions(e2))
 
@@ -111,7 +118,7 @@ def event_move(
         return _refused("the report date is an estimate and sits next to an expiry")
     event_variance = variance(e2) - per_session * sessions(e2)
     if per_session <= 0 or event_variance <= 0:
-        return _refused("the expiries leave no variance for the report")
+        return _refused(f"the expiries leave no variance for {subject}")
     sigma = math.sqrt(event_variance)
     return EventMove(
         event_sigma=sigma,

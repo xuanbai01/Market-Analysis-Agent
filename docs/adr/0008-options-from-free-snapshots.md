@@ -178,3 +178,33 @@ Decided:
 
 - A ticker the run doesn't read is wanted on the walls page often: add it to `OPTIONS_FULL_CHAIN_SYMBOLS`, or read it on demand (the plan's step 2 lists that).
 - The table outgrows Neon's free plan: thin the band, or drop strikes with little open on either side.
+
+## Amendment, 2026-12-23: index options, SPY and QQQ
+
+The owner trades options on SPY and QQQ, not on SPX or NDX (asked 2026-12-23; the front-door plan's step 6). An index ETF has no earnings report. What moves it on a known day is the macro calendar: CPI, the jobs report and the Fed's decisions. Its volatility also has a published curve, the VIX family, that its own term structure can be read against.
+
+Decided:
+
+1. **No SPX or NDX.** European, cash-settled and sometimes settled at the open, they'd need their own pricing and held-to-expiry rules. Nothing is built for them until the owner trades them.
+2. **The macro calendar is kept in code, from the publishers' own schedules** (`app/services/macro_calendar.py`), like `UNSCHEDULED_CLOSURES`:
+   - **What's in it:** CPI and the Employment Situation from BLS's yearly schedule, both at 8:30 ET before the open. The FOMC's decisions from the Fed's calendar, the statement at 2:00 pm ET on the meeting's last day. Each event reacts in its own session.
+   - **Not from FRED,** as first planned: FRED's release pages list past releases only, and BLS publishes the whole year at once.
+   - **It ends with the year listed** (2027 today), and the page says how far it reaches. BLS posts the next year's schedule each autumn and the Fed each summer; both go in when posted, as does a moved release (a shutdown, a Fed change). The Fed marks each date tentative until the meeting before confirms it.
+3. **Each event's move comes from the expiries around it,** by the earnings method (`options_earnings.event_move`): the last expiry before its session and the first that includes it.
+   - SPY and QQQ list an expiry every weekday, so the pair is usually one session apart.
+   - Events are read in date order, and each one's variance is taken out before the next is solved, so a CPI release doesn't inflate the base variance behind the FOMC decision that follows it. Events on the same day are one event.
+   - The same refusals apply: an event more than 60 days out, too few expiries around it, or nothing left for the event once the base variance is taken out.
+4. **The moves are a route of their own** (`GET /v1/options/{symbol}/macro`), on the report's cached build.
+   - **Why not in the report:** the expiries around six events are up to a dozen more, each two Yahoo calls and, measured, about 0.1 CPU-second (1.6 s on Fly's throttled core). Every report would pay that, the Today cards' three included.
+   - **Read together:** every expiry the events need is read in one batch at one quote time, the build's own included. An event's move is a small difference between two expiries' variances, and pairing one read with the build against one read minutes later would mix two markets' prices (the route's security review). The batch keeps smiles, not quotes, with the build for its 15 minutes, under its own lock, with a 45 s deadline.
+   - **What it costs:** as the report, plus an options lookup per six expiries its batch asks Yahoo for (about a build's dozen calls); a batch already read is free. A failed batch is said so and not asked for again for two minutes; none is read into an earlier session's build.
+   - **Which tickers:** any symbol answers. The page shows it for funds, which have no earnings report to crowd it.
+5. **The VIX curve sits beside SPY's own term structure.**
+   - **The quotes:** VIX9D, VIX, VIX3M and VIX6M (and VXN, the Nasdaq-100's 30-day index, beside QQQ's) come from Yahoo's quotes in the market overview's one batched call, cached 5 minutes.
+   - **What they're not:** they're the indexes' own figures, computed by Cboe from SPX and NDX options, not ours. The page says so.
+
+### Revisit when
+
+- The owner starts trading SPX or NDX.
+- The calendar reaches its last listed date with the next year not yet posted. The page then lists no events past the end and says so.
+- A macro event other than these three (retail sales, PCE, GDP) shows a move the owner trades around.

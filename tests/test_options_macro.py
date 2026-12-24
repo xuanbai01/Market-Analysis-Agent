@@ -80,11 +80,17 @@ def test_each_event_s_move_comes_back_from_the_smiles() -> None:
 
 
 def test_a_refused_event_says_why_and_the_next_still_solves() -> None:
+    """The jobs report's expiry prices less than the one before it: no
+    variance left for the report, so it's refused, adds nothing to the
+    events after it, and they still come back."""
     events = cal.events_between(date(2027, 1, 1), date(2027, 1, 31))
-    needed = omac.needed_expiries(LISTED, QUOTED_AT, events)
-    smiles = [_smile(e) for e in sorted(needed) if e != date(2027, 1, 8)]  # the jobs report's day isn't read
+    quiet = {day: s for day, s in SIGMA.items() if day != date(2027, 1, 8)}
+    smiles = [_smile(e, quiet) for e in sorted(omac.needed_expiries(LISTED, QUOTED_AT, events))]
+    smiles = [s if s.expiry != date(2027, 1, 8) else Smile(s.expiry, s.years, 600.0, True, 1.0, s.atm_vol * 0.9, (), ()) for s in smiles]
     moves = {m.event.day: m.move for m in omac.macro_moves(smiles, QUOTED_AT, events)}
-    assert moves[date(2027, 1, 8)].refused is not None
+    assert moves[date(2027, 1, 8)].event_sigma is None
+    assert moves[date(2027, 1, 8)].refused == "the expiries leave no variance for the jobs report"
+    assert moves[date(2027, 1, 13)].event_sigma == pytest.approx(SIGMA[date(2027, 1, 13)], rel=1e-9)
     assert moves[date(2027, 1, 27)].event_sigma == pytest.approx(SIGMA[date(2027, 1, 27)], rel=1e-9)
 
 
@@ -93,3 +99,38 @@ def test_an_event_past_the_window_is_refused_not_guessed() -> None:
     smiles = [_smile(e) for e in LISTED]
     moves = omac.macro_moves(smiles, QUOTED_AT, far)
     assert all(m.move.event_sigma is None and "days out" in (m.move.refused or "") for m in moves)
+
+
+# ── the service ─────────────────────────────────────────────────────────
+
+
+async def test_the_service_reads_the_events_expiries_and_solves_each(monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.services import options_report as orp
+
+    asked: list[set[date]] = []
+
+    async def smiles_with(_session: object, symbol: str, pick: object, *, now: object = None, track: bool = True) -> orp.ChainRead:
+        wanted = pick(LISTED, QUOTED_AT)  # type: ignore[operator]
+        asked.append(wanted)
+        return orp.ChainRead(quoted_at=QUOTED_AT, spot=600.0, listed=LISTED, smiles={d: _smile(d) for d in wanted})
+
+    monkeypatch.setattr(omac.orp, "smiles_with", smiles_with)
+    result = await omac.get_macro(None, "SPY")  # type: ignore[arg-type]
+    assert asked and asked[0] == omac.needed_expiries(LISTED, QUOTED_AT, omac.upcoming(QUOTED_AT))
+    assert result.symbol == "SPY" and result.spot == 600.0 and result.calendar_through == cal.THROUGH
+    first = result.events[0]
+    assert (first.day, first.kinds, first.label) == (date(2027, 1, 8), ["jobs"], "Jobs report")
+    assert first.event_sigma == pytest.approx(0.010, rel=1e-9) and first.refused is None
+    assert first.expiries == [date(2027, 1, 7), date(2027, 1, 8)]
+
+
+async def test_a_refusal_names_the_event_in_words(monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.services import options_report as orp
+
+    async def smiles_with(*_a: object, **_k: object) -> orp.ChainRead:
+        return orp.ChainRead(quoted_at=QUOTED_AT, spot=600.0, listed=(), smiles={})
+
+    monkeypatch.setattr(omac.orp, "smiles_with", smiles_with)
+    result = await omac.get_macro(None, "SPY")  # type: ignore[arg-type]
+    assert result.events[0].refused == "no listed expiry after the jobs report"
+    assert result.events[1].refused == "no listed expiry after the CPI release"

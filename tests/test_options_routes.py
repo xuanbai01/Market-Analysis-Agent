@@ -14,7 +14,7 @@ from app.api.v1.dependencies import get_session
 from app.api.v1.routers import options as options_router
 from app.core import settings as settings_module
 from app.main import app
-from app.schemas.options import ExpiryChain, IvHistory, OptionsRead, OptionsReport
+from app.schemas.options import ExpiryChain, IvHistory, MacroMoves, OptionsRead, OptionsReport
 from app.services.options_chain import SymbolNotFound
 from app.services.options_open_interest import NotStored
 from app.services.options_read import NothingToRead, ReadUnavailable
@@ -72,6 +72,18 @@ class _Service:
     def is_fresh(self, symbol: str) -> bool:
         return symbol in self.fresh
 
+    async def get_macro(self, _session: Any, symbol: str, *, track: bool = True) -> MacroMoves:
+        self.symbols.append(symbol)
+        self.tracks.append(track)
+        if self.fail:
+            raise self.fail
+        return MacroMoves(symbol=symbol, quoted_at=NOW, spot=600.0, events=[], calendar_through=date(2027, 12, 10))
+
+    def has_macro(self, symbol: str) -> bool:
+        return symbol in self.fresh and symbol in self.macro
+
+    macro: set[str] = set()
+
     def has_chain(self, symbol: str, expiry: date) -> bool:
         return symbol in self.fresh and expiry in self.chains
 
@@ -96,6 +108,8 @@ async def setup(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[tuple[AsyncCli
     monkeypatch.setattr(options_router, "has_chain", service.has_chain)
     monkeypatch.setattr(options_router, "get_read", service.get_read)
     monkeypatch.setattr(options_router, "has_read", service.has_read)
+    monkeypatch.setattr(options_router, "get_macro", service.get_macro)
+    monkeypatch.setattr(options_router, "has_macro", service.has_macro)
     monkeypatch.setattr(settings_module.settings, "OPTIONS_READ_RATE_LIMIT_PER_HOUR", 2)
     monkeypatch.setattr(settings_module.settings, "BACKEND_SHARED_SECRET", "")
     monkeypatch.setattr(settings_module.settings, "OPTIONS_RATE_LIMIT_PER_HOUR", 2)
@@ -264,3 +278,28 @@ async def test_open_interest_maps_its_outcomes(setup: Any, monkeypatch: pytest.M
     outcome["error"] = RuntimeError("connection reset")
     down = await client.get("/v1/options/QQQ/open-interest")
     assert down.status_code == 503 and "connection" not in down.text
+
+
+async def test_the_macro_route(setup: Any) -> None:
+    client, service = setup
+    response = await client.get("/v1/options/spy/macro")
+    assert response.status_code == 200
+    assert response.json()["symbol"] == "SPY" and service.symbols == ["SPY"]
+
+
+@pytest.mark.parametrize(("error", "status"), [(SymbolNotFound("ZZZZ"), 404), (RuntimeError("yahoo down"), 503)])
+async def test_macro_errors(setup: Any, error: Exception, status: int) -> None:
+    client, service = setup
+    service.fail = error
+    assert (await client.get("/v1/options/ZZZZ/macro")).status_code == status
+
+
+async def test_macro_reads_that_fetch_count_against_the_limit(setup: Any) -> None:
+    """A read that fetches the events' expiries is a lookup; one the build
+    already answers is free."""
+    client, service = setup
+    statuses = [(await client.get(f"/v1/options/T{i}/macro")).status_code for i in range(3)]
+    assert statuses == [200, 200, 429]
+    service.fresh, service.macro = {"T0"}, {"T0"}
+    assert (await client.get("/v1/options/T0/macro")).status_code == 200
+

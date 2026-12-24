@@ -404,3 +404,40 @@ async def test_the_live_chain_reads_the_cached_price_and_yield(world: Any) -> No
     await _report()
     assert orp.cached_underlying("TEST") == (SPOT, DIVIDEND)
 
+
+
+# ── more expiries into the cached build (the macro moves) ───────────────
+
+
+async def test_smiles_with_reads_the_picked_expiries_the_build_lacks_once(world: Any) -> None:
+    yahoo, _store, _clock = world
+    yahoo.skip = {EXP_48}  # the build doesn't read it
+    await _report()
+    yahoo.skip = set()
+    pick = lambda _listed, _quoted_at: {EXP_20, EXP_48}  # noqa: E731
+    assert not orp.has_expiries("TEST", pick)
+    read = await orp.smiles_with(None, "TEST", pick, now=NOW)  # type: ignore[arg-type]
+    assert yahoo.alone == [EXP_48]  # only the one it lacked
+    assert set(read.smiles) >= {EXP_20, EXP_48}
+    assert read.quoted_at == QUOTED_AT and read.listed == (EXP_20, EXP_48) and read.spot is not None
+    assert orp.has_expiries("TEST", pick)
+    await orp.smiles_with(None, "TEST", pick, now=NOW)  # type: ignore[arg-type]
+    assert yahoo.alone == [EXP_48]  # kept with the build
+
+
+async def test_an_expiry_with_nothing_to_price_isn_t_asked_again(world: Any) -> None:
+    yahoo, _store, _clock = world
+    yahoo.skip = {EXP_48}
+    await _report()
+    pick = lambda _listed, _quoted_at: {EXP_48}  # noqa: E731
+    read = await orp.smiles_with(None, "TEST", pick, now=NOW)  # type: ignore[arg-type]
+    assert EXP_48 not in read.smiles
+    assert orp.has_expiries("TEST", pick)  # answered: unusable, not to be fetched again
+    await orp.smiles_with(None, "TEST", pick, now=NOW)  # type: ignore[arg-type]
+    assert yahoo.alone == [EXP_48]
+
+
+async def test_a_symbol_with_no_options_reads_no_smiles(world: Any) -> None:
+    read = await orp.smiles_with(None, "BRK-A", lambda _l, _q: set(), now=NOW)  # type: ignore[arg-type]
+    assert read.smiles == {} and read.listed == () and read.spot is None
+    assert orp.has_expiries("BRK-A", lambda _l, _q: {EXP_20})

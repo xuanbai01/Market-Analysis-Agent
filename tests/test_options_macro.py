@@ -134,3 +134,29 @@ async def test_a_refusal_names_the_event_in_words(monkeypatch: pytest.MonkeyPatc
     result = await omac.get_macro(None, "SPY")  # type: ignore[arg-type]
     assert result.events[0].refused == "no listed expiry after the jobs report"
     assert result.events[1].refused == "no listed expiry after the CPI release"
+
+
+def test_events_the_listed_expiries_can_t_separate_are_refused_naming_each_other() -> None:
+    """A month out SPY lists weeklies and monthlies only: on 23 Dec 2026 the
+    jobs report on 5 Feb and CPI on 11 Feb both sit between the 29 Jan and
+    19 Feb expiries. Solved anyway, the jobs report took both moves (live,
+    2026-12-23); each is refused instead, naming the other."""
+    events = [e for e in cal.events_between(date(2027, 1, 1), date(2027, 2, 15))]
+    sparse = tuple(d for d in LISTED if d <= date(2027, 1, 29) or d in (date(2027, 2, 19), date(2027, 2, 26)))
+    sigma = {**SIGMA, date(2027, 2, 5): 0.011, date(2027, 2, 11): 0.012}
+    smiles = [_smile(d, sigma) for d in sparse]
+    moves = {m.event.day: m.move for m in omac.macro_moves(smiles, QUOTED_AT, events)}
+    assert moves[date(2027, 1, 27)].event_sigma == pytest.approx(SIGMA[date(2027, 1, 27)], rel=1e-9)  # still separable
+    assert moves[date(2027, 2, 5)].event_sigma is None
+    assert moves[date(2027, 2, 5)].refused == "the listed expiries don't separate it from the CPI release on Feb 11"
+    assert moves[date(2027, 2, 11)].event_sigma is None
+    assert moves[date(2027, 2, 11)].refused == "the listed expiries don't separate it from the jobs report on Feb 5"
+
+
+def test_an_earlier_event_already_solved_doesn_t_stop_the_next() -> None:
+    """The 13 Jan CPI sits inside the expiry before the 27 Jan decision only
+    as a solved event, taken out: the decision still solves."""
+    events = cal.events_between(date(2027, 1, 1), date(2027, 1, 31))
+    smiles = [_smile(d) for d in LISTED if d not in (date(2027, 1, 26),)]  # the decision's before is the 25th
+    moves = {m.event.day: m.move for m in omac.macro_moves(smiles, QUOTED_AT, events)}
+    assert moves[date(2027, 1, 27)].event_sigma == pytest.approx(SIGMA[date(2027, 1, 27)], rel=1e-9)

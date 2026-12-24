@@ -898,4 +898,10 @@ Per-PR task checklists for Phases 1–5 are in [tasks/archive-phases-1-5.md](../
   - **What tastytrade sends is checked:** every figure through `metrics_of`'s range checks. A report date in the past, or one that isn't a date, is none, and a report time is BMO, AMC or none.
   - **A boolean is no number to any owner module now** (`owner_positions.finite_number`): `float(True)` is 1.0, so a flag where a figure belongs would have read as a 1% IV or a quantity of one.
   - **Started before the owner's check** of tastytrade's IV rank against tastytrade's app, at their word. The check stays open in `tasks/owner-todo.md`.
-  - **Checked:** backend 2583 tests (53 more).
+  - **From its security review** (a reviewer for each of the four files):
+    - **uvicorn's access line printed every path and query to `fly logs`** (MEDIUM): the screener's query is the whole watchlist, and the owner routes and the positions page's untracked option reads already named a ticker each. Now every line drops its query string, and a ticker in an owner route or an untracked read is masked (`app.core.logging._AccessLine`), tested in a fresh process as uvicorn loads the app.
+    - **Reads of tastytrade are capped a minute** (6; a 429 with Retry-After past it; a kept copy doesn't count). The 40-ticker cap alone didn't stop list after list from collecting across the market.
+    - **A timestamp at the calendar's edge** made `astimezone` raise OverflowError, a 500 for the whole list. It's no time now (`owner_iv_history._when`, the IV history's too).
+    - **What tastytrade sends is held to more:** a report date over a year ahead is a placeholder, a missing or non-boolean estimate flag is unknown rather than confirmed, and the live chain leaves out a contract whose deliverable is there but unreadable. That last one was a gap before this branch, widened by reading a boolean as no number.
+    - **Smaller fixes:** a kept read says when tastytrade was read, not when it was served; BRK-B and BRK.B are one entry; a bad list raises its own exception, so a server fault can't come back as the caller's 422; the query takes 40 tickers of the longest form.
+  - **Checked:** backend 2605 tests (75 more).

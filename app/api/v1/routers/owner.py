@@ -25,7 +25,13 @@ from app.services.held_to_expiry import held_to_expiry
 from app.services.owner_iv_history import IvHistoryUnavailable, NoHistory, iv_history
 from app.services.owner_live_chain import LiveChainUnavailable, NotListed, live_chain
 from app.services.owner_positions import PositionsUnavailable, get_positions
-from app.services.owner_screener import ScreenerUnavailable, screen, watchlist
+from app.services.owner_screener import (
+    BadWatchlist,
+    ScreenerBusy,
+    ScreenerUnavailable,
+    screen,
+    watchlist,
+)
 from app.services.owner_trades import SyncFailed, csv_text, list_trades, sync
 from app.services.owner_whole_chain import NoOptions, WholeChainUnavailable, whole_chain
 from app.services.trade_journal import journal_of
@@ -147,15 +153,18 @@ async def owner_whole_chain(symbol: Symbol) -> WholeChain:
 
 @router.get("/screener", response_model=Screener)
 async def owner_screener(
-    symbols: Annotated[str, Query(max_length=600, description="the watchlist's tickers, comma-separated, at most 40")],
+    symbols: Annotated[str, Query(max_length=700, description="the watchlist's tickers, comma-separated, at most 40")],
 ) -> Screener:
     """The watchlist's IV, IV rank and percentile, HV, 30-day move and next
     report, from one tastytrade market-metrics call, at most a minute old.
     422 for a list that isn't tickers (not 404, which the page reads as
-    "no owner key"); 503 with the reason when tastytrade fails."""
+    "no owner key"); 429 past the minute's reads; 503 with the reason when
+    tastytrade fails."""
     try:
         return await screen(watchlist(symbols))
-    except ValueError as exc:
+    except BadWatchlist as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except ScreenerBusy as exc:
+        raise HTTPException(status_code=429, detail=str(exc), headers={"Retry-After": "60"}) from exc
     except ScreenerUnavailable as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc

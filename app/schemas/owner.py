@@ -336,7 +336,7 @@ class ScreenerRow(_Finite):
     expected_move_30d: float | None = Field(default=None, description="IV30 · √(30/365): the one-sigma move over 30 calendar days, a fraction")
     next_report: date | None = None  # tastytrade's expected report date, today or later
     report_time: Literal["BMO", "AMC"] | None = None  # before the open, after the close
-    report_estimated: bool = False
+    report_estimated: bool | None = None  # tastytrade's flag; none when it sent no boolean
     days_to_report: int | None = None  # calendar days from today, New York
 
 

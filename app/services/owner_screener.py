@@ -18,6 +18,7 @@ import math
 import re
 import time
 from collections import OrderedDict
+from collections.abc import Iterable
 from datetime import UTC, date, datetime
 from typing import Any
 
@@ -33,6 +34,10 @@ MAX_SYMBOLS = 40  # a watchlist, not a market scan: tastytrade's terms forbid co
 CACHE_SECONDS = 60.0  # the metrics move during a session
 MAX_KEPT = 4
 READ_SECONDS = 20.0
+# Reads of tastytrade a minute, a kept copy not counted: new 40-ticker lists
+# one after another would collect across the market all the same.
+READS_PER_MINUTE = 6
+REPORT_HORIZON_DAYS = 366  # a report date further out is a placeholder
 MOVE_DAYS = 30  # the move IV30 prices, over calendar days as the options page counts them
 REPORT_TIMES = ("BMO", "AMC")  # before the open, after the close
 
@@ -46,6 +51,15 @@ class ScreenerUnavailable(Exception):
     """tastytrade didn't answer, or isn't set up; the reason is safe to show."""
 
 
+class ScreenerBusy(Exception):
+    """READS_PER_MINUTE reads of tastytrade already this minute."""
+
+
+class BadWatchlist(Exception):
+    """The list isn't up to MAX_SYMBOLS tickers. Not a ValueError, so a
+    server fault (a pydantic error is one) can't pass as the caller's."""
+
+
 def _now() -> datetime:
     return datetime.now(UTC)
 
@@ -54,42 +68,55 @@ def _clock() -> float:
     return time.monotonic()
 
 
-# A watchlist (tastytrade's forms, sorted) → when it was read, and each ticker's row.
-_kept: OrderedDict[tuple[str, ...], tuple[float, dict[str, ScreenerRow]]] = OrderedDict()
+# A watchlist (tastytrade's forms, sorted) → when it was read (the clock's
+# and the wall's), and each ticker's row.
+_kept: OrderedDict[tuple[str, ...], tuple[float, datetime, dict[str, ScreenerRow]]] = OrderedDict()
+_reads: list[float] = []  # the clock at each read of tastytrade, the last minute's
 _lock = asyncio.Lock()
 
 
 def reset() -> None:
     """Tests only."""
     _kept.clear()
+    _reads.clear()
 
 
 def watchlist(raw: str) -> list[str]:
     """The tickers in a comma-separated list, upper case, each once, in
-    order. ``ValueError`` for an empty entry, one that isn't a ticker, or
+    order. ``BadWatchlist`` for an empty entry, one that isn't a ticker, or
     more than MAX_SYMBOLS."""
     entries = [part.strip() for part in raw.split(",")]
     if not raw.strip() or any(not e or not _TICKER.fullmatch(e) for e in entries):
-        raise ValueError("symbols must be tickers, separated by commas")
-    unique = list(dict.fromkeys(e.upper() for e in entries))
+        raise BadWatchlist("symbols must be tickers, separated by commas")
+    unique = _once(e.upper() for e in entries)
     if len(unique) > MAX_SYMBOLS:
-        raise ValueError(f"at most {MAX_SYMBOLS} tickers at a time")
+        raise BadWatchlist(f"at most {MAX_SYMBOLS} tickers at a time")
     return unique
 
 
-def _report(item: dict[str, Any], today: date) -> tuple[date | None, str | None, bool]:
+def _once(symbols: Iterable[str]) -> list[str]:
+    """Each ticker once, the first form asked: BRK-B and BRK.B are one."""
+    seen: dict[str, str] = {}
+    for symbol in symbols:
+        seen.setdefault(tastytrade_symbol(symbol), symbol)
+    return list(seen.values())
+
+
+def _report(item: dict[str, Any], today: date) -> tuple[date | None, str | None, bool | None]:
     """(the next report's date, its time of day, whether it's an estimate);
-    none of them when tastytrade sends no date ahead of today."""
+    none of them when tastytrade sends no date from today to a year ahead."""
     earnings = field_of(item, "earnings")
     raw = field_of(earnings, "expected-report-date") if isinstance(earnings, dict) else None
     try:
         day = date.fromisoformat(raw) if isinstance(raw, str) else None
     except ValueError:
         day = None
-    if day is None or day < today or not isinstance(earnings, dict):
-        return None, None, False
+    if day is None or not 0 <= (day - today).days <= REPORT_HORIZON_DAYS or not isinstance(earnings, dict):
+        return None, None, None
     when = field_of(earnings, "time-of-day")
-    return day, when if when in REPORT_TIMES else None, field_of(earnings, "estimated") is True
+    estimated = field_of(earnings, "estimated")
+    # tastytrade's boolean, or unknown: a missing flag isn't "confirmed".
+    return day, when if when in REPORT_TIMES else None, estimated if isinstance(estimated, bool) else None
 
 
 def _move(metrics: IvMetrics) -> float | None:
@@ -128,30 +155,36 @@ async def _read(wanted: list[str]) -> dict[str, ScreenerRow]:
 
 def _forget_expired() -> None:
     now = _clock()
-    for old in [k for k, (at, _) in _kept.items() if now - at >= CACHE_SECONDS]:
+    for old in [k for k, (at, _, _) in _kept.items() if now - at >= CACHE_SECONDS]:
         del _kept[old]
+    _reads[:] = [at for at in _reads if now - at < 60]
 
 
 async def screen(symbols: list[str]) -> Screener:
     """The watchlist's metrics, at most CACHE_SECONDS old, in the order
-    asked. ``ValueError`` for a list that isn't tickers;
-    ``ScreenerUnavailable`` with the reason when tastytrade fails."""
+    asked. ``BadWatchlist`` for a list that isn't tickers, ``ScreenerBusy``
+    past READS_PER_MINUTE, ``ScreenerUnavailable`` with the reason when
+    tastytrade fails."""
     if not tt.is_configured():
         raise ScreenerUnavailable("tastytrade isn't set up on the server")
-    asked = list(dict.fromkeys(s.upper() for s in symbols))
-    forms = [tastytrade_symbol(s) for s in asked]  # BRK-B and BRK.B are one ticker
+    asked = _once(s.upper() for s in symbols)
+    forms = [tastytrade_symbol(s) for s in asked]
     if not asked or len(asked) > MAX_SYMBOLS or not all(_TT_SYMBOL.fullmatch(f) for f in forms):
-        raise ValueError("symbols must be up to 40 tickers")
-    key = tuple(sorted(set(forms)))
+        raise BadWatchlist(f"symbols must be up to {MAX_SYMBOLS} tickers")
+    key = tuple(sorted(forms))
     _forget_expired()
     try:
         async with asyncio.timeout(READ_SECONDS), _lock:
             kept = _kept.get(key)
             if kept is not None and _clock() - kept[0] < CACHE_SECONDS:
-                rows = kept[1]
+                _, read_at, rows = kept
             else:
+                if len(_reads) >= READS_PER_MINUTE:
+                    raise ScreenerBusy(f"tastytrade was read {READS_PER_MINUTE} times in the last minute; try again shortly")
+                _reads.append(_clock())
                 rows = await _read(list(key))
-                _kept[key] = (_clock(), rows)
+                read_at = _now()
+                _kept[key] = (_clock(), read_at, rows)
                 _kept.move_to_end(key)
                 while len(_kept) > MAX_KEPT:
                     _kept.popitem(last=False)
@@ -163,4 +196,4 @@ async def screen(symbols: list[str]) -> Screener:
     found = [rows[f].model_copy(update={"symbol": s}) for s, f in zip(asked, forms, strict=True) if f in rows]
     missing = [s for s, f in zip(asked, forms, strict=True) if f not in rows]
     logger.info("owner screener: %d asked, %d read, %d missing", len(asked), len(found), len(missing))
-    return Screener(as_of=_now(), rows=found, missing=missing)
+    return Screener(as_of=read_at, rows=found, missing=missing)  # when tastytrade was read

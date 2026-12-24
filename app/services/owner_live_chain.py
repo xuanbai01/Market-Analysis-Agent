@@ -169,8 +169,10 @@ def _compact(payload: Any) -> Chain:
     deliverables only. CPU: run on the options thread."""
     chain: Chain = {}
     for item in items_of(payload, strict=True):
-        shares = finite_number(field_of(item, "shares-per-contract"))
-        if shares not in (None, STANDARD_DELIVERABLE):
+        # Missing reads as standard, tastytrade's usual answer; there but not
+        # a number (a flag, text) is no standard contract to price as 100 shares.
+        raw = field_of(item, "shares-per-contract")
+        if raw is not None and finite_number(raw) != STANDARD_DELIVERABLE:
             continue
         found = field_of(item, "expirations")
         for expiration in found if isinstance(found, list) else []:

@@ -295,9 +295,21 @@ export const SentimentEstimateSchema = z.object({
 });
 export type SentimentEstimate = z.infer<typeof SentimentEstimateSchema>;
 
+// Cboe's constant-maturity vol indexes (VIX9D … VIX6M, VXN), in vol points.
+export const VolPointSchema = z.object({
+  symbol: z.string(),
+  label: z.string(),
+  tracks: z.string(),
+  days: z.number(),
+  value: z.number(),
+  as_of: z.string(),
+});
+export type VolPoint = z.infer<typeof VolPointSchema>;
+
 export const MarketOverviewSchema = z.object({
   quotes: z._default(z.array(MarketQuoteSchema), []),
   sentiment: z._default(z.nullable(SentimentEstimateSchema), null),
+  vol_curve: z._default(z.array(VolPointSchema), []),
   generated_at: z.string(),
 });
 export type MarketOverview = z.infer<typeof MarketOverviewSchema>;

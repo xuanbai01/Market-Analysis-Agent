@@ -22,6 +22,7 @@ function quote(
 }
 
 const OVERVIEW: MarketOverview = {
+  vol_curve: [],
   quotes: [
     quote("^GSPC", "S&P 500", "index", "points", 7376.86, 23.13, 0.3146),
     quote("^NDX", "Nasdaq 100", "index", "points", 26989.99, 360.18, 1.3525),
@@ -129,7 +130,7 @@ describe("MarketStrip", () => {
     await vi.waitFor(() => expect(container.querySelector("[data-testid='market-strip']")).toBeNull());
     unmount();
 
-    fetchMock.mockResolvedValue({ quotes: [], sentiment: null, generated_at: "2026-11-08T18:00:00Z" });
+    fetchMock.mockResolvedValue({ quotes: [], sentiment: null, vol_curve: [], generated_at: "2026-11-08T18:00:00Z" });
     const second = renderStrip();
     await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
     await vi.waitFor(() =>

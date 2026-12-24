@@ -372,6 +372,8 @@ export const GLOSSARY = {
     "From your tastytrade account, shown to you only and never stored: the stock's own IV each session from tastytrade's daily candles (from about 2016), and RV20, what the stock actually moved over the 20 sessions before, on the same scale. The sentence places today's IV among the past year's sessions; the table gives tastytrade's own rank and percentile, which it computes its own way.",
   acrossExpiries:
     "Each expiry the page reads: its at-the-money IV and the one-standard-deviation move it prices, contracts open and traded with puts per call, its max pain and how far that is from the price, and its net gamma and delta exposure per 1% move.",
+  macro:
+    "CPI and the jobs report (8:30 am ET) and the FOMC's decisions (2:00 pm ET) in the next 60 days, from BLS's and the Fed's published schedules. Each event's move is what the options price over its session: the expiry just before it against the first that includes it, read together, with earlier events taken out. A normal day's move is the rest of that variance spread over the sessions. An event the listed expiries can't separate from another is shown without a move, with why.",
   keyStats:
     "The figures at a glance. IV30 against what the stock moved, and where it sits among the sessions we've stored. Contracts open and traded across every expiry in the last stored session, set against the 30 before it (stored each night for a few tickers; others show puts per call over the expiries read). The stock's day, volume and 52-week range from Yahoo's quote.",
 } as const;

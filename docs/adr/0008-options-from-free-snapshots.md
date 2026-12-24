@@ -193,6 +193,7 @@ Decided:
 3. **Each event's move comes from the expiries around it,** by the earnings method (`options_earnings.event_move`): the last expiry before its session and the first that includes it.
    - SPY and QQQ list an expiry every weekday, so the pair is usually one session apart.
    - Events are read in date order, and each one's variance is taken out before the next is solved, so a CPI release doesn't inflate the base variance behind the FOMC decision that follows it. Events on the same day are one event.
+   - A refused event's variance isn't taken out: it stays in the base, and a later event whose expiries span it is refused, naming it.
    - The same refusals apply: an event more than 60 days out, too few expiries around it, or nothing left for the event once the base variance is taken out.
 4. **The moves are a route of their own** (`GET /v1/options/{symbol}/macro`), on the report's cached build.
    - **Why not in the report:** the expiries around six events are up to a dozen more, each two Yahoo calls and, measured, about 0.1 CPU-second (1.6 s on Fly's throttled core). Every report would pay that, the Today cards' three included.

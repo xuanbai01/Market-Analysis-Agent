@@ -242,3 +242,29 @@ export const OptionsReadSchema = z.object({
   generated_at: z.string(),
 });
 export type OptionsRead = z.infer<typeof OptionsReadSchema>;
+
+// The macro calendar's events and what the options price over each
+// (/v1/options/{symbol}/macro; ADR 0008, amended 2026-12-23).
+export const MacroEventMoveSchema = z.object({
+  day: z.string(),
+  kinds: z.array(z.enum(["cpi", "jobs", "fomc"])),
+  label: z.string(),
+  implied_move: MaybeNum,
+  event_sigma: MaybeNum,
+  base_vol: MaybeNum,
+  method: z.nullable(z.enum(["before_and_after", "two_after"])),
+  refused: z.nullable(z.string()),
+  expiries: z._default(z.array(z.string()), []),
+});
+export type MacroEventMove = z.infer<typeof MacroEventMoveSchema>;
+
+export const MacroMovesSchema = z.object({
+  symbol: z.string(),
+  quoted_at: z.string(),
+  spot: MaybeNum,
+  events: z.array(MacroEventMoveSchema),
+  calendar_through: z.string(),
+  unavailable: z._default(z.nullable(z.string()), null),
+});
+export type MacroMoves = z.infer<typeof MacroMovesSchema>;
+

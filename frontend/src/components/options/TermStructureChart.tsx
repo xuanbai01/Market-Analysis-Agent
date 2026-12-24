@@ -1,7 +1,9 @@
 /**
  * TermStructureChart — at-the-money IV by days to expiry (square-root
  * scale), with 20-session realized volatility as a reference line on the
- * same axis. Expiries that include the next report are hollow.
+ * same axis. Expiries that include the next report are hollow. For SPY and
+ * QQQ, Cboe's constant-maturity indexes (VIX9D … VIX6M, VXN) sit beside the
+ * expiries as diamonds on a dashed line (ADR 0008, amended 2026-12-23).
  */
 import { useState } from "react";
 
@@ -9,6 +11,7 @@ import type { ExpirySummary } from "../../lib/options-schemas";
 import { niceTicks } from "../MultiLine";
 import { AxisText, COLOR, FONT, PAD, Tooltip, YGrid, linear, pct, shortDate, sqrtDays, useChartWidth, dayTicks, hitBands } from "./chart-kit";
 import { drawsTerm } from "./draws";
+import type { VolCurve } from "../../lib/macro-text";
 import { SCROLL_FOCUS, scrollRegion } from "../../lib/scroll-region";
 
 const HEIGHT = 240;
@@ -17,16 +20,17 @@ const HEIGHT = 240;
 const RV_LABEL_W = 110;
 const RIGHT_ROOM = 60;
 
-export function TermStructureChart({ expiries, rv20 }: { expiries: ExpirySummary[]; rv20: number | null }) {
+export function TermStructureChart({ expiries, rv20, reference = null }: { expiries: ExpirySummary[]; rv20: number | null; reference?: VolCurve | null }) {
   const [ref, W] = useChartWidth();
   const [hover, setHover] = useState<number | null>(null);
   if (!drawsTerm(expiries)) return null;
   const points = [...expiries].sort((a, b) => a.days - b.days);
 
+  const refs = (reference?.points ?? []).filter((r) => r.days <= points[points.length - 1].days);
   const maxDays = points[points.length - 1].days;
   const dataRight = W - PAD.right - (rv20 === null ? RIGHT_ROOM : RV_LABEL_W);
   const x = sqrtDays(maxDays, PAD.left, dataRight);
-  const values = [...points.map((p) => p.atm_iv), ...(rv20 === null ? [] : [rv20])];
+  const values = [...points.map((p) => p.atm_iv), ...(rv20 === null ? [] : [rv20]), ...refs.map((r) => r.iv)];
   const ticks = niceTicks(Math.min(...values) * 0.9, Math.max(...values) * 1.05);
   const y = linear(ticks[0], ticks[ticks.length - 1], HEIGHT - PAD.bottom, PAD.top);
   const line = points.map((p, i) => `${i ? "L" : "M"}${x(p.days)},${y(p.atm_iv)}`).join(" ");
@@ -57,6 +61,20 @@ export function TermStructureChart({ expiries, rv20 }: { expiries: ExpirySummary
             </text>
           </g>
         )}
+        {refs.length > 1 && (
+          <path
+            d={refs.map((r, i) => `${i ? "L" : "M"}${x(r.days)},${y(r.iv)}`).join(" ")}
+            fill="none"
+            stroke={COLOR.axis}
+            strokeDasharray="2 3"
+          />
+        )}
+        {refs.map((r) => (
+          <g key={r.label} data-testid="options-term-reference">
+            <title>{`${r.label} ${pct(r.iv)}`}</title>
+            <rect x={x(r.days) - 4} y={y(r.iv) - 4} width={8} height={8} transform={`rotate(45 ${x(r.days)} ${y(r.iv)})`} fill={COLOR.surface} stroke={COLOR.axis} strokeWidth={1.5} />
+          </g>
+        ))}
         <path d={line} fill="none" stroke={COLOR.band} strokeWidth={2} />
         {points.map((p, i) => (
           <circle
@@ -86,6 +104,11 @@ export function TermStructureChart({ expiries, rv20 }: { expiries: ExpirySummary
       </svg>
       {hasEarnings && (
         <p className="mt-1 text-caption text-strata-muted">Hollow: the expiry includes the next earnings report.</p>
+      )}
+      {refs.length > 0 && reference && (
+        <p className="mt-1 text-caption text-strata-muted">
+          Diamonds: Cboe&rsquo;s {refs.length > 1 ? `${refs.slice(0, -1).map((r) => r.label).join(", ")} and ${refs[refs.length - 1].label}` : refs[0].label}, from {reference.tracks} options, each at its constant maturity.
+        </p>
       )}
       {shown && hover !== null && (
         <Tooltip testId="options-term-tooltip" left={x(shown.days)} width={W}>

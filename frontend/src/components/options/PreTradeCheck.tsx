@@ -7,10 +7,12 @@
  *
  * Reads the five years of closes the positions page reads, and a fund's
  * macro moves under the Macro events panel's own query, so the check adds
- * no options lookup. Sentences in code (`lib/pretrade.ts`); none says what
+ * no options lookup. With the owner key, the owner's fees and record
+ * (`PreTradeOwner`). Sentences in code (`lib/pretrade.ts`); none says what
  * to do.
  */
-import { useQuery } from "@tanstack/react-query";
+import { useQueryClient, useQuery } from "@tanstack/react-query";
+import { type ReactNode, useEffect } from "react";
 
 import { fetchMarketPrices } from "../../lib/api";
 import { weekdayLabel } from "../../lib/macro-text";
@@ -21,8 +23,10 @@ import { sessionsUntil } from "../../lib/positions-math";
 import { historySentence } from "../../lib/positions-text";
 import { macroBefore, macroNote, pastMovesFor, reportSentence } from "../../lib/pretrade";
 import { useMacroMoves } from "../../lib/use-macro-moves";
+import { useOwnerKey } from "../../lib/owner";
 import { OddsPanel } from "../positions/PositionGlance";
 import { SentenceText } from "./chart-kit";
+import { PreTradeOwner } from "./PreTradeOwner";
 import { useSignOutOn401 } from "./useSignOutOn401";
 
 const AN_HOUR = 60 * 60_000;
@@ -55,6 +59,8 @@ interface BodyProps {
   closes: readonly number[] | null;
   pricesFailed: boolean;
   scheduled: Scheduled;
+  /** The owner's side, under the rest, when there's an owner key. */
+  owner?: ReactNode;
 }
 
 /** Why there's no past-moves figure. */
@@ -65,7 +71,7 @@ function historyGap(closes: readonly number[] | null, failed: boolean, spot: num
   return "too little price history to count";
 }
 
-export function PreTradeBody({ symbol, expiry, analysis, basis, spot, sessions, closes, pricesFailed, scheduled }: BodyProps) {
+export function PreTradeBody({ symbol, expiry, analysis, basis, spot, sessions, closes, pricesFailed, scheduled, owner }: BodyProps) {
   const history = spot !== null && closes !== null ? pastMovesFor(analysis.priced, closes, sessions, spot) : null;
   const sentence = history ? historySentence(symbol, history, sessions) : null;
   return (
@@ -97,6 +103,7 @@ export function PreTradeBody({ symbol, expiry, analysis, basis, spot, sessions, 
           )}
         </div>
       </div>
+      {owner}
     </section>
   );
 }
@@ -155,6 +162,11 @@ export function PreTradeCheck({ context, expiry, analysis, basis }: { context: P
   });
   const macro = useMacroMoves(symbol, true, earnings === null);
   useSignOutOn401(prices.error);
+  const ownerKey = useOwnerKey();
+  const queryClient = useQueryClient();
+  useEffect(() => {
+    if (!ownerKey) queryClient.removeQueries({ queryKey: ["owner-trades"] }); // the owner's trades go with the key
+  }, [ownerKey, queryClient]);
   const closes = prices.data ? prices.data.prices.map((p) => p.close) : null;
   const scheduled: Scheduled =
     earnings !== null ? { kind: "report", earnings } : { kind: "macro", moves: macro.data ?? null, failed: macro.isError };
@@ -169,6 +181,7 @@ export function PreTradeCheck({ context, expiry, analysis, basis }: { context: P
       closes={closes}
       pricesFailed={prices.isError}
       scheduled={scheduled}
+      owner={ownerKey ? <PreTradeOwner ownerKey={ownerKey} symbol={symbol} analysis={analysis} /> : null}
     />
   );
 }

@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -8,6 +8,9 @@ import { listRecent } from "../../lib/recent";
 import * as api from "../../lib/api";
 import { fetchOptionsMacro, fetchOptionsReport } from "../../lib/options-api";
 import { OptionsReportSchema } from "../../lib/options-schemas";
+import { clearOwnerKey, getOwnerKey, setOwnerKey } from "../../lib/owner";
+import { fetchOwnerTrades } from "../../lib/owner-api";
+import { OwnerTradesSchema } from "../../lib/owner-schemas";
 import { RAW_NO_OPTIONS_REPORT, RAW_OPTIONS_REPORT } from "./fixture";
 import OptionsPage from "./OptionsPage";
 
@@ -19,10 +22,29 @@ vi.mock("../../lib/options-api", () => ({
   fetchOptionsMacro: vi.fn(),
 }));
 
-const REPORT = OptionsReportSchema.parse(RAW_OPTIONS_REPORT);
+// The owner's reads: the IV history stays on its way; the trades are each test's.
+vi.mock("../../lib/owner-api", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../lib/owner-api")>()),
+  fetchIvHistory: vi.fn(() => new Promise(() => {})),
+  fetchOwnerTrades: vi.fn(),
+}));
 
-function renderPage(path = "/options/nvda") {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+const REPORT = OptionsReportSchema.parse(RAW_OPTIONS_REPORT);
+const OWNER_KEY = "k".repeat(40);
+const MY_TRADES = OwnerTradesSchema.parse({
+  synced: true,
+  trades: [
+    { id: 1, account: 1, date: "2026-11-02", type: "Trade", action: "Buy to Open", instrument_type: "Equity Option", quantity: 2, fees: 2.28 },
+    { id: 2, account: 1, date: "2026-11-20", type: "Trade", action: "Sell to Close", instrument_type: "Equity Option", quantity: 2, fees: 0.28 },
+  ],
+  journal: {
+    positions: [
+      { id: "1", account: 1, underlying: "NVDA", structure: "long call", legs: [], status: "closed", realized: 120, closed_at: "2026-11-20T15:00:00+00:00" },
+    ],
+  },
+});
+
+function renderPage(path = "/options/nvda", client = new QueryClient({ defaultOptions: { queries: { retry: false } } })) {
   return render(
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[path]}>
@@ -56,6 +78,8 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  clearOwnerKey();
+  vi.mocked(fetchOwnerTrades).mockReset();
   vi.mocked(fetchOptionsReport).mockReset();
   vi.mocked(fetchOptionsMacro).mockReset();
   vi.restoreAllMocks();
@@ -109,6 +133,47 @@ describe("OptionsPage", () => {
     // Quoted at the close on Fri Nov 13: 19 sessions to Dec 11's close, Thanksgiving out.
     expect(await within(check).findByTestId("pretrade-history")).toHaveTextContent("NVDA's moves across 19 sessions");
     expect(api.fetchMarketPrices).toHaveBeenCalledWith("NVDA", "5Y");
+  });
+
+  it("adds the owner's fees and record to the check with the owner key, and reads no trades without it", async () => {
+    vi.mocked(fetchOptionsReport).mockResolvedValue(REPORT);
+    const { unmount } = renderPage();
+    await screen.findByTestId("pretrade");
+    expect(screen.queryByTestId("pretrade-owner")).toBeNull();
+    expect(fetchOwnerTrades).not.toHaveBeenCalled();
+    unmount();
+    setOwnerKey(OWNER_KEY);
+    vi.mocked(fetchOwnerTrades).mockResolvedValue(MY_TRADES);
+    renderPage();
+    // The builder starts on a long call: one leg, no cap on the profit.
+    expect(await screen.findByTestId("pretrade-fees")).toHaveTextContent(
+      "About $1.28 to open and close this leg at your average per contract; the most it can make has no limit.",
+    );
+    expect(screen.getAllByTestId("pretrade-record-row")[0]).toHaveTextContent("Long call1 closed, 100% won, +$120 (few to go by)");
+    expect(fetchOwnerTrades).toHaveBeenCalledWith(OWNER_KEY);
+  });
+
+  it("drops the owner's trades from memory when the key goes", async () => {
+    setOwnerKey(OWNER_KEY);
+    vi.mocked(fetchOptionsReport).mockResolvedValue(REPORT);
+    vi.mocked(fetchOwnerTrades).mockResolvedValue(MY_TRADES);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    renderPage("/options/nvda", client);
+    await screen.findByTestId("pretrade-fees");
+    expect(client.getQueryData(["owner-trades"])).toBeDefined();
+    act(() => clearOwnerKey()); // a sign-out, or a key refused by another owner panel
+    await vi.waitFor(() => expect(client.getQueryCache().find({ queryKey: ["owner-trades"] })).toBeUndefined());
+    expect(screen.queryByTestId("pretrade-owner")).toBeNull();
+  });
+
+  it("forgets an owner key the trades route refuses", async () => {
+    setOwnerKey(OWNER_KEY);
+    vi.mocked(fetchOptionsReport).mockResolvedValue(REPORT);
+    vi.mocked(fetchOwnerTrades).mockRejectedValue(new ApiError({ status: 403, title: "Forbidden" }));
+    renderPage();
+    await screen.findByTestId("pretrade");
+    await vi.waitFor(() => expect(getOwnerKey()).toBeNull());
+    expect(screen.queryByTestId("pretrade-owner")).toBeNull();
   });
 
   it("reads a fund's macro moves once, for its panel and its strategy's check", async () => {

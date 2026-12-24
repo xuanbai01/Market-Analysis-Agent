@@ -73,7 +73,7 @@ function errorText(error: unknown): string {
 function Chart({ history, range, onRange }: { history: IvHistory; range: IvRange; onRange: (r: IvRange) => void }) {
   const shown = inRange(history.points, range);
   const series = [
-    { label: "IV", color: COLOR.band, history: shown.flatMap((p) => (p.iv === null ? [] : [{ period: p.date, value: p.iv }])) },
+    { label: "IV (tastytrade)", color: COLOR.band, history: shown.flatMap((p) => (p.iv === null ? [] : [{ period: p.date, value: p.iv }])) },
     {
       label: "RV20",
       color: COLOR.neutral,
@@ -108,6 +108,11 @@ function Chart({ history, range, onRange }: { history: IvHistory; range: IvRange
       <p data-testid="options-iv-history-source" className="mt-2 text-caption text-strata-muted">
         Live · tastytrade · read {new Date(history.as_of).toLocaleTimeString()} · shown to you only, never stored
         {!history.complete && " · tastytrade sent less history than asked"}
+      </p>
+      <p data-testid="options-iv-history-measure" className="mt-1 text-caption text-strata-muted">
+        tastytrade&rsquo;s IV figures are its own measure, which it doesn&rsquo;t document. They run a few points above the
+        at-the-money IV30 elsewhere on this page (2 to 10 points for SPY, QQQ and NVDA when checked on Dec 24, 2026), so set
+        them against each other, not against our IV30.
       </p>
     </div>
   );

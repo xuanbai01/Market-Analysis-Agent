@@ -118,6 +118,7 @@ def run(monkeypatch: pytest.MonkeyPatch) -> list[str]:
         (side, float(k)): (1.20, 1.50) for k in range(590, 616) for side in ("call", "put")
     })
     monkeypatch.setattr(probe, "_our_iv30", fake_iv30)
+    monkeypatch.setattr(probe.options_chain, "risk_free_rate", lambda: (0.04, False))
     monkeypatch.setattr(tt, "grant_scopes", fake_grant)
     monkeypatch.setattr(probe, "_now", lambda: NOW)
     lines: list[str] = []
@@ -138,7 +139,12 @@ async def test_the_report_answers_the_open_questions(run: list[str]) -> None:
     assert "median 2.5 s" in report
     assert "inside Yahoo's (15-minute-old) bid–ask: 10 of 10" in report
     assert "option IVs read as fractions (over 0, under 3): yes, 10 of 10 sent" in report
-    assert "IV30 within 2 points of our latest snapshot: yes" in report
+    # tastytrade's IV30 is its own measure; the like-for-like check is at the money.
+    assert "IV30 (tastytrade's own measure, not at the money) within 2 points of our at-the-money IV30: yes" in report
+    assert "at the money, the strike nearest the price: tastytrade's own call and put IVs within 1 point of each other: yes" in report
+    # The fake's 31% IVs against the ~2% its tiny mids imply: no.
+    assert "tastytrade's own IV (its call and put averaged) within 1 point of ours from its quotes: no" in report
+    assert "ours from its quotes within 1 point of ours from Yahoo's: yes" in report
     assert "SPY daily from 1990-01-01: 3 candles" in report
     assert "a near-money SPY call, daily, a year asked: 3 candles" in report
     assert "with IV 3/3" in report
@@ -181,6 +187,24 @@ def test_nearest_expiry_and_near_money() -> None:
     assert probe.nearest_expiry([], today) is None
     strikes = [{"strike-price": str(k)} for k in (590, 595, 600, 605, 610)]
     assert [s["strike-price"] for s in probe.near_money(strikes, 601.0, 3)] == ["600", "605", "595"]
+
+
+def test_at_the_money_ivs_come_through_the_parity_forward() -> None:
+    import math
+
+    from app.services import options_math as om
+
+    years, rate = 30 / 365, 0.04
+    discount = math.exp(-rate * years)
+    forward, strike, vol = 101.0, 100.0, 0.2  # a forward off the strike: the parity forward finds it
+    call = om.black76(forward, strike, years, vol, discount, call=True)
+    put = om.black76(forward, strike, years, vol, discount, call=False)
+    ivs = probe.atm_ivs(call, put, strike, years, discount)
+    assert ivs[0] == pytest.approx(vol, abs=1e-6) and ivs[1] == pytest.approx(vol, abs=1e-6)
+    assert probe.atm_ivs(None, put, strike, years, discount) == (None, None)
+    assert probe.within_points(0.201, 0.195, 1.0) is True
+    assert probe.within_points(0.22, 0.20, 1.0) is False
+    assert probe.within_points(None, 0.20, 1.0) is None
 
 
 def test_the_checks_answer_yes_no_or_cant_tell() -> None:

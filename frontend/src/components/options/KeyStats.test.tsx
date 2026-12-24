@@ -41,6 +41,7 @@ describe("KeyStats", () => {
     render(<KeyStats report={report()} />);
     const iv = group("Implied volatility");
     expect(iv.getByTestId("key-iv30")).toHaveTextContent("59.5%");
+    expect(iv.getByTestId("key-iv30")).toHaveTextContent("IV30, at the money"); // ours, not tastytrade's own measure
     expect(iv.getByTestId("key-hv")).toHaveTextContent("57.0% / ");
     // The fixture carries 20 sessions' IV30 (the server sends the last 252), all in the last year.
     expect(iv.getByRole("img", { name: /^IV30 over the 20 sessions stored since Sep 20: \d+\.\d% to \d+\.\d%, now 59\.5%$/ })).toBeInTheDocument();

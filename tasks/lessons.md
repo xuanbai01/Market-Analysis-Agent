@@ -212,3 +212,14 @@ Each entry has three parts:
 **Context:** The options page pass (#171). The browser tests' "nothing wider than a phone" check compared `scrollWidth` with `window.innerWidth`.
 **Mistake:** under phone emulation Chrome zooms out to fit a page that overflows, and `innerWidth` grows with it. The check had compared the page's width with itself since #165, and passed on the options page (459 px on a 412 px phone) and the journal (601 px, from a screen-reader label positioned outside its scroll box).
 **Rule:** compare against what can't move with the thing measured: `document.documentElement.clientWidth` for the layout width. Watch a new check fail on a page known to be wrong before trusting it to pass; the contrast and size checks were each run against an old colour or size first, the width check never was.
+
+
+### A broker's "IV30" is not ours until it's shown to be the same measure
+
+**Date:** 2026-12-24
+**Context:** the probe's check "tastytrade's IV30 within 2 points of our latest snapshot" said no for NVDA, QQQ and SPY.
+**Mistake:** the check, the owner's checklist and two pages treated tastytrade's IV30 and IV index as the same figure as our at-the-money IV30. They aren't: tastytrade's ran 2 to 10 points higher, above Cboe's VIX for SPY, while one contract's IV from tastytrade's own quotes matched ours within half a point.
+**Rule:**
+- Compare IVs like with like: one contract, or the at-the-money pair, priced from both sources' quotes. A vendor's summary IV (IV30, an IV index, a per-expiry IV) is another measure until its docs or a contract-level check say otherwise.
+- A check that fails across the board points at the check first. Rule out the cheap causes (stale data, units, the session) before suspecting the math.
+- Where a page shows a vendor's figure beside ours, the label says whose it is and how they differ.

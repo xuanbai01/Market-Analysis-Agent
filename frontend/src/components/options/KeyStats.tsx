@@ -91,7 +91,7 @@ function IvGroup({ report }: { report: OptionsReport }) {
   const span = range && (spansYear(points) ? "IV30 over the past 52 weeks" : `IV30 over the ${range.sessions} sessions stored since ${dateLabel(range.since)}`);
   return (
     <Group title="Implied volatility">
-      <Row testId="key-iv30" label="IV30" value={report.iv30 === null ? "—" : pct(report.iv30)} note={report.iv30_extrapolated ? "extrapolated" : null} />
+      <Row testId="key-iv30" label="IV30, at the money" value={report.iv30 === null ? "—" : pct(report.iv30)} note={report.iv30_extrapolated ? "extrapolated" : null} />
       <Row
         testId="key-hv"
         label="HV20 / HV60"

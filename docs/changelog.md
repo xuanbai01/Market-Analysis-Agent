@@ -1010,3 +1010,20 @@ Per-PR task checklists for Phases 1–5 are in [tasks/archive-phases-1-5.md](../
     - a leg with no strike is named, not moved to the lowest listed one;
     - from its second full review: each strike is asked for once, and a position with more than 8 is told the route takes at most 8, not that tastytrade couldn't be read; the breakevens say "none without a mid" when there's no mid to count from; the figure per day says credit or debit; a leg with nothing held isn't rolled.
   - **Checked:** frontend 1344 tests (19 more), the positions page's browser runs at both sizes, now opening the roll, and both by eye. The positions chunk is 11.3 KB (2.5 more); the main chunk unchanged.
+- **IV, like with like (2026-12-24, `fix/iv-like-for-like`):** the probe found tastytrade's IV30 more than 2 points from ours for NVDA, QQQ and SPY.
+  - **What it was:**
+    - **Not ours:** the snapshots were fresh, and one contract's IV worked out from tastytrade's own bid and ask matched ours from Yahoo's within half a point, our call and put agreeing.
+    - **tastytrade's own measure:** its IV30, IV index and per-expiry IVs ran 2 to 10 points above our at-the-money IVs, its IV30 above Cboe's VIX and VXN. Its docs don't define them.
+    - **Its per-option IVs too:** they split around ours, the call higher and the put lower by the same amount, as another forward would.
+  - **The probe** checks at the money, like for like:
+    - one strike's call and put, ours from tastytrade's quotes through their parity forward, against tastytrade's own IVs (averaged) and against ours from Yahoo's;
+    - tastytrade's call and put IVs against each other.
+
+    The IV30 line now says it compares tastytrade's own measure with our at-the-money IV30.
+  - **The pages say whose IV is whose:**
+    - the key stats' "IV30, at the money";
+    - the IV history panel's "IV (tastytrade)", with a line that tastytrade's figures are its own measure and run a few points higher;
+    - the Today watchlist's note that its IV30 is tastytrade's;
+    - the glossary.
+  - **The owner's IV30 check** (tasks/owner-todo.md §4) now compares the at-the-money call and put averaged, not tastytrade's IV30.
+  - **Checked:** backend 2679 tests (1 more), frontend 1344, the options and Today browser runs at both sizes.

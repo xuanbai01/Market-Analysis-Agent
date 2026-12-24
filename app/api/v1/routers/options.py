@@ -14,6 +14,7 @@ from app.api.v1.dependencies import (
 from app.core.auth import require_shared_secret
 from app.schemas.options import (
     ExpiryChain,
+    MacroMoves,
     OpenInterestByStrike,
     OptionsRead,
     OptionsReport,
@@ -21,6 +22,7 @@ from app.schemas.options import (
     SnapshotRun,
 )
 from app.services.options_chain import SymbolNotFound
+from app.services.options_macro import get_macro, has_macro
 from app.services.options_open_interest import NotStored, open_interest
 from app.services.options_read import NothingToRead, ReadUnavailable, get_read, has_read
 from app.services.options_report import (
@@ -83,6 +85,25 @@ async def options_chain(
         raise HTTPException(status_code=404, detail=f"No usable quotes for {symbol} expiring {expiry}.") from exc
     except Exception as exc:
         logger.exception("options chain for %s %s failed", symbol, expiry)
+        raise HTTPException(status_code=503, detail=_UNAVAILABLE) from exc
+
+
+@router.get("/options/{symbol}/macro", response_model=MacroMoves)
+async def options_macro(
+    request: Request, symbol: Symbol, track: Track = True, session: AsyncSession = Depends(get_session)
+) -> MacroMoves:
+    """CPI, the jobs report and the FOMC's decisions in the next 60 days, and
+    the move the options price over each (ADR 0008, amended 2026-12-23). A
+    read that fetches the events' expiries counts as a lookup."""
+    symbol = symbol.upper()
+    if not has_macro(symbol):
+        await enforce_options_rate_limit(request)
+    try:
+        return await get_macro(session, symbol, track=track)
+    except SymbolNotFound as exc:
+        raise HTTPException(status_code=404, detail=f"No such symbol: {symbol}.") from exc
+    except Exception as exc:
+        logger.exception("options macro for %s failed", symbol)
         raise HTTPException(status_code=503, detail=_UNAVAILABLE) from exc
 
 

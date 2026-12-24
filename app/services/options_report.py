@@ -19,6 +19,7 @@ import asyncio
 import logging
 import time
 from collections import OrderedDict
+from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 from datetime import UTC, date, datetime
 from typing import Any, Literal, TypedDict
@@ -378,3 +379,56 @@ async def get_chain(
                     raise NoUsableQuotes(expiry)
                 s = await options_chain.on_options_thread(_fetch_expiry, symbol, expiry, built)
     return await options_chain.on_options_thread(oa.expiry_chain, built.fetched.chains[expiry], s, built.fetched.spot)
+
+
+@dataclass(frozen=True)
+class ChainRead:
+    """The cached build's smiles, with any picked expiries it lacked read in."""
+
+    quoted_at: datetime
+    spot: float | None
+    listed: tuple[date, ...]
+    smiles: dict[date, Smile]
+
+
+Pick = Callable[[tuple[date, ...], datetime], set[date]]
+
+
+def _unread(built: _Built, wanted: set[date]) -> list[date]:
+    """The picked expiries the build hasn't read: an expiry it read with
+    nothing to price isn't asked again."""
+    chains = built.fetched.chains if built.fetched else {}
+    return sorted(d for d in wanted if d not in built.smiles and d not in built.unusable and d not in chains)
+
+
+def has_expiries(symbol: str, pick: Pick) -> bool:
+    """Whether ``smiles_with`` can answer without asking Yahoo."""
+    entry = _fresh(symbol)
+    if entry is None:
+        return False
+    fetched = entry.built.fetched
+    return fetched is None or not _unread(entry.built, pick(fetched.expiries, entry.built.parts["quoted_at"]))
+
+
+async def smiles_with(
+    session: AsyncSession, symbol: str, pick: Pick, *, now: datetime | None = None, track: bool = True
+) -> ChainRead:
+    """The report's build, with the expiries ``pick`` chooses from the
+    listed ones read into it (kept with it, as ``/chain/{expiry}``'s are).
+    One that has nothing to price is left out."""
+    await get_report(session, symbol, now=now, track=track)
+    built = _cache[symbol].built
+    quoted_at = built.parts["quoted_at"]
+    if built.fetched is None:
+        return ChainRead(quoted_at=quoted_at, spot=None, listed=(), smiles={})
+    unread = _unread(built, pick(built.fetched.expiries, quoted_at))
+    if unread:
+        async with _locks.setdefault(symbol, asyncio.Lock()):  # one fetch per new expiry
+            for expiry in _unread(built, set(unread)):
+                try:
+                    await options_chain.on_options_thread(_fetch_expiry, symbol, expiry, built)
+                except NoUsableQuotes:
+                    continue  # kept as unusable by _fetch_expiry
+    spot = built.fetched.spot if built.fetched.spot > 0 else None
+    return ChainRead(quoted_at=quoted_at, spot=spot, listed=built.fetched.expiries, smiles=dict(built.smiles))
+

@@ -1,5 +1,7 @@
 # Owner to-do: positions page and trade copy
 
+**Where things stand (2026-12-24):** everything you had to set up is done. tastytrade access was renewed today (§4). What's left is checking the live pages against tastytrade's own app (§2, §4, §7), the second PC (§1–2), a password-manager entry for the new tastytrade values (§4), and the weekly backup (§6).
+
 ## 0. The IV snapshot's Fly trigger (after the `fix/snapshot-trigger` PR is merged and deployed)
 
 GitHub ran the snapshot hours late and 9 sessions were lost; a small Fly machine triggers it now. Either do it yourself, or run `fly auth login` and ask Claude to run the steps (the shared secret in step 2 stays yours to paste).
@@ -36,7 +38,14 @@ The owner pages answer 404 until this is set.
 - [ ] **Try the Live switch** on an options page's expiry and compare its bids and asks with tastytrade's app.
 - [ ] **Look at the IV history panel** on an options page (with the owner key): IV and RV20 over a year, three years or all, from your tastytrade account.
 - [ ] **Read every expiry** on an options page (the button in "Every expiry · tastytrade live"), and compare a few open interest figures with tastytrade's app.
-- [x] **Leave the probe to Claude.** *(done 2026-11-16, 10:04 ET: the quotes are real-time, about a second old, and the IVs come as fractions; tasks/todo.md has the rest)* During the session it reads real-time quote ages, and whether tastytrade's IVs come as fractions. You don't need to do anything for it.
+- [x] **Leave the probe to Claude.** *(done 2026-11-16, 10:04 ET: the quotes are real-time, about a second old, and the IVs come as fractions; tasks/todo.md has the rest. Run again 2026-12-24, 01:54 ET, after the grant was renewed: below.)* During the session it reads real-time quote ages, and whether tastytrade's IVs come as fractions. You don't need to do anything for it.
+- [x] **Renew the tastytrade grant.** *(done 2026-12-24)* After a restart at 06:37 UTC, tastytrade refused the server's sign-in (a 400), so `/positions` and the other owner panels answered 503. The first new grant didn't work: the client secret was regenerated after it, and regenerating cancels every grant. Redone in order (regenerate the secret, delete the old grants, create a grant, import all three values), the server signed in again at 06:53 UTC. The probe then showed:
+  - the grant is read-only: `read` and the account's owner scope, no `trade`;
+  - quotes, the SPY chain, market metrics, candles back to 1995, and open interest and Greeks all come back;
+  - your account, as counts: 1 account, 137 transactions since 2025-11, 2 open positions;
+  - **but tastytrade's IV30 isn't within 2 points of our latest snapshot for NVDA, QQQ or SPY.** Claude looks into why before you compare IV30 by hand (tasks/todo.md, "Open after ADR 0010").
+- [ ] **Save the new client secret and refresh token in your password manager.** tastytrade shows each only once; a lost one means a new grant. To renew again: regenerate the secret first, then create the grant ([docs/deployment.md §9](../docs/deployment.md)).
+- [ ] **Avoid repeated refused sign-ins.** If tastytrade refuses the server again, keep `/positions` closed until the grant is fixed: enough refused sign-ins block the server's address for about 8 hours. Your own tastytrade login is never affected.
 
 ## 5. The public repo's settings (any time; the 2026-12-19 plan, step 5)
 
@@ -59,4 +68,15 @@ The repo is public. Each item is a few clicks, or say the word and Claude runs i
 
 The daily IV snapshots can't be fetched again, and Neon's free plan restores only its last 6 hours. The file holds the tickers you viewed, so keep it on your PC.
 
+- [ ] **Next copy due 2026-12-29.** Same command as below; the file also holds open interest by strike since 2026-12-23.
 - [x] **Take the first copy** *(taken 2026-12-22 by Claude: 143 rows, 71 snapshots and 72 totals, complete, in your Documents folder)* (PowerShell, from the repo), then once a week: `cmd /c "fly ssh console -C ""python -m app.services.snapshot_backup export"" > iv-history.jsonl"`. docs/deployment.md ("Back up the IV history") has the restore.
+
+## 7. Check what shipped on 2026-12-23 and 24 (during a session)
+
+Each of these compares a figure with tastytrade's own app. Claude can't see your values. A figure that's off comes back as a bug report: the ticker, the figure, and roughly how far off it is.
+
+- [ ] **Today's watchlist screener:** for two starred tickers, its IV rank and percentile against tastytrade's.
+- [ ] **The pre-trade check's fees** (under the strategy builder, with the owner key): the estimate to open and close against the fees tastytrade charged on a recent fill of the same kind.
+- [ ] **The pre-trade check's record:** the rows for a structure and ticker you've traded against the Journal tab's "What works" grouped the same way. They share the same code, so they should match exactly.
+- [ ] **"Worth a look" on `/positions`:** does it flag what you'd expect (a short strike near the money, a report before the expiry), and nothing you wouldn't?
+- [ ] **The roll panel:** open "Roll this position" on a holding and compare its credit or debit, at mid and at the natural price, with tastytrade's roll ticket for the same expiry and strikes.

@@ -441,3 +441,80 @@ async def test_a_symbol_with_no_options_reads_no_smiles(world: Any) -> None:
     read = await orp.smiles_with(None, "BRK-A", lambda _l, _q: set(), now=NOW)  # type: ignore[arg-type]
     assert read.smiles == {} and read.listed == () and read.spot is None
     assert orp.has_expiries("BRK-A", lambda _l, _q: {EXP_20})
+
+
+# ── from the macro route's security review ──────────────────────────────
+
+
+class _Session:
+    """Records when the request's database session was let go."""
+
+    def __init__(self, events: list[str]) -> None:
+        self.events = events
+
+    async def close(self) -> None:
+        self.events.append("close")
+
+
+async def test_no_database_connection_is_held_while_expiries_are_fetched(world: Any) -> None:
+    yahoo, _store, _clock = world
+    events: list[str] = []
+    original = yahoo.fetch_expiry
+
+    def fetch_expiry(symbol: str, expiry: date, **kw: Any) -> Any:
+        events.append("fetch")
+        return original(symbol, expiry, **kw)
+
+    yahoo.fetch_expiry = fetch_expiry
+    orp.options_chain.fetch_expiry = fetch_expiry  # type: ignore[assignment]  # the fixture's patch, reapplied
+    yahoo.skip = {EXP_48}
+    await _report()
+    yahoo.skip = set()
+    await orp.smiles_with(_Session(events), "TEST", lambda _l, _q: {EXP_48}, now=NOW)  # type: ignore[arg-type]
+    assert events == ["close", "fetch"]
+    events.clear()
+    await orp.get_chain(_Session(events), "TEST", EXP_20, now=NOW)  # type: ignore[arg-type]
+    assert events[0] == "close"
+
+
+async def test_a_pick_reads_only_listed_expiries_and_at_most_twelve(world: Any) -> None:
+    yahoo, _store, _clock = world
+    await _report()
+    unlisted = {date(2026, 12, 1) + timedelta(days=i) for i in range(30)}
+    read = await orp.smiles_with(None, "TEST", lambda _l, _q: unlisted, now=NOW)  # type: ignore[arg-type]
+    assert yahoo.alone == [] and set(read.smiles) <= set(yahoo.listed)
+    assert orp.MAX_PICKED == 12
+
+
+async def test_a_failed_fetch_answers_from_what_s_read_and_waits_before_asking_again(world: Any) -> None:
+    yahoo, _store, clock = world
+    yahoo.skip = {EXP_48}
+    await _report()
+    yahoo.skip = set()
+    yahoo.broken = True
+    pick = lambda _l, _q: {EXP_48}  # noqa: E731
+    read = await orp.smiles_with(None, "TEST", pick, now=NOW)  # type: ignore[arg-type]
+    assert EXP_48 not in read.smiles and EXP_20 in read.smiles  # what it had, not a 503
+    assert orp.has_expiries("TEST", pick)  # no fetch while it waits: free
+    yahoo.broken = False
+    asked = len(yahoo.alone)
+    await orp.smiles_with(None, "TEST", pick, now=NOW)  # type: ignore[arg-type]
+    assert len(yahoo.alone) == asked  # not asked again yet
+    clock[0] += orp.RETRY_AFTER_FAILURE_SECONDS + 1
+    assert not orp.has_expiries("TEST", pick)
+    await orp.smiles_with(None, "TEST", pick, now=NOW)  # type: ignore[arg-type]
+    assert EXP_48 in (await orp.smiles_with(None, "TEST", pick, now=NOW)).smiles  # type: ignore[arg-type]
+
+
+async def test_a_build_from_an_earlier_session_takes_no_new_quotes(world: Any) -> None:
+    """Served stale after a failed rebuild, the build's quote time is the
+    session before: quotes fetched today would be priced a session wrong."""
+    yahoo, _store, clock = world
+    yahoo.skip = {EXP_48}
+    await _report()  # Friday's close
+    yahoo.skip = set()
+    monday = datetime(2026, 11, 16, 18, tzinfo=UTC)
+    pick = lambda _l, _q: {EXP_48}  # noqa: E731
+    read = await orp.smiles_with(None, "TEST", pick, now=monday)  # type: ignore[arg-type]
+    assert EXP_48 not in read.smiles and yahoo.alone == []
+    assert orp.has_expiries("TEST", pick, now=monday)

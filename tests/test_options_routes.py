@@ -294,12 +294,28 @@ async def test_macro_errors(setup: Any, error: Exception, status: int) -> None:
     assert (await client.get("/v1/options/ZZZZ/macro")).status_code == status
 
 
-async def test_macro_reads_that_fetch_count_against_the_limit(setup: Any) -> None:
-    """A read that fetches the events' expiries is a lookup; one the build
-    already answers is free."""
+async def test_a_cold_macro_read_counts_its_build_and_its_fetches(setup: Any) -> None:
+    """A build is about a dozen Yahoo calls and the events' expiries about
+    two dozen more, so a cold read is two lookups; a build already cached,
+    one; everything cached, none (the security review)."""
     client, service = setup
+    assert (await client.get("/v1/options/T0/macro")).status_code == 200  # two of the two
+    assert (await client.get("/v1/options/T1/macro")).status_code == 429
+    service.fresh, service.macro = {"T0"}, {"T0"}
+    assert (await client.get("/v1/options/T0/macro")).status_code == 200  # free
+
+
+async def test_a_macro_read_on_a_cached_build_counts_once(setup: Any) -> None:
+    client, service = setup
+    service.fresh = {"T0", "T1", "T2"}
     statuses = [(await client.get(f"/v1/options/T{i}/macro")).status_code for i in range(3)]
     assert statuses == [200, 200, 429]
-    service.fresh, service.macro = {"T0"}, {"T0"}
-    assert (await client.get("/v1/options/T0/macro")).status_code == 200
+
+
+async def test_the_macro_route_passes_track_through(setup: Any) -> None:
+    """track=false keeps the positions page's holdings out of options_tracked."""
+    client, service = setup
+    await client.get("/v1/options/NVDA/macro?track=false")
+    await client.get("/v1/options/NVDA/macro")
+    assert service.tracks == [False, True]
 

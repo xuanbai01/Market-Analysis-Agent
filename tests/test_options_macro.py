@@ -160,3 +160,23 @@ def test_an_earlier_event_already_solved_doesn_t_stop_the_next() -> None:
     smiles = [_smile(d) for d in LISTED if d not in (date(2027, 1, 26),)]  # the decision's before is the 25th
     moves = {m.event.day: m.move for m in omac.macro_moves(smiles, QUOTED_AT, events)}
     assert moves[date(2027, 1, 27)].event_sigma == pytest.approx(SIGMA[date(2027, 1, 27)], rel=1e-9)
+
+
+def test_an_event_past_the_cap_still_stops_one_it_shares_expiries_with() -> None:
+    """The cap limits which events are solved, not which ones the check for
+    shared expiries sees: a 7th event inside the 6th's expiries would else
+    pass as part of its move (the route's security review)."""
+    solved = cal.events_between(date(2027, 1, 27), date(2027, 1, 27))  # the decision, as if 6th
+    seventh = cal.MacroEvent(date(2027, 1, 28), ("cpi",))
+    sparse = tuple(d for d in LISTED if d <= date(2027, 1, 22) or d >= date(2027, 1, 29))
+    smiles = [_smile(d, {**SIGMA, date(2027, 1, 28): 0.012}) for d in sparse]
+    alone = omac.macro_moves(smiles, QUOTED_AT, solved)
+    assert alone[0].move.refused is None  # blind to the 28th
+    seen = omac.macro_moves(smiles, QUOTED_AT, solved, others=[*solved, seventh])
+    assert seen[0].move.refused == "the listed expiries don't separate it from the CPI release on Jan 28"
+
+
+def test_the_window_s_events_beyond_the_cap_are_kept_for_the_check() -> None:
+    every = omac.in_window(datetime(2027, 4, 12, 16, tzinfo=mc.ET))
+    assert len(every) > omac.MAX_EVENTS
+    assert omac.upcoming(datetime(2027, 4, 12, 16, tzinfo=mc.ET)) == every[: omac.MAX_EVENTS]

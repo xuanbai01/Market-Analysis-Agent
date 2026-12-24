@@ -29,8 +29,13 @@ def test_the_fed_decides_on_the_meeting_s_last_day() -> None:
     assert len([d for d in cal.FOMC if d.year == 2027]) == 8
 
 
-def test_the_calendar_says_how_far_it_reaches() -> None:
-    assert cal.THROUGH == max((*cal.CPI, *cal.JOBS, *cal.FOMC))
+def test_the_calendar_says_how_far_every_list_reaches() -> None:
+    """Stated, not the latest date of any one list: a year added to one list
+    alone mustn't claim the others cover it (the security review)."""
+    assert cal.THROUGH == date(2027, 12, 31)
+    assert all(d <= cal.THROUGH for d in (*cal.CPI, *cal.JOBS, *cal.FOMC))
+    for days in (cal.CPI, cal.JOBS):
+        assert any(d.year == cal.THROUGH.year and d.month == 12 for d in days)  # BLS's December is in
 
 
 def test_events_between_come_in_order_with_their_kinds() -> None:

@@ -146,7 +146,7 @@ describe("positioning charts", () => {
     render(<OpenInterestChart chain={CHAIN} spot={162.85} />);
     const mark = screen.getByTestId("options-oi-max-pain");
     expect(mark).toHaveTextContent("max pain $167.50");
-    expect(mark.querySelector("line")?.getAttribute("stroke")).toMatch(/^#[0-9a-f]{6}$/i);
+    expect(screen.getByTestId("options-oi-max-pain-line").getAttribute("stroke")).toMatch(/^#[0-9a-f]{6}$/i);
   });
 
   it("lists each expiry read with its max pain against the price", () => {
@@ -188,12 +188,21 @@ describe("the expiry panel's positioning block", () => {
     renderSection();
     const block = screen.getByTestId("options-positioning");
     expect(within(block).getByTestId("options-top-oi-block-summary")).toHaveTextContent(/175,164 calls/);
-    expect(within(block).getByTestId("options-gex-block-stats")).toHaveTextContent("Call wall$165.00");
+    // The walls are open interest, so they sit with it, not under gamma's dealer assumption.
+    expect(within(block).getByTestId("options-top-oi-block-stats")).toHaveTextContent("Call wall$165.00");
+    expect(within(block).getByTestId("options-top-oi-block-stats")).toHaveTextContent("Put wall$160.00");
+    expect(within(block).getByTestId("options-gex-block-stats")).not.toHaveTextContent(/wall/);
     expect(within(block).getByTestId("options-gex-block-stats")).toHaveTextContent("Gamma flip$165.29");
     expect(within(block).getByTestId("options-dex-block-summary")).toHaveTextContent(/puts' delta outweighs/);
     expect(screen.getByTestId("options-positioning-assumption")).toHaveTextContent(/dealers/);
     // The open interest chart's sentence is now max pain's.
     expect(screen.getByTestId("options-oi-block-summary")).toHaveTextContent(/^Max pain is \$167\.50/);
+  });
+
+  it("marks the walls on the open interest chart, as the walls page does", () => {
+    renderSection();
+    expect(screen.getByTestId("options-oi-call-wall")).toHaveTextContent("call wall $165.00");
+    expect(screen.getByTestId("options-oi-put-wall")).toHaveTextContent("put wall $160.00");
   });
 
   it("leaves the block out for a chain cached before positioning", () => {

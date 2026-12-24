@@ -256,7 +256,7 @@ function PositioningBlock({ expiry, p, price }: { expiry: string; p: Positioning
       <div className="grid gap-6 lg:grid-cols-2">
         <ChartBlock
           title="Largest open interest"
-          info={GLOSSARY.topOpenInterest}
+          info={`${GLOSSARY.topOpenInterest} ${GLOSSARY.walls}`}
           sentence={positioningSentence(p, expiry)}
           testId="options-top-oi-block"
           stats={[
@@ -264,6 +264,8 @@ function PositioningBlock({ expiry, p, price }: { expiry: string; p: Positioning
             { label: "Puts open", value: p.put_open_interest.toLocaleString("en-US") },
             { label: "Put/call", value: p.put_call === null ? "—" : p.put_call.toFixed(2) },
             { label: "Max pain", value: maybeMoney(p.max_pain) },
+            { label: "Call wall", value: maybeMoney(p.call_wall) },
+            { label: "Put wall", value: maybeMoney(p.put_wall) },
           ]}
         >
           <TopOpenInterest expiry={expiry} top={p.top} />
@@ -276,8 +278,6 @@ function PositioningBlock({ expiry, p, price }: { expiry: string; p: Positioning
           stats={[
             { label: "Net, per 1% move", value: compactUsd(p.net_gex) },
             { label: "Calls / puts", value: `${compactUsd(p.call_gex)} / ${compactUsd(p.put_gex)}` },
-            { label: "Call wall", value: maybeMoney(p.call_wall) },
-            { label: "Put wall", value: maybeMoney(p.put_wall) },
             { label: "Gamma flip", value: maybeMoney(p.gamma_flip) },
           ]}
         >

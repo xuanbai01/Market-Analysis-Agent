@@ -102,6 +102,29 @@ def test_walls_and_totals() -> None:
     assert [(t.strike, t.side, t.open_interest) for t in p.top[:3]] == [(105.0, "call", 900), (95.0, "put", 800), (100.0, "call", 300)]
 
 
+def test_the_walls_are_a_ceiling_above_the_price_and_a_floor_below_it() -> None:
+    # The most calls sit below the price and the most puts above it, where
+    # their gamma is largest too: neither counts. The ceiling is the strike
+    # above the price with the most calls, the floor the one below it with
+    # the most puts, however far out (the walls page's definition).
+    c = chain(calls={95.0: 5000, 105.0: 300, 150.0: 900}, puts={105.0: 5000, 95.0: 300, 60.0: 900})
+    p = op.positioning(c, smile(), spot=100.0)
+    assert (p.call_wall, p.put_wall) == (150.0, 60.0)
+
+
+def test_a_tie_between_walls_goes_to_the_strike_nearer_the_price() -> None:
+    c = chain(calls={115.0: 500, 105.0: 500}, puts={85.0: 500, 95.0: 500})
+    p = op.positioning(c, smile(), spot=100.0)
+    assert (p.call_wall, p.put_wall) == (105.0, 95.0)
+
+
+@pytest.mark.parametrize("spot", [100.0, 0.0, -1.0])
+def test_a_strike_at_the_price_is_neither_wall(spot: float) -> None:
+    # Nothing above for calls, nothing below for puts, and no price at all.
+    p = op.positioning(chain(calls={100.0: 900, 90.0: 50}, puts={100.0: 900, 110.0: 50}), smile(), spot=spot)
+    assert (p.call_wall, p.put_wall) == (None, None)
+
+
 def test_the_gamma_flip_sits_between_put_and_call_open_interest() -> None:
     # Puts at 95 and calls at 105, equal size: net gamma is negative below
     # 100 and positive above, crossing near 100.
@@ -177,6 +200,15 @@ def test_across_expiries_adds_each_expiry_s_figures() -> None:
     assert [(t.strike, t.side, t.open_interest) for t in whole.top[:2]] == [(95.0, "put", 1000), (105.0, "call", 1000)]  # a tie goes by strike
     assert whole.call_wall == 105.0 and whole.put_wall == 95.0
     assert whole.max_pain is None  # a settle price is one expiry's idea, not the chain's
+
+
+def test_across_expiries_the_walls_add_up_open_interest_by_strike() -> None:
+    # 105 has the most calls in either expiry alone, 110 once they're added;
+    # likewise 95 and 90 for the puts.
+    first = (chain({105.0: 600, 110.0: 500}, {95.0: 600, 90.0: 500}), smile())
+    second = _other({110.0: 200}, {90.0: 200})
+    whole = op.across([first, second], spot=100.0)
+    assert (whole.call_wall, whole.put_wall) == (110.0, 90.0)
 
 
 def test_across_expiries_finds_the_flip_of_the_chain_s_net_gamma() -> None:

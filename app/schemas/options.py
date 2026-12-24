@@ -152,8 +152,8 @@ class Positioning(BaseModel):
     call_dex: float
     put_dex: float
     net_dex: float
-    call_wall: float | None = Field(description="the strike with the largest call gamma exposure")
-    put_wall: float | None = Field(description="the strike with the largest put gamma exposure")
+    call_wall: float | None = Field(description="the strike above the price with the most calls open")
+    put_wall: float | None = Field(description="the strike below the price with the most puts open")
     gamma_flip: float | None = Field(description="the price nearest the spot where net gamma exposure changes sign")
     assumption: str
 

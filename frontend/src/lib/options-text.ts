@@ -326,18 +326,20 @@ export const GLOSSARY = {
   term: "At-the-money implied volatility by days to expiry. An expiry holding the next earnings report is hollow: the report adds a jump to its IV.",
   earnings: "The move options price for the next report, from the expiries around it, beside the stock's actual moves after past reports.",
   smile: "Implied volatility by strike for one expiry, from the out-of-the-money side: puts below the forward, calls above.",
-  openInterest: "Contracts open at each strike, calls above the line and puts below; the dashed lines are the price and max pain.",
+  openInterest: "Contracts open at each strike, calls above the line and puts below; the dashed lines are the price, max pain and the walls.",
+  walls:
+    "The call wall is the strike above the price with the most calls open, the put wall the strike below it with the most puts: a ceiling and a floor of open interest, every strike counted. They show where contracts sit, not where the price will go.",
   topOpenInterest: "The contracts with the most open interest in this expiry, largest first.",
   maxPain:
     "The settle price, among the listed strikes, that would leave option holders the least. Widely watched; it describes where open interest sits, not where the price will go.",
   gamma:
-    "Gamma exposure: how many dollars dealers' hedges would change for a 1% move in the stock, if dealers are long the calls and short the puts customers hold opposite them (the common assumption; real positions aren't public). Positive: their hedging damps moves; negative: it adds to them. Each bar is the net at a strike. The call and put walls are the strikes with the most call and put gamma exposure; the gamma flip is where the net changes sign as the price moves, each strike's IV held.",
+    "Gamma exposure: how many dollars dealers' hedges would change for a 1% move in the stock, if dealers are long the calls and short the puts customers hold opposite them (the common assumption; real positions aren't public). Positive: their hedging damps moves; negative: it adds to them. Each bar is the net at a strike. The gamma flip is where the net changes sign as the price moves, each strike's IV held.",
   delta:
     "Delta exposure: the dollar change in the open options' own value for a 1% move in the stock, calls positive and puts negative, with no assumption about who holds them (a dealer's delta is the opposite of whatever side it holds). Some sites quote total dollar delta under this name, 100 times larger.",
   openInterestHistory:
     "Open contracts across every listed expiry, calls and puts, recorded after each session's close by our own daily run (from 2026-11-16; for a few tickers only, since it reads every expiry). One line per side; open interest is settled overnight, so each point is that session's.",
   wholeChain:
-    "From your tastytrade account, shown to you only and never stored: every expiry out to four months at live quotes, for strikes within 15% of the price. Each expiry's IV, expected move, max pain and net gamma come from our own code, as for the delayed chain; gamma exposure is added up across the expiries by strike, under the same dealer assumption, and the walls are the chain's.",
+    "From your tastytrade account, shown to you only and never stored: every expiry out to four months at live quotes, for strikes within 15% of the price. Each expiry's IV, expected move, max pain and net gamma come from our own code, as for the delayed chain; gamma exposure is added up across the expiries by strike, under the same dealer assumption; the walls come from the chain's open interest, added up by strike.",
   tastytradeIvHistory:
     "From your tastytrade account, shown to you only and never stored: the stock's own IV each session from tastytrade's daily candles (from about 2016), and RV20, what the stock actually moved over the 20 sessions before, on the same scale. The sentence places today's IV among the past year's sessions; the table gives tastytrade's own rank and percentile, which it computes its own way.",
   acrossExpiries:

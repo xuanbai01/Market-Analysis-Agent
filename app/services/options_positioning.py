@@ -1,8 +1,16 @@
 """
 Where one expiry's open interest sits: totals, the largest contracts, max
-pain, and gamma and delta exposure by strike with the walls and the gamma
+pain, the walls, and gamma and delta exposure by strike with the gamma
 flip. Computed from Yahoo's open interest and our own IVs (the expiry's
 smile), never Yahoo's IV column.
+
+**The walls are a ceiling and a floor of open interest,** as the walls
+page draws them (``frontend/src/lib/walls.ts``): the call wall is the
+strike above the price with the most calls open, the put wall the strike
+below it with the most puts, every strike counted and a tie going to the
+strike nearer the price. Until 2026-12-23 they were the strikes with the
+most call and put gamma exposure, which put both on the price for a near
+expiry (NVDA 135 and 135 on Dec 23).
 
 **Gamma exposure rests on an assumption,** the common one: dealers are
 long the calls and short the puts that customers hold opposite them, so
@@ -25,7 +33,7 @@ worthless: the one that pays holders least.
 """
 from __future__ import annotations
 
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 
 from app.schemas.options import Positioning, StrikeExposure, TopContract
@@ -79,6 +87,21 @@ def max_pain(chain: ExpiryQuotes) -> float | None:
         call_count += calls.get(k, 0)
         call_weight += k * calls.get(k, 0)
     return best[1] if best else None
+
+
+def walls(calls: dict[float, int], puts: dict[float, int], spot: float) -> tuple[float | None, float | None]:
+    """(call wall, put wall): the strike above ``spot`` with the most calls
+    open and the one below it with the most puts; on a tie, the strike
+    nearer the price. None for a side with nothing open there, and for both
+    without a price."""
+
+    def most(by_strike: dict[float, int], keep: Callable[[float], bool]) -> float | None:
+        held = [(oi, -abs(k - spot), k) for k, oi in by_strike.items() if oi > 0 and keep(k)]
+        return max(held)[2] if held else None
+
+    if not spot > 0:
+        return None, None
+    return most(calls, lambda k: k > spot), most(puts, lambda k: k < spot)
 
 
 def _vol_at(s: Smile, strike: float) -> float:
@@ -176,8 +199,7 @@ def positioning(chain: ExpiryQuotes, s: Smile, spot: float, shown: Iterable[floa
     put_gex = sum(e.put_gex for e in exposure)
     call_dex = sum(e.call_dex for e in exposure)
     put_dex = sum(e.put_dex for e in exposure)
-    with_calls = [e for e in exposure if e.call_gex > 0]
-    with_puts = [e for e in exposure if e.put_gex < 0]
+    call_wall, put_wall = walls(calls, puts, spot)
     net_oi = {k: calls.get(k, 0) - puts.get(k, 0) for k in strikes}
     return Positioning(
         call_open_interest=call_oi,
@@ -192,8 +214,8 @@ def positioning(chain: ExpiryQuotes, s: Smile, spot: float, shown: Iterable[floa
         call_dex=call_dex,
         put_dex=put_dex,
         net_dex=call_dex + put_dex,
-        call_wall=max(with_calls, key=lambda e: e.call_gex).strike if with_calls else None,
-        put_wall=min(with_puts, key=lambda e: e.put_gex).strike if with_puts else None,
+        call_wall=call_wall,
+        put_wall=put_wall,
         gamma_flip=gamma_flip(s, spot, vols, net_oi) if strikes and spot > 0 else None,
         assumption=ASSUMPTION,
     )
@@ -221,7 +243,8 @@ def _exposures(chain: ExpiryQuotes, s: Smile) -> list[_Strike]:
 def across(parts: Sequence[tuple[ExpiryQuotes, Smile]], spot: float, shown: Iterable[float] | None = None) -> Positioning:
     """Positioning over several expiries at once (the owner's whole chain):
     each expiry's exposure at its own forward, time and smile, added up by
-    strike. The walls, totals and largest contracts are the chain's; the
+    strike. The walls, totals and largest contracts are the chain's (the
+    walls from open interest added up by strike); the
     flip is where the chain's net gamma, every expiry moved together,
     changes sign. Max pain is one expiry's settle, so there is none here."""
     by_strike: dict[float, _Strike] = {}
@@ -248,8 +271,7 @@ def across(parts: Sequence[tuple[ExpiryQuotes, Smile]], spot: float, shown: Iter
     contracts.sort(key=lambda c: (-c.open_interest, c.strike))
     call_gex, put_gex = sum(e.call_gex for e in exposure), sum(e.put_gex for e in exposure)
     call_dex, put_dex = sum(e.call_dex for e in exposure), sum(e.put_dex for e in exposure)
-    with_calls = [e for e in exposure if e.call_gex > 0]
-    with_puts = [e for e in exposure if e.put_gex < 0]
+    call_wall, put_wall = walls(calls, puts, spot)
     return Positioning(
         call_open_interest=call_oi,
         put_open_interest=put_oi,
@@ -263,8 +285,8 @@ def across(parts: Sequence[tuple[ExpiryQuotes, Smile]], spot: float, shown: Iter
         call_dex=call_dex,
         put_dex=put_dex,
         net_dex=call_dex + put_dex,
-        call_wall=max(with_calls, key=lambda e: e.call_gex).strike if with_calls else None,
-        put_wall=min(with_puts, key=lambda e: e.put_gex).strike if with_puts else None,
+        call_wall=call_wall,
+        put_wall=put_wall,
         gamma_flip=_chain_flip(parts, spot) if exposure and spot > 0 else None,
         assumption=ASSUMPTION,
     )

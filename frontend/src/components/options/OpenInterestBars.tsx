@@ -115,13 +115,26 @@ export function OpenInterestBars({ points: given, spot, maxPain = null, walls, d
             />
           </g>
         ))}
-        {/* After the bars, so a label is never under one; the hover still reaches the bars. */}
+        {/* After the bars, so a label is never under one; the hover still reaches the bars.
+            Every line before any label, so no line crosses a label (the price's spans its neighbours). */}
+        {markers.map((m) => (
+          <line
+            key={`${m.key}-line`}
+            data-testid={`${testId}-${m.key}-line`}
+            x1={x(m.value as number)}
+            x2={x(m.value as number)}
+            y1={PAD.top}
+            y2={HEIGHT - PAD.bottom}
+            stroke={m.color}
+            strokeDasharray={m.dash}
+            pointerEvents="none"
+          />
+        ))}
         {markers.map((m) => {
           const text = `${m.text} ${money(m.value as number)}`;
           const row = labelled.indexOf(m.key);
           return (
             <g key={m.key} data-testid={`${testId}-${m.key}`} pointerEvents="none">
-              <line x1={x(m.value as number)} x2={x(m.value as number)} y1={PAD.top} y2={HEIGHT - PAD.bottom} stroke={m.color} strokeDasharray={m.dash} />
               {row >= 0 ? (
                 <AxisText {...markerText(x(m.value as number), W)} y={PAD.top + 10 + 12 * row} halo>
                   {text}

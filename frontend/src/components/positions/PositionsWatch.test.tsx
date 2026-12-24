@@ -13,9 +13,9 @@ describe("PositionsWatchBody", () => {
     render(
       <PositionsWatchBody
         entries={[
-          { underlying: "NVDA", items: [SHORT, REPORT], failed: false },
-          { underlying: "AMD", items: [TESTED], failed: false },
-          { underlying: "SPY", items: [], failed: false },
+          { underlying: "NVDA", items: [SHORT, REPORT], missing: [] },
+          { underlying: "AMD", items: [TESTED], missing: [] },
+          { underlying: "SPY", items: [], missing: [] },
         ]}
         reading={false}
         beyond={0}
@@ -30,7 +30,7 @@ describe("PositionsWatchBody", () => {
   });
 
   it("says when nothing is near", () => {
-    render(<PositionsWatchBody entries={[{ underlying: "SPY", items: [], failed: false }]} reading={false} beyond={0} />);
+    render(<PositionsWatchBody entries={[{ underlying: "SPY", items: [], missing: [] }]} reading={false} beyond={0} />);
     expect(screen.queryByTestId("positions-watch-row")).toBeNull();
     expect(screen.getByTestId("positions-watch-none")).toHaveTextContent(
       "Nothing near: no short strike within a one-sigma move by its expiry, no wall within a day's move, no report before an expiry.",
@@ -40,7 +40,11 @@ describe("PositionsWatchBody", () => {
   it("names what it couldn't read, what it's still reading, and the holdings past the first 10", () => {
     render(
       <PositionsWatchBody
-        entries={[{ underlying: "NVDA", items: [SHORT], failed: false }, { underlying: "SPY", items: [], failed: true }]}
+        entries={[
+          { underlying: "NVDA", items: [SHORT, REPORT], missing: ["chain"] },
+          { underlying: "SPY", items: [], missing: ["report", "price"] },
+          { underlying: "AMD", items: [], missing: ["price"] },
+        ]}
         reading
         beyond={3}
       />,
@@ -48,6 +52,10 @@ describe("PositionsWatchBody", () => {
     const notes = screen.getByTestId("positions-watch-notes");
     expect(notes).toHaveTextContent("Reading the walls and reports…");
     expect(notes).toHaveTextContent("No walls or report for SPY: its option data couldn't be read.");
+    // Its report was read: only the walls are missing.
+    expect(notes).toHaveTextContent("No walls for NVDA: its chain couldn't be read.");
+    expect(notes).toHaveTextContent("No price for AMD to judge it by.");
+    expect(notes).toHaveTextContent("No price for SPY to judge it by."); // its report failed, and no live mark either
     expect(notes).toHaveTextContent("Walls and reports are read for the first 10 holdings; the other 3 are judged by their short strikes only.");
   });
 });

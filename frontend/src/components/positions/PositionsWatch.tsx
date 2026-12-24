@@ -17,9 +17,18 @@ import { type WatchItem, watchItems, watchText } from "../../lib/positions-watch
 export interface WatchEntry {
   underlying: string;
   items: WatchItem[];
-  /** Its option data couldn't be read, so no walls or report. */
-  failed: boolean;
+  /** What couldn't be read for it: the report (no walls or report), the
+   * chain alone (no walls), or any price to judge it by. */
+  missing: Missing[];
 }
+
+type Missing = "report" | "chain" | "price";
+
+const MISSING: Record<Missing, (u: string) => string> = {
+  report: (u) => `No walls or report for ${u}: its option data couldn't be read.`,
+  chain: (u) => `No walls for ${u}: its chain couldn't be read.`,
+  price: (u) => `No price for ${u} to judge it by.`,
+};
 
 /** In the money first, then the nearest short strike, then walls, then reports. */
 function rank(item: WatchItem): number {
@@ -31,10 +40,9 @@ export function PositionsWatchBody({ entries, reading, beyond }: { entries: Watc
     .filter((e) => e.items.length > 0)
     .map((e) => ({ ...e, first: Math.min(...e.items.map(rank)) }))
     .sort((a, b) => a.first - b.first);
-  const failed = entries.filter((e) => e.failed).map((e) => e.underlying);
   const notes = [
     ...(reading ? ["Reading the walls and reports…"] : []),
-    ...failed.map((u) => `No walls or report for ${u}: its option data couldn't be read.`),
+    ...entries.flatMap((e) => e.missing.map((m) => MISSING[m](e.underlying))),
     ...(beyond > 0 ? [`Walls and reports are read for the first ${MAX_CONTEXT} holdings; the other ${beyond} are judged by their short strikes only.`] : []),
   ];
   return (
@@ -93,14 +101,19 @@ export function PositionsWatch({ positions, valuedAt }: { positions: OwnerPositi
   });
   const entries: WatchEntry[] = groups.map((group, i) => {
     const report = reports[i].data ?? null;
-    const error = reports[i].error ?? chains[i].error;
     // A chain whose read failed isn't drawn on, as on the card.
     const chain = chains[i].isError ? null : (chains[i].data ?? null);
     const spot = group.quote?.mark || report?.spot || null; // a mark of 0 (a halted stock) is no price
+    const failed = (e: unknown) => reads[i] && e !== null && !unauthorized(e);
+    // No price only once the report that could give one is in, or isn't read.
+    const priceless = firstExpiry(group) !== null && !spot && !(reads[i] && reports[i].isPending);
     return {
       underlying: group.underlying,
       items: watchItems(group, { spot, chain, earnings: report?.earnings ?? null }, valuedAt),
-      failed: reads[i] && error !== null && !unauthorized(error),
+      missing: [
+        ...(failed(reports[i].error) ? (["report"] as const) : failed(chains[i].error) ? (["chain"] as const) : []),
+        ...(priceless ? (["price"] as const) : []),
+      ],
     };
   });
   // Pending, not loading: between the report and the chain's read starting, it's still reading.

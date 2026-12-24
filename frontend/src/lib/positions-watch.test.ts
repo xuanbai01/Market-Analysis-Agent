@@ -111,6 +111,8 @@ describe("watchText", () => {
     expect(watchText(short)).toBe("short $175 call 7.2% above, 0.5σ by Dec 11");
     const [tested] = watchItems(group([option("put", 170, -1)]), ctx(), AT);
     expect(watchText(tested)).toBe("short $170 put in the money, the price 4.0% below it");
+    const [testedCall] = watchItems(group([option("call", 160, -1)]), ctx(), AT);
+    expect(watchText(testedCall)).toBe("short $160 call in the money, the price 2.0% above it");
     expect(watchText({ kind: "wall", side: "put", strike: 160, distance: -0.02, dayMove: 0.03 })).toBe("put wall $160, 2.0% below, inside a day's ±3.0%");
     expect(watchText({ kind: "report", date: "2026-11-19", expiry: EXPIRY, move: 0.071 })).toBe("reports Nov 19, before Dec 11 (±7.1%)");
     expect(watchText({ kind: "report", date: "2026-11-19", expiry: EXPIRY, move: null })).toBe("reports Nov 19, before Dec 11");

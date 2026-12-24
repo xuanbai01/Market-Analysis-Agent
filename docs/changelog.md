@@ -857,3 +857,15 @@ Per-PR task checklists for Phases 1–5 are in [tasks/archive-phases-1-5.md](../
   - **IWM joins `OPTIONS_SNAPSHOT_SYMBOLS`,** so its IV history starts tonight. Production had no IWM rows.
   - **The snapshot alarm judges a ticker from its first stored session** (`options_snapshot_store.first_sessions`). Before, a newly added ticker was missing for every session before it, which meant up to three red runs. A ticker with no row at all is still missing from every session, so a typo still fails the check.
   - **Checked:** backend 2503 tests (13 more).
+- **Today, the home page (2026-12-23, `feature/today-page`, #190):** the front-door plan's step 3, on #189's previous close.
+  - **`/` is Today:** a card each for SPY, QQQ and IWM. Each card shows:
+    - the price and its change on the day (named for the session at a close: "+0.50% on Nov 13");
+    - 30-day IV against what the ETF moved over 20 sessions, as two bars on one scale and a sentence in code (`lib/today-text.ts`);
+    - the options page's IV percentile (or "Collecting: n of 63 sessions", as IWM's will be for three months) and expected move.
+
+    Each card opens its options page. With the owner key, a line sums the positions (holdings, worth, open P&L, from the positions page's `portfolioTotals`) and opens `/positions`.
+  - **The cards read the options report untracked,** under the positions page's keys, so a look at the home page isn't recorded as a view and a later options-page visit still is. A cold read spends one of the hour's options lookups, three at most a visit.
+  - **The research search moved to Research › Companies** (`/research`), and the nav's Home is Today. Both pages are lazy chunks now, so the main chunk is 92.84 KB (0.65 less).
+  - **Shared with the options page:** its IV percentile tile and headline expiry moved into `lib/options-text.ts` (`ivPercentileTile`, `headlineExpiry`), so the two pages can't drift.
+  - **Not as planned:** the expected move is the options page's headline one, to the expiry nearest 30 days, not the next monthly, so the two pages agree.
+  - **Checked:** frontend 1187 tests (20 more), 26 browser runs (Today with the positions line and the research page at both sizes are new), and the page by eye at both sizes from the browser tests' made-up data.

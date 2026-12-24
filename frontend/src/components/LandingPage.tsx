@@ -1,5 +1,6 @@
 /**
- * LandingPage — / route. Authenticated user's home.
+ * LandingPage — /research, Research › Companies. The research dashboard's
+ * way in; until 2026-12-23 it was the home page, which is now Today.
  *
  * 1. Search bar — submit navigates to /symbol/:ticker (uppercased).
  *    ⌘K opens the SearchModal from anywhere; this form is the
@@ -90,3 +91,5 @@ export function LandingPage() {
     </div>
   );
 }
+
+export default LandingPage;

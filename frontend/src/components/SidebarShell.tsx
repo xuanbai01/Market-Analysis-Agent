@@ -5,12 +5,13 @@
  * to bottom:
  *
  *   Search     opens the ⌘K modal, which also lists recent tickers
- *   Trade      Home, Options (the ticker on screen, else the last one
+ *   Trade      Today, Options (the ticker on screen, else the last one
  *              opened, else SPY), Walls, and with an owner key Positions,
  *              Trades
  *   Watchlist  starred tickers; a row opens its options page, and its
  *              hover actions open the research dashboard or unstar it
- *   Research   Compare, Lenses: quieter, at the bottom
+ *   Research   Companies (the research search), Compare, Lenses:
+ *              quieter, at the bottom
  *
  * plus Collapse and Sign out in the footer. Until 2026-12-22 every ticker
  * row opened the research dashboard, Options had no entry, and Recent
@@ -19,7 +20,7 @@
  * Rules:
  *   - Navigation is a link (real href: middle-click, copy link work);
  *     an action (search, remove, sign out, collapse) is a button.
- *   - Active state comes from the URL: Home on "/", Options on
+ *   - Active state comes from the URL: Today on "/", Options on
  *     "/options/…", Compare on "/compare", a ticker row when its ticker
  *     is on screen (its options page or its dashboard).
  *   - Expanded (224 px) on md+ screens unless the user collapsed it to
@@ -141,7 +142,7 @@ export function SidebarShell(props: SidebarShellProps) {
         <GroupLabel title="Trade" collapsed={collapsed} />
         <NavItem
           to={ROUTES.landing}
-          label="Home"
+          label="Today"
           icon={<IconHome />}
           active={pathname === ROUTES.landing}
           collapsed={collapsed}
@@ -192,6 +193,13 @@ export function SidebarShell(props: SidebarShellProps) {
 
       <nav aria-label="Research" className="flex flex-col gap-0.5 px-2 pb-3">
         <GroupLabel title="Research" collapsed={collapsed} />
+        <NavItem
+          to={ROUTES.research}
+          label="Companies"
+          icon={<IconResearch />}
+          active={pathname.startsWith(ROUTES.research)}
+          collapsed={collapsed}
+        />
         <NavItem
           to={compareHref}
           label="Compare"

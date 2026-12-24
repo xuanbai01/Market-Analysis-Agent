@@ -95,7 +95,7 @@ The owner found the sidebar messy and couldn't reach anything without looking a 
 - **Options** opens the ticker on screen, else the last one opened, else SPY.
 - **Recent tickers** live in search, which lists them first and clears them. The sidebar's Recent section is gone.
 - **The dashboard's Options link and star** show before the report is in. The options page has the star and a link to the dashboard, and records the ticker as recent.
-- **Still to come, in the front-door plan (`tasks/todo.md`):** a Walls page under Trade, and Today as the home page, with the research search moving to Research.
+- **Since, from the front-door plan (`tasks/todo.md`):** a Walls page under Trade (2026-12-23), and Today as the home page, its Home link renamed Today, with the research search moved to Research › Companies (`/research`, 2026-12-23).
 
 ## Revisit when
 - The owner returns to value diligence and asks for research work.

@@ -176,6 +176,9 @@ export const OptionsReportSchema = z.object({
   name: z._default(z.nullable(z.string()), null),
   status: z.enum(["ok", "no_options", "no_usable_quotes"]),
   spot: MaybeNum,
+  // The close of the session before the quote's (the day's change); a report
+  // built before the field reads as none.
+  previous_close: z._default(MaybeNum, null),
   quoted_at: z.string(),
   // The server says whether these are the close's quotes; one that
   // predates the field is read as a delayed print.

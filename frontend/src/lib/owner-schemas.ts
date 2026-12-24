@@ -247,19 +247,22 @@ export const IvPointSchema = z.object({
 });
 export type IvPoint = z.infer<typeof IvPointSchema>;
 
+// tastytrade's market metrics for one ticker, as fractions.
+export const IvMetricsSchema = z.object({
+  iv_index: MaybeNum,
+  iv30: MaybeNum,
+  iv_rank: MaybeNum,
+  iv_percentile: MaybeNum,
+  hv30: MaybeNum,
+  hv60: MaybeNum,
+  hv90: MaybeNum,
+  updated_at: z._default(z.nullable(z.string()), null),
+});
+
 export const IvHistorySchema = z.object({
   symbol: z.string(),
   as_of: z.string(),
-  metrics: z.object({
-    iv_index: MaybeNum,
-    iv30: MaybeNum,
-    iv_rank: MaybeNum,
-    iv_percentile: MaybeNum,
-    hv30: MaybeNum,
-    hv60: MaybeNum,
-    hv90: MaybeNum,
-    updated_at: z._default(z.nullable(z.string()), null),
-  }),
+  metrics: IvMetricsSchema,
   points: z._default(z.array(IvPointSchema), []),
   year: z.object({
     sessions: z._default(z.number(), 0),
@@ -294,3 +297,25 @@ export const WholeChainSchema = z.object({
   source: z.literal("tastytrade"),
 });
 export type WholeChain = z.infer<typeof WholeChainSchema>;
+
+
+// The watchlist screener (/v1/owner/screener): tastytrade's market metrics
+// for the owner's watchlist, live; never persisted.
+export const ScreenerRowSchema = z.object({
+  symbol: z.string(),
+  metrics: IvMetricsSchema,
+  expected_move_30d: MaybeNum,
+  next_report: z._default(z.nullable(z.string()), null),
+  report_time: z._default(z.nullable(z.enum(["BMO", "AMC"])), null),
+  report_estimated: z._default(z.boolean(), false),
+  days_to_report: z._default(MaybeNum, null),
+});
+export type ScreenerRow = z.infer<typeof ScreenerRowSchema>;
+
+export const ScreenerSchema = z.object({
+  as_of: z.string(),
+  rows: z.array(ScreenerRowSchema),
+  missing: z._default(z.array(z.string()), []),
+  source: z.literal("tastytrade"),
+});
+export type Screener = z.infer<typeof ScreenerSchema>;

@@ -17,6 +17,8 @@ import {
   OwnerStatusSchema,
   type OwnerTrades,
   OwnerTradesSchema,
+  type Screener,
+  ScreenerSchema,
   type WholeChain,
   WholeChainSchema,
 } from "./owner-schemas";
@@ -83,6 +85,12 @@ export function fetchIvHistory(key: string, symbol: string): Promise<IvHistory> 
 export function fetchWholeChain(key: string, symbol: string): Promise<WholeChain> {
   const ticker = encodeURIComponent(symbol.toUpperCase());
   return ownerGet(`/v1/owner/options/${ticker}/chain`, key, (resp) => parseJsonAndValidate(resp, WholeChainSchema));
+}
+
+/** The watchlist's tastytrade market metrics, in one call (at most 40 tickers). */
+export function fetchScreener(key: string, symbols: string[]): Promise<Screener> {
+  const query = encodeURIComponent(symbols.map((s) => s.toUpperCase()).join(","));
+  return ownerGet(`/v1/owner/screener?symbols=${query}`, key, (resp) => parseJsonAndValidate(resp, ScreenerSchema));
 }
 
 /** The server refused the owner key (wrong, or none configured there). */

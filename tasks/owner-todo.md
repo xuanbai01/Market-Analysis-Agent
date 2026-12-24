@@ -1,6 +1,23 @@
 # Owner to-do: positions page and trade copy
 
-**Where things stand (2026-12-24):** everything you had to set up is done. tastytrade access was renewed today (§4). What's left is checking the live pages against tastytrade's own app (§2, §4, §7), the second PC (§1–2), a password-manager entry for the new tastytrade values (§4), and the weekly backup (§6).
+**Where things stand (2026-12-24, evening):** everything you had to set up is done, and tastytrade access was renewed today (§4). Nothing below has been checked yet. The IV30 question is settled (§4): our IV30 is right, and tastytrade's own IV30 is a different measure, so the IV30 check now compares like with like.
+
+**Do next, in this order:**
+
+1. **Save the new tastytrade client secret and refresh token** in your password manager (§4). Five minutes, and the one item that can't wait: tastytrade shows each only once.
+2. **In a session, check the live pages against tastytrade's app** (§2, §4, §7). Dec 24 closes at 1 pm New York; Dec 26 is the next full session. A suggested order, most used first:
+   - `/positions`: marks, quantities, Greeks (§2);
+   - the roll panel against tastytrade's roll ticket (§7);
+   - IV30 at the money (§4);
+   - the Live switch's bids and asks (§4);
+   - the Today screener's IV rank and percentile (§7);
+   - the pre-trade check's fees and record (§7);
+   - every expiry's open interest, and the IV history panel (§4);
+   - "Worth a look" (§7).
+
+   A figure that's off comes back as a bug report: the ticker, the figure, and roughly how far off it is.
+3. **Back up the IV history on Dec 29** (§6).
+4. **The second PC:** unlock the pages, and check the password-manager entry synced (§1–2).
 
 ## 0. The IV snapshot's Fly trigger (after the `fix/snapshot-trigger` PR is merged and deployed)
 

@@ -60,6 +60,12 @@ _ACCESS_LOGGER = "uvicorn.access"
 _TICKER_IN_PATH = re.compile(r"^(/v1/(?:owner/)?options/)[^/]+")
 
 
+def masked_path(path: str) -> str:
+    """A request path as a log may show it: an owner route's ticker (a
+    holding) masked, as the access line masks it."""
+    return _TICKER_IN_PATH.sub(r"\1***", path) if path.startswith("/v1/owner/") else path
+
+
 class _Withheld(logging.Filter):
     """Keeps a record's level and drops its text, traceback included."""
 

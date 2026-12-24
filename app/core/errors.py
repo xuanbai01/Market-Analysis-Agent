@@ -6,6 +6,8 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
+from app.core.logging import masked_path
+
 logger = logging.getLogger(__name__)
 
 
@@ -65,7 +67,8 @@ async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONR
     # file path, and some routes are open: it goes to the log, and the
     # caller gets an id to quote.
     problem_id = str(uuid.uuid4())
-    logger.error("unhandled error %s on %s %s", problem_id, request.method, request.url.path, exc_info=exc)
+    # An owner route's ticker is a holding: masked, as in the access line.
+    logger.error("unhandled error %s on %s %s", problem_id, request.method, masked_path(request.url.path), exc_info=exc)
     # Built outside every middleware, so it says no-store itself: an owner
     # route's 500 must not sit in a cache either (app.main).
     return _problem_response(

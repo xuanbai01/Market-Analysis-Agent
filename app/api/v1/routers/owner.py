@@ -129,7 +129,7 @@ async def owner_live_chain(symbol: Symbol, expiry: date) -> LiveChain:
 
 
 # A strike as tastytrade lists one: a positive price with at most three decimals.
-_STRIKE = re.compile(r"^\d{1,6}(?:\.\d{1,3})?$")
+_STRIKE = re.compile(r"^[0-9]{1,6}(?:\.[0-9]{1,3})?$")  # ASCII digits: \d takes any script's
 MAX_STRIKE = 1_000_000.0
 
 

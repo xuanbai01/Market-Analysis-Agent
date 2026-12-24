@@ -14,13 +14,14 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import re
 import time
 from collections import OrderedDict
 from collections.abc import Sequence
 from datetime import UTC, date, datetime
 from typing import Any
 
-from app.schemas.owner import RollQuotes, RollStrike
+from app.schemas.owner import LiveQuote, RollQuotes, RollStrike
 from app.services import market_calendar as mc
 from app.services import options_chain
 from app.services import owner_live_chain as lc
@@ -40,6 +41,8 @@ CACHE_SECONDS = 10.0
 MAX_KEPT = 8
 BUILD_SECONDS = 20.0
 STRIKE_TOLERANCE = 1e-6
+# tastytrade's form of a ticker (BRK/B): checked here too, not only by the route.
+_TT_SYMBOL = re.compile(r"[A-Z][A-Z0-9]{0,9}(?:/[A-Z0-9]{1,4})?")
 
 
 class RollUnavailable(Exception):
@@ -70,6 +73,30 @@ def reset() -> None:
     _users.clear()
 
 
+def _forget_old() -> None:
+    """tastytrade's quotes leave memory once they're past use."""
+    for old in [k for k, (at, _) in _kept.items() if _clock() - at >= CACHE_SECONDS]:
+        del _kept[old]
+
+
+def _priced(item: dict[str, Any]) -> LiveQuote | None:
+    """A quote a roll can be priced from: a negative bid, ask or mark is no
+    price, and a crossed one (bid over ask) is no quote at all."""
+    quote = live_quote(item)
+    clean = {name: None if v is not None and v < 0 else v for name, v in (("bid", quote.bid), ("ask", quote.ask), ("mark", quote.mark))}
+    if clean["bid"] is not None and clean["ask"] is not None and clean["bid"] > clean["ask"]:
+        return None
+    return quote.model_copy(update=clean)
+
+
+def _tastytrade_form(symbol: str) -> str:
+    return symbol.upper().replace("-", "/").replace(".", "/")
+
+
+def _open_expiries(chain: dict[str, Any], quoted_at: datetime) -> list[date]:
+    return sorted(day for day in (date.fromisoformat(d) for d in chain) if mc.years_to_expiry(quoted_at, day) > 0)
+
+
 def _matched(listed: list[tuple[float, str, str]], strikes: Sequence[float]) -> tuple[list[tuple[float, str, str]], list[float]]:
     """The listed rows for the strikes asked, and the strikes not listed."""
     found: list[tuple[float, str, str]] = []
@@ -98,10 +125,12 @@ async def _quotes(kind: str, symbols: list[str]) -> dict[str, dict[str, Any]]:
 
 async def _build(symbol: str, expiry: date, strikes: tuple[float, ...]) -> RollQuotes:
     quoted_at = mc.live_quote_time(_now())
+    kept_for = lc.kept_for(symbol)
     chain = await lc.expirations(symbol)
-    expiries = sorted(
-        day for day in (date.fromisoformat(d) for d in chain) if mc.years_to_expiry(quoted_at, day) > 0
-    )
+    expiries = _open_expiries(chain, quoted_at)
+    if expiry not in expiries and kept_for is not None and kept_for >= lc.CHAIN_RECHECK_SECONDS:
+        chain = await lc.expirations(symbol, fresh=True)  # listed since, perhaps
+        expiries = _open_expiries(chain, quoted_at)
     if expiry not in expiries:
         raise NotListed(expiry)
     root = symbol.upper().replace("-", "").replace(".", "")
@@ -111,14 +140,19 @@ async def _build(symbol: str, expiry: date, strikes: tuple[float, ...]) -> RollQ
         raise NotListed(expiry)
     found, unlisted = _matched(listed, strikes)
     options = await _quotes("equity-option", [s for _, call, put in found for s in (call, put)])
-    underlying = symbol.upper().replace("-", "/").replace(".", "/")
-    equity = (await _quotes("equity", [underlying])).get(underlying, {})
+    underlying = _tastytrade_form(symbol)
+    try:
+        equity = (await _quotes("equity", [underlying])).get(underlying, {})
+    except tt.TastytradeUnavailable as exc:
+        if exc.status is None or not 400 <= exc.status < 500 or exc.status in (401, 429):
+            raise
+        equity = {}  # refused (an index such as SPX, asked for as an equity): the options stand
     spot = finite_number(field_of(equity, "mark")) or finite_number(field_of(equity, "mid"))
     quoted = [
         RollStrike(
             strike=k,
-            call=live_quote(options[call]) if call in options else None,
-            put=live_quote(options[put]) if put in options else None,
+            call=_priced(options[call]) if call in options else None,
+            put=_priced(options[put]) if put in options else None,
         )
         for k, call, put in found
     ]
@@ -141,8 +175,11 @@ async def roll_quotes(symbol: str, expiry: date, strikes: Sequence[float]) -> Ro
     quotes for ``strikes`` (at most MAX_STRIKES), at most CACHE_SECONDS old.
     ``NotListed`` when tastytrade lists no such expiry; ``RollUnavailable``
     with the reason otherwise."""
+    if not _TT_SYMBOL.fullmatch(_tastytrade_form(symbol)):
+        raise NotListed(expiry)  # the route checks it too: nothing else reaches a query
     if not tt.is_configured():
         raise RollUnavailable("tastytrade isn't set up on the server")
+    _forget_old()
     key = (symbol.upper(), expiry, tuple(sorted(set(strikes))[:MAX_STRIKES]))
     _users[key] = _users.get(key, 0) + 1
     lock = _locks.setdefault(key, asyncio.Lock())
@@ -155,6 +192,8 @@ async def roll_quotes(symbol: str, expiry: date, strikes: Sequence[float]) -> Ro
             _keep(key, built)
             return built
     except (tt.TastytradeUnavailable, tt.TastytradeNotFound, TimeoutError) as exc:
+        # The class only: the reason goes to the page, the ticker nowhere.
+        logger.warning("owner roll quotes: gave up (%s)", type(exc).__name__)
         raise RollUnavailable(failure_reason(exc)) from exc
     finally:
         _users[key] -= 1

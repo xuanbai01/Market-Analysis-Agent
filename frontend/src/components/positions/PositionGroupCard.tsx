@@ -13,7 +13,7 @@ import { useState } from "react";
 import { Link } from "react-router";
 
 import { ApiError, fetchMarketPrices } from "../../lib/api";
-import { fetchOptionsChain, fetchOptionsReport } from "../../lib/options-api";
+import { MAX_CONTEXT, untrackedChain, untrackedReport } from "../../lib/positions-queries";
 import { smileOf } from "../../lib/options-strategy";
 import { GLOSSARY, dateLabel, maxPainSentence, strikeLabel } from "../../lib/options-text";
 import { ageLabel, asSentence, daysLeft as daysToExpiry, daysLeftLabel, earningsBefore, legChip, quoteAge, scenarioCaption } from "../../lib/positions-glance";
@@ -50,7 +50,6 @@ import { Badge, Chip, ExposurePanel, OddsPanel, PnlFigure, WhatIfFigure } from "
 import { PositionPayoffChart } from "./PositionPayoffChart";
 import { SCROLL_FOCUS, scrollRegion } from "../../lib/scroll-region";
 
-const FIVE_MINUTES = 5 * 60_000;
 const AN_HOUR = 60 * 60_000;
 /** What the walls are, against the price the chain was read at: the card prices at the live mark,
  * which can sit on the other side of a wall (#188's review). */
@@ -119,10 +118,6 @@ function Line({ sentence, testId }: { sentence: ReturnType<typeof marketSentence
   );
 }
 
-const UNTRACKED = "untracked";
-/** Underlyings whose option context a page load reads: each cold read
- * spends one of the IP's options lookups an hour (60). */
-export const MAX_CONTEXT = 10;
 
 /** ``now`` ticks the quote ages; ``valuedAt`` is when the legs are valued
  * from (the close the marks are from, outside a session). */
@@ -140,23 +135,9 @@ export function PositionGroupCard({
   const expiry = firstExpiry(group);
   const hasOptions = expiry !== null;
   const reads = hasOptions && withContext;
-  // Keys of its own: under the options page's, a visit there would be
-  // served this untracked copy and never record the view.
-  const report = useQuery({
-    queryKey: ["options", group.symbol, UNTRACKED],
-    queryFn: () => fetchOptionsReport(group.symbol, { track: false }), // a holding isn't a view
-    staleTime: FIVE_MINUTES,
-    enabled: reads,
-    retry: false,
-  });
-  const chain = useQuery({
-    queryKey: ["options-chain", group.symbol, expiry, UNTRACKED],
-    queryFn: () => fetchOptionsChain(group.symbol, expiry as string, { track: false }),
-    staleTime: FIVE_MINUTES,
-    // After the report: it reads several expiries, often the held one, which is then no new lookup.
-    enabled: reads && report.isSuccess,
-    retry: false,
-  });
+  // Shared with the digest (`lib/positions-queries`): untracked, under keys of their own.
+  const report = useQuery(untrackedReport(group.symbol, reads));
+  const chain = useQuery(untrackedChain(group.symbol, expiry, reads && report.isSuccess));
   const prices = useQuery({
     queryKey: ["prices", group.symbol, "5Y"],
     queryFn: () => fetchMarketPrices(group.symbol, "5Y"),

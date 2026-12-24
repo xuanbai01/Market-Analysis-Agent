@@ -967,3 +967,13 @@ Per-PR task checklists for Phases 1–5 are in [tasks/archive-phases-1-5.md](../
     - **Also:** a test that the owner's trades leave memory when the key goes, and `docs/security.md` now says the options page's owner panels clear the key on a 403 only.
   - **From the AI review (#199):** with fills on one side only, the headline figure's label said "Fees, at your average" as if it were the round trip; it now names the side ("Fees to open, at your average"), and with no fills there's no figure, only the sentence saying so.
   - **Checked:** frontend 1309 tests (32 more), a new browser test (the options page with the owner key) at both sizes, and both by eye. The options chunk is 22.2 KB (1.8 more); the journal's grouping moved to a chunk the options and trades pages share (1.8 KB), so the trades chunk is 14.7 KB; the main chunk 92.88 KB.
+- **Roll and manage, the digest (2026-12-24, `feature/positions-watch`, #200; ADR 0010, feature 4):** "Worth a look" at the top of `/positions`, under the tiles: each holding worth a look, with why, nearest first.
+  - **The rules:**
+    - a short strike in the money (first, in red), or within a one-sigma move by its expiry, from the leg's live IV, else the held expiry's chain's ("short $175 call 7.2% above, 0.5σ by Dec 11");
+    - the price within a normal day's one-sigma move of the call or put wall, the chain's IV over √252 ("call wall $165, 1.1% above, inside a day's ±3.8%");
+    - a report before the first expiry, the card's rule ("reports Nov 17, before Dec 11 (±7.1%)").
+
+    One short strike held in two accounts counts once; long, adjusted and expired legs, and a leg with no IV to go by, aren't judged.
+  - **No extra request:** the cards' untracked report and chain reads moved to shared query options (`lib/positions-queries.ts`), which the digest observes too; a test pins one report read a holding.
+  - **What it can't say, it names:** a holding whose option data couldn't be read (no walls or report), the holdings past the first 10 (short strikes only), and "reading" while the context loads.
+  - **Checked:** frontend 1322 tests (13 more), the positions page's browser runs at both sizes, and both by eye. The positions chunk is 8.9 KB (1.5 more).

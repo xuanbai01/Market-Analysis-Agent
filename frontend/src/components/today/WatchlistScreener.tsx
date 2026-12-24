@@ -160,8 +160,9 @@ export function WatchlistScreener({ ownerKey }: { ownerKey: string }) {
               tastytrade sent nothing for {screen.missing.join(", ")}.
             </p>
           )}
-          <p className="mt-2 text-caption text-strata-muted">
+          <p data-testid="screener-note" className="mt-2 text-caption text-strata-muted">
             tastytrade&rsquo;s IV rank and percentile, over its past year; HV30 is the last 30 days&rsquo; realized volatility. The 30-day move is one standard deviation, from IV30.
+            IV30 here is tastytrade&rsquo;s own measure, a few points above the options page&rsquo;s at-the-money IV30.
           </p>
         </>
       )}

@@ -78,6 +78,8 @@ describe("WatchlistScreener", () => {
     renderScreener();
     expect(await screen.findByTestId("screener-missing")).toHaveTextContent("tastytrade sent nothing for ZZZZ");
     expect(screen.getByTestId("screener-summary")).toHaveTextContent("IV30 is above HV30 for 1 of 2; NVDA reports next, in 36 days (Jan 28).");
+    // IV30 here is tastytrade's own, not the options page's at-the-money one.
+    expect(screen.getByTestId("screener-note")).toHaveTextContent("IV30 here is tastytrade’s own measure");
   });
 
   it("sorts by a column on a click, and back the other way on another", async () => {

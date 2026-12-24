@@ -345,7 +345,7 @@ export function openInterestHistorySentence(history: OpenInterestTotal[]): Sente
 /** What each figure on the page means, for the ⓘ beside it. */
 export const GLOSSARY = {
   spot: "The underlying's price the option quotes go with: the last close Yahoo reports outside market hours, the 15-minute-delayed price during them. Feeds can differ by a few cents on a close.",
-  iv30: "Implied volatility 30 days out: the yearly move option prices imply, interpolated between the expiries around 30 days (IV30). The realized figure (RV20) is what the stock actually moved over the last 20 sessions, on the same scale.",
+  iv30: "Implied volatility 30 days out, at the money: the yearly move option prices imply at the strike where calls and puts cost the same (our own Black-76 IVs on the forward), interpolated between the expiries around 30 days (IV30). tastytrade's IV30 and IV index are its own measures and run a few points higher. The realized figure (RV20) is what the stock actually moved over the last 20 sessions, on the same scale.",
   ivHistory: "Where today's IV30 sits among our own daily IV30 records: the percentile needs 63 sessions, which we started collecting on 2026-11-13.",
   expectedMove: "One standard deviation of the price at that expiry, from at-the-money IV: the price ends inside this range about two times in three.",
   skew: "The 25-delta skew: put IV minus call IV at 25 delta, the expiry nearest 30 days. Positive: downside protection costs more than upside.",
@@ -369,7 +369,7 @@ export const GLOSSARY = {
   wholeChain:
     "From your tastytrade account, shown to you only and never stored: every expiry out to four months at live quotes, for strikes within 15% of the price. Each expiry's IV, expected move, max pain and net gamma come from our own code, as for the delayed chain; gamma exposure is added up across the expiries by strike, under the same dealer assumption; the walls come from the chain's open interest, added up by strike.",
   tastytradeIvHistory:
-    "From your tastytrade account, shown to you only and never stored: the stock's own IV each session from tastytrade's daily candles (from about 2016), and RV20, what the stock actually moved over the 20 sessions before, on the same scale. The sentence places today's IV among the past year's sessions; the table gives tastytrade's own rank and percentile, which it computes its own way.",
+    "From your tastytrade account, shown to you only and never stored: the stock's own IV each session from tastytrade's daily candles (from about 2016), and RV20, what the stock actually moved over the 20 sessions before, on the same scale. The sentence places today's IV among the past year's sessions; the table gives tastytrade's own rank and percentile, which it computes its own way. tastytrade's IV figures are its own measure, undocumented, and run a few points above the page's at-the-money IV30.",
   acrossExpiries:
     "Each expiry the page reads: its at-the-money IV and the one-standard-deviation move it prices, contracts open and traded with puts per call, its max pain and how far that is from the price, and its net gamma and delta exposure per 1% move.",
   macro:

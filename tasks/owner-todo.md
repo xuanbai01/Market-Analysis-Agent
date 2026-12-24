@@ -34,7 +34,7 @@ The owner pages answer 404 until this is set.
 
 ## 4. Checks against tastytrade (during any session)
 
-- [ ] **Your broker cross-checks:** compare the options page's figures with tastytrade for one or two tickers you trade.
+- [ ] **Your broker cross-checks:** compare the options page's figures with tastytrade for one or two tickers you trade. For IV30, compare like with like: in tastytrade's chain, take the expiry nearest 30 days, average the at-the-money call's and put's IVs, and set that against our "IV30, at the money" (expect within about a point). tastytrade's own IV30 and IV index are a different measure and run a few points higher.
 - [ ] **Try the Live switch** on an options page's expiry and compare its bids and asks with tastytrade's app.
 - [ ] **Look at the IV history panel** on an options page (with the owner key): IV and RV20 over a year, three years or all, from your tastytrade account.
 - [ ] **Read every expiry** on an options page (the button in "Every expiry · tastytrade live"), and compare a few open interest figures with tastytrade's app.
@@ -43,7 +43,7 @@ The owner pages answer 404 until this is set.
   - the grant is read-only: `read` and the account's owner scope, no `trade`;
   - quotes, the SPY chain, market metrics, candles back to 1995, and open interest and Greeks all come back;
   - your account, as counts: 1 account, 137 transactions since 2025-11, 2 open positions;
-  - **but tastytrade's IV30 isn't within 2 points of our latest snapshot for NVDA, QQQ or SPY.** Claude looks into why before you compare IV30 by hand (tasks/todo.md, "Open after ADR 0010").
+  - **but tastytrade's IV30 isn't within 2 points of our latest snapshot for NVDA, QQQ or SPY.** *Looked into the same day: our IV30 is right.* tastytrade's IV30, IV index and per-expiry IVs are its own measure, which it doesn't document; they ran 2 to 10 points above our at-the-money IVs, and above Cboe's VIX for SPY. One contract's IV from tastytrade's own quotes matched ours from Yahoo's within half a point. The pages now say which IV is whose (tasks/todo.md has the detail).
 - [ ] **Save the new client secret and refresh token in your password manager.** tastytrade shows each only once; a lost one means a new grant. To renew again: regenerate the secret first, then create the grant ([docs/deployment.md §9](../docs/deployment.md)).
 - [ ] **Avoid repeated refused sign-ins.** If tastytrade refuses the server again, keep `/positions` closed until the grant is fixed: enough refused sign-ins block the server's address for about 8 hours. Your own tastytrade login is never affected.
 

@@ -40,8 +40,9 @@ from datetime import UTC, date, datetime, timedelta
 from typing import Any
 from urllib.parse import urlsplit
 
-from app.services import dxlink
+from app.services import dxlink, options_chain
 from app.services import market_calendar as mc
+from app.services import options_math as om
 from app.services import tastytrade_client as tt
 
 # The positions page reads a quote's ``volatility`` as a fraction (0.48 =
@@ -72,6 +73,8 @@ NEAR_MONEY_STRIKES = 5
 DAILY_FROM = datetime(1990, 1, 1, tzinfo=UTC)
 # Our IV30 and tastytrade's agree when this close, in vol points.
 IV30_POINTS = 2.0
+# At the money, ours and tastytrade's should agree this closely (vol points).
+ATM_POINTS = 1.0
 METRIC_FIELDS = (
     "implied-volatility-index",
     "implied-volatility-30-day",
@@ -193,6 +196,33 @@ def iv30_agrees(ours: float | None, theirs_percent: float | None) -> bool | None
     return abs(ours * 100 - theirs_percent) <= IV30_POINTS
 
 
+def atm_ivs(
+    call_mid: float | None, put_mid: float | None, strike: float, years: float, discount: float
+) -> tuple[float | None, float | None]:
+    """Our Black-76 IVs for one strike's call and put, on the forward their
+    own prices imply (put-call parity), as the options page works them out."""
+    if call_mid is None or put_mid is None or years <= 0:
+        return None, None
+    forward = strike + (call_mid - put_mid) / discount
+    return (
+        om.implied_vol(call_mid, forward, strike, years, discount, call=True),
+        om.implied_vol(put_mid, forward, strike, years, discount, call=False),
+    )
+
+
+def within_points(a: float | None, b: float | None, points: float) -> bool | None:
+    """Whether two IVs (fractions) are within ``points`` vol points; None when either is missing."""
+    return None if a is None or b is None else abs(a - b) * 100 <= points
+
+
+def _mean(a: float | None, b: float | None) -> float | None:
+    return None if a is None or b is None else (a + b) / 2
+
+
+def _mid(bid: float | None, ask: float | None) -> float | None:
+    return (bid + ask) / 2 if bid is not None and ask is not None and bid > 0 and ask > 0 else None
+
+
 def _answer(value: bool | None) -> str:
     return {True: "yes", False: "no", None: "can't tell"}[value]
 
@@ -307,6 +337,46 @@ async def probe_quotes(say: Say, pick: ChainPick, now: datetime) -> None:
     ivs = [v for v in (number(field(by_symbol.get(field(s, side)) or {}, "volatility")) for s, side in legs) if v is not None]
     fractions = all(0 < v < IV_FRACTION_MAX for v in ivs) if ivs else None
     say(f"  option IVs read as fractions (over 0, under {IV_FRACTION_MAX:g}): {_answer(fractions)}, {len(ivs)} of {len(legs)} sent")
+    await _at_the_money(say, pick, now, by_symbol, yahoo)
+
+
+async def _at_the_money(
+    say: Say, pick: ChainPick, now: datetime, by_symbol: dict[Any, Any], yahoo: dict[tuple[str, float], tuple[float, float]]
+) -> None:
+    """IV like for like (2026-12-24): one strike's call and put, ours from
+    tastytrade's quotes against tastytrade's own IVs and against ours from
+    Yahoo's. tastytrade's IV30 and IV index are its own, undocumented
+    measures that run above the at-the-money IV, so they aren't this check."""
+    quoted = [s for s in pick.strikes if field(s, "call") in by_symbol and field(s, "put") in by_symbol]
+    if not quoted:
+        say("  at the money: no strike with both quotes")
+        return
+    strike = min(quoted, key=lambda s: abs((number(field(s, "strike-price")) or 0.0) - pick.spot))
+    k = number(field(strike, "strike-price"))
+    expiry = _date(pick.expiry)
+    if k is None or expiry is None:
+        say("  at the money: the strike or the expiry doesn't read")
+        return
+    years = mc.years_to_expiry(mc.live_quote_time(now), expiry)
+    rate, _assumed = await asyncio.to_thread(options_chain.risk_free_rate)
+    discount = math.exp(-rate * years)
+    call, put = by_symbol[field(strike, "call")], by_symbol[field(strike, "put")]
+    ours = atm_ivs(
+        _mid(number(field(call, "bid")), number(field(call, "ask"))),
+        _mid(number(field(put, "bid")), number(field(put, "ask"))),
+        k, years, discount,
+    )
+    theirs = (number(field(call, "volatility")), number(field(put, "volatility")))
+    yahoo_ivs = atm_ivs(
+        _mid(*yahoo.get(("call", k), (None, None))), _mid(*yahoo.get(("put", k), (None, None))), k, years, discount
+    )
+    lead = "  at the money, the strike nearest the price:"
+    say(f"{lead} tastytrade's own call and put IVs within {ATM_POINTS:g} point of each other: "
+        f"{_answer(within_points(*theirs, ATM_POINTS))}")
+    say(f"{lead} tastytrade's own IV (its call and put averaged) within {ATM_POINTS:g} point of ours from its quotes: "
+        f"{_answer(within_points(_mean(*theirs), _mean(*ours), ATM_POINTS))}")
+    say(f"{lead} ours from its quotes within {ATM_POINTS:g} point of ours from Yahoo's: "
+        f"{_answer(within_points(_mean(*ours), _mean(*yahoo_ivs), ATM_POINTS))} (Yahoo's are 15 minutes old in a session)")
 
 
 async def _our_iv30(symbol: str) -> float | None:
@@ -333,7 +403,8 @@ async def probe_metrics(say: Say) -> None:
         agrees = iv30_agrees(ours, number(field(item, "implied-volatility-30-day")))
         say(f"  {symbol}: fields filled: {present(item, METRIC_FIELDS)}")
         say(f"    earnings fields filled: {present(earnings, ('expected-report-date', 'time-of-day', 'estimated'))}")
-        say(f"    IV30 within {IV30_POINTS:g} points of our latest snapshot: {_answer(agrees)}")
+        say(f"    IV30 (tastytrade's own measure, not at the money) within {IV30_POINTS:g} points of our at-the-money IV30: "
+            f"{_answer(agrees)}")
 
 
 async def probe_candles(say: Say, pick: ChainPick | None, now: datetime) -> None:

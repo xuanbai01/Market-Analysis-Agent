@@ -65,6 +65,10 @@ describe("IvHistoryPanel", () => {
     );
     expect(screen.getByTestId("options-iv-history-panel-stats")).toHaveTextContent("IV rank (tastytrade)62%");
     expect(screen.getByTestId("options-iv-history-source")).toHaveTextContent(/Live · tastytrade · read .* · shown to you only, never stored/);
+    // tastytrade's IV is its own measure: not the page's at-the-money IV30, and said so.
+    expect(screen.getByTestId("options-iv-history-measure")).toHaveTextContent(
+      "tastytrade’s IV figures are its own measure, which it doesn’t document. They run a few points above the at-the-money IV30 elsewhere on this page",
+    );
     expect(screen.getByRole("img", { name: /IV and 20-session realized volatility, 252 sessions/ })).toBeInTheDocument();
   });
 

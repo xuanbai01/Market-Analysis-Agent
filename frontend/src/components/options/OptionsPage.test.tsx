@@ -1,11 +1,12 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ApiError } from "../../lib/api";
 import { listRecent } from "../../lib/recent";
-import { fetchOptionsReport } from "../../lib/options-api";
+import * as api from "../../lib/api";
+import { fetchOptionsMacro, fetchOptionsReport } from "../../lib/options-api";
 import { OptionsReportSchema } from "../../lib/options-schemas";
 import { RAW_NO_OPTIONS_REPORT, RAW_OPTIONS_REPORT } from "./fixture";
 import OptionsPage from "./OptionsPage";
@@ -15,15 +16,16 @@ vi.mock("../../lib/options-api", () => ({
   fetchOptionsReport: vi.fn(),
   fetchOptionsChain: vi.fn(),
   fetchOptionsRead: vi.fn(() => new Promise(() => {})),
+  fetchOptionsMacro: vi.fn(),
 }));
 
 const REPORT = OptionsReportSchema.parse(RAW_OPTIONS_REPORT);
 
-function renderPage() {
+function renderPage(path = "/options/nvda") {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={["/options/nvda"]}>
+      <MemoryRouter initialEntries={[path]}>
         <Routes>
           <Route path="/options/:ticker" element={<OptionsPage />} />
           <Route path="/login" element={<div>sign-in page</div>} />
@@ -33,7 +35,25 @@ function renderPage() {
   );
 }
 
-afterEach(() => vi.mocked(fetchOptionsReport).mockReset());
+beforeEach(() => {
+  vi.spyOn(api, "fetchMarketOverview").mockResolvedValue({
+    quotes: [], sentiment: null, generated_at: "2026-12-23T21:00:00Z",
+    vol_curve: [
+      { symbol: "^VIX9D", label: "VIX9D", tracks: "S&P 500", days: 9, value: 12.75, as_of: "2026-12-23" },
+      { symbol: "^VIX", label: "VIX", tracks: "S&P 500", days: 30, value: 15.68, as_of: "2026-12-23" },
+    ],
+  });
+  vi.mocked(fetchOptionsMacro).mockResolvedValue({
+    symbol: "SPY", quoted_at: "2026-12-23T16:00:00-05:00", spot: 600, calendar_through: "2027-12-31", unavailable: null,
+    events: [{ day: "2027-01-13", kinds: ["cpi"], label: "CPI", implied_move: 0.0087, event_sigma: 0.0109, base_vol: 0.112, method: "before_and_after", refused: null, expiries: [] }],
+  });
+});
+
+afterEach(() => {
+  vi.mocked(fetchOptionsReport).mockReset();
+  vi.mocked(fetchOptionsMacro).mockReset();
+  vi.restoreAllMocks();
+});
 
 describe("OptionsPage", () => {
   it("explains each figure: the close named as such, a sentence and stats per chart, a tip on tap", async () => {
@@ -59,6 +79,27 @@ describe("OptionsPage", () => {
     const stats = await screen.findByTestId("options-key-stats");
     expect(screen.getByTestId("options-tiles").compareDocumentPosition(stats)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     expect(within(stats).getByRole("group", { name: "Implied volatility" })).toBeInTheDocument();
+  });
+
+  it("gives a fund its macro events, and a stock none: its report is the event", async () => {
+    vi.mocked(fetchOptionsReport).mockResolvedValue({ ...REPORT, symbol: "SPY", earnings: null });
+    const { unmount } = renderPage();
+    expect(await screen.findByTestId("options-macro-panel")).toHaveTextContent("CPI");
+    expect(vi.mocked(fetchOptionsMacro).mock.calls[0][0]).toBe("NVDA"); // the page's ticker
+    unmount();
+    vi.mocked(fetchOptionsMacro).mockClear();
+    vi.mocked(fetchOptionsReport).mockResolvedValue(REPORT); // a stock: an earnings block
+    renderPage();
+    await screen.findByTestId("options-tiles");
+    expect(screen.queryByTestId("options-macro-panel")).toBeNull();
+    expect(fetchOptionsMacro).not.toHaveBeenCalled();
+  });
+
+  it("sets Cboe's indexes beside SPY's term structure, and no one else's", async () => {
+    vi.mocked(fetchOptionsReport).mockResolvedValue({ ...REPORT, symbol: "SPY", earnings: null });
+    renderPage("/options/spy");
+    expect(await screen.findAllByTestId("options-term-reference")).toHaveLength(2);
+    expect(screen.getByTestId("options-term-panel-stats")).toHaveTextContent("VIX9D (Cboe), 9 days12.8%");
   });
 
   it("shows whole-chain open interest when the daily run has stored some, and not otherwise", async () => {

@@ -58,6 +58,14 @@ describe("TermStructureChart", () => {
     expect(screen.queryByTestId("options-term-rv")).toBeNull();
   });
 
+  it("sets Cboe's indexes beside the expiries, named in the legend", () => {
+    const reference = { tracks: "S&P 500", points: [{ label: "VIX9D", days: 9, iv: 0.1275 }, { label: "VIX", days: 30, iv: 0.1568 }] };
+    render(<TermStructureChart expiries={REPORT.expiries} rv20={null} reference={reference} />);
+    expect(screen.getAllByTestId("options-term-reference")).toHaveLength(2);
+    expect(screen.getByTestId("options-term")).toHaveTextContent("Cboe's index, from S&P 500 options");
+    expect(screen.getAllByTestId("options-term-reference")[1].querySelector("title")).toHaveTextContent("VIX 15.7%");
+  });
+
   it("draws nothing for fewer than two expiries", () => {
     const { container } = render(<TermStructureChart expiries={[]} rv20={0.2} />);
     expect(container).toBeEmptyDOMElement();

@@ -73,6 +73,15 @@ describe("PreTradeBody", () => {
     expect(screen.getByTestId("pretrade-report")).toHaveTextContent("NVDA's next report, on Jan 28, comes after this expiry.");
   });
 
+  it("keeps what's scheduled when the strategy can't be priced, and says why there are no odds", () => {
+    render(<PreTradeBody {...base} analysis={null} expiry="2027-02-19" closes={RISING} pricesFailed={false} scheduled={{ kind: "report", earnings: EARNINGS }} />);
+    expect(screen.queryByTestId("position-odds")).toBeNull();
+    expect(screen.getByTestId("pretrade-unpriced")).toHaveTextContent(
+      "No chance of profit here: the strategy has no price at mid or at the natural price.",
+    );
+    expect(screen.getByTestId("pretrade-report")).toHaveTextContent("NVDA reports on Jan 28, before this expiry");
+  });
+
   it("lists a fund's macro events before the expiry with the moves priced for them", () => {
     render(<PreTradeBody {...base} symbol="SPY" expiry="2027-01-15" closes={RISING} pricesFailed={false} scheduled={{ kind: "macro", moves: MOVES, failed: false }} />);
     const rows = screen.getAllByTestId("pretrade-event");

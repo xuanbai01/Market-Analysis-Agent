@@ -166,6 +166,19 @@ describe("OptionsPage", () => {
     expect(screen.queryByTestId("pretrade-owner")).toBeNull();
   });
 
+  it("keeps the pre-trade check's report when no strategy can be priced, and reads no trades for it", async () => {
+    setOwnerKey(OWNER_KEY);
+    const unquoted = { ...REPORT.chain!, rows: REPORT.chain!.rows.map((r) => ({ ...r, call_bid: 0, call_ask: 0, put_bid: 0, put_ask: 0 })) };
+    vi.mocked(fetchOptionsReport).mockResolvedValue({ ...REPORT, chain: unquoted });
+    renderPage();
+    expect(await screen.findByTestId("strategy-unavailable")).toBeInTheDocument();
+    const check = await screen.findByTestId("pretrade");
+    expect(within(check).getByTestId("pretrade-report")).toHaveTextContent("NVDA reports on Nov 17, before this expiry");
+    expect(within(check).getByTestId("pretrade-unpriced")).toBeInTheDocument();
+    expect(within(check).getByTestId("pretrade-owner-unpriced")).toHaveTextContent("Your fees and record need a strategy with a price.");
+    expect(fetchOwnerTrades).not.toHaveBeenCalled();
+  });
+
   it("forgets an owner key the trades route refuses", async () => {
     setOwnerKey(OWNER_KEY);
     vi.mocked(fetchOptionsReport).mockResolvedValue(REPORT);

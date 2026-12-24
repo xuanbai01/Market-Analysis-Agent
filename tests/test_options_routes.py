@@ -79,10 +79,10 @@ class _Service:
             raise self.fail
         return MacroMoves(symbol=symbol, quoted_at=NOW, spot=600.0, events=[], calendar_through=date(2027, 12, 10))
 
-    def has_macro(self, symbol: str) -> bool:
-        return symbol in self.fresh and symbol in self.macro
+    def macro_fetches(self, symbol: str) -> int:
+        return self.fetches.get(symbol, 12 if symbol not in self.fresh else 0)
 
-    macro: set[str] = set()
+    fetches: dict[str, int] = {}
 
     def has_chain(self, symbol: str, expiry: date) -> bool:
         return symbol in self.fresh and expiry in self.chains
@@ -109,7 +109,7 @@ async def setup(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[tuple[AsyncCli
     monkeypatch.setattr(options_router, "get_read", service.get_read)
     monkeypatch.setattr(options_router, "has_read", service.has_read)
     monkeypatch.setattr(options_router, "get_macro", service.get_macro)
-    monkeypatch.setattr(options_router, "has_macro", service.has_macro)
+    monkeypatch.setattr(options_router, "macro_fetches", service.macro_fetches)
     monkeypatch.setattr(settings_module.settings, "OPTIONS_READ_RATE_LIMIT_PER_HOUR", 2)
     monkeypatch.setattr(settings_module.settings, "BACKEND_SHARED_SECRET", "")
     monkeypatch.setattr(settings_module.settings, "OPTIONS_RATE_LIMIT_PER_HOUR", 2)
@@ -294,22 +294,26 @@ async def test_macro_errors(setup: Any, error: Exception, status: int) -> None:
     assert (await client.get("/v1/options/ZZZZ/macro")).status_code == status
 
 
-async def test_a_cold_macro_read_counts_its_build_and_its_fetches(setup: Any) -> None:
-    """A build is about a dozen Yahoo calls and the events' expiries about
-    two dozen more, so a cold read is two lookups; a build already cached,
-    one; everything cached, none (the security review)."""
+async def test_a_macro_read_counts_a_lookup_per_six_expiries_it_asks_for(setup: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A build is about a dozen Yahoo calls, and so are six expiries (two
+    calls each): a cold read is the build and its worst batch, three
+    lookups; a batch already read is free (the security review)."""
     client, service = setup
-    assert (await client.get("/v1/options/T0/macro")).status_code == 200  # two of the two
-    assert (await client.get("/v1/options/T1/macro")).status_code == 429
-    service.fresh, service.macro = {"T0"}, {"T0"}
+    monkeypatch.setattr(settings_module.settings, "OPTIONS_RATE_LIMIT_PER_HOUR", 4)
+    deps.reset_options_rate_limit_for_tests()
+    assert (await client.get("/v1/options/T0/macro")).status_code == 200  # 1 + 2 of the 4
+    assert (await client.get("/v1/options/T1/macro")).status_code == 429  # 1 left, 3 asked
+    service.fresh = {"T0"}
+    service.fetches = {"T0": 0}
     assert (await client.get("/v1/options/T0/macro")).status_code == 200  # free
 
 
-async def test_a_macro_read_on_a_cached_build_counts_once(setup: Any) -> None:
+async def test_a_batch_on_a_cached_build_counts_its_expiries_only(setup: Any) -> None:
     client, service = setup
-    service.fresh = {"T0", "T1", "T2"}
-    statuses = [(await client.get(f"/v1/options/T{i}/macro")).status_code for i in range(3)]
-    assert statuses == [200, 200, 429]
+    service.fresh = {"T0", "T1"}
+    service.fetches = {"T0": 5, "T1": 7}
+    assert (await client.get("/v1/options/T0/macro")).status_code == 200  # 1 of 2
+    assert (await client.get("/v1/options/T1/macro")).status_code == 429  # 7 is two lookups
 
 
 async def test_the_macro_route_passes_track_through(setup: Any) -> None:

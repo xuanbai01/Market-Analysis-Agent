@@ -405,45 +405,7 @@ async def test_the_live_chain_reads_the_cached_price_and_yield(world: Any) -> No
     assert orp.cached_underlying("TEST") == (SPOT, DIVIDEND)
 
 
-
-# ── more expiries into the cached build (the macro moves) ───────────────
-
-
-async def test_smiles_with_reads_the_picked_expiries_the_build_lacks_once(world: Any) -> None:
-    yahoo, _store, _clock = world
-    yahoo.skip = {EXP_48}  # the build doesn't read it
-    await _report()
-    yahoo.skip = set()
-    pick = lambda _listed, _quoted_at: {EXP_20, EXP_48}  # noqa: E731
-    assert not orp.has_expiries("TEST", pick)
-    read = await orp.smiles_with(None, "TEST", pick, now=NOW)  # type: ignore[arg-type]
-    assert yahoo.alone == [EXP_48]  # only the one it lacked
-    assert set(read.smiles) >= {EXP_20, EXP_48}
-    assert read.quoted_at == QUOTED_AT and read.listed == (EXP_20, EXP_48) and read.spot is not None
-    assert orp.has_expiries("TEST", pick)
-    await orp.smiles_with(None, "TEST", pick, now=NOW)  # type: ignore[arg-type]
-    assert yahoo.alone == [EXP_48]  # kept with the build
-
-
-async def test_an_expiry_with_nothing_to_price_isn_t_asked_again(world: Any) -> None:
-    yahoo, _store, _clock = world
-    yahoo.skip = {EXP_48}
-    await _report()
-    pick = lambda _listed, _quoted_at: {EXP_48}  # noqa: E731
-    read = await orp.smiles_with(None, "TEST", pick, now=NOW)  # type: ignore[arg-type]
-    assert EXP_48 not in read.smiles
-    assert orp.has_expiries("TEST", pick)  # answered: unusable, not to be fetched again
-    await orp.smiles_with(None, "TEST", pick, now=NOW)  # type: ignore[arg-type]
-    assert yahoo.alone == [EXP_48]
-
-
-async def test_a_symbol_with_no_options_reads_no_smiles(world: Any) -> None:
-    read = await orp.smiles_with(None, "BRK-A", lambda _l, _q: set(), now=NOW)  # type: ignore[arg-type]
-    assert read.smiles == {} and read.listed == () and read.spot is None
-    assert orp.has_expiries("BRK-A", lambda _l, _q: {EXP_20})
-
-
-# ── from the macro route's security review ──────────────────────────────
+# ── the macro route's batch: the events' expiries read together ─────────
 
 
 class _Session:
@@ -456,65 +418,100 @@ class _Session:
         self.events.append("close")
 
 
-async def test_no_database_connection_is_held_while_expiries_are_fetched(world: Any) -> None:
+def _pick(*days: date) -> Any:
+    return lambda _listed, _quoted_at: set(days)
+
+
+async def test_a_batch_reads_the_picked_expiries_together_once_per_build(world: Any) -> None:
+    """Every expiry the events need is read in one batch at one quote time,
+    the build's own included: a pair of a build expiry and one read minutes
+    later would mix two markets' prices (the security review)."""
+    yahoo, _store, _clock = world
+    await _report()
+    assert orp.batch_fetches("TEST", _pick(EXP_20, EXP_48), now=NOW) == 2
+    read = await orp.read_batch(None, "TEST", _pick(EXP_20, EXP_48), now=NOW)  # type: ignore[arg-type]
+    assert sorted(yahoo.alone) == [EXP_20, EXP_48]  # both, though the build read them
+    assert set(read.smiles) == {EXP_20, EXP_48} and read.unavailable is None
+    assert read.quoted_at == orp.mc.quote_time(NOW) and read.spot is not None and read.listed == (EXP_20, EXP_48)
+    assert orp.batch_fetches("TEST", _pick(EXP_20, EXP_48), now=NOW) == 0
+    await orp.read_batch(None, "TEST", _pick(EXP_20, EXP_48), now=NOW)  # type: ignore[arg-type]
+    assert len(yahoo.alone) == 2  # kept with the build
+
+
+async def test_a_batch_keeps_smiles_not_quotes_and_leaves_the_build_s_chains(world: Any) -> None:
+    yahoo, _store, _clock = world
+    await _report()
+    before = dict(orp._cache["TEST"].built.fetched.chains)
+    await orp.read_batch(None, "TEST", _pick(EXP_20), now=NOW)  # type: ignore[arg-type]
+    assert orp._cache["TEST"].built.fetched.chains == before
+
+
+async def test_no_database_connection_is_held_while_yahoo_is_asked(world: Any) -> None:
     yahoo, _store, _clock = world
     events: list[str] = []
-    original = yahoo.fetch_expiry
+    original = orp.options_chain.fetch_expiry
 
     def fetch_expiry(symbol: str, expiry: date, **kw: Any) -> Any:
         events.append("fetch")
         return original(symbol, expiry, **kw)
 
-    yahoo.fetch_expiry = fetch_expiry
-    orp.options_chain.fetch_expiry = fetch_expiry  # type: ignore[assignment]  # the fixture's patch, reapplied
-    yahoo.skip = {EXP_48}
+    orp.options_chain.fetch_expiry = fetch_expiry  # type: ignore[assignment]  # restored by the fixture's monkeypatch
     await _report()
-    yahoo.skip = set()
-    await orp.smiles_with(_Session(events), "TEST", lambda _l, _q: {EXP_48}, now=NOW)  # type: ignore[arg-type]
+    await orp.read_batch(_Session(events), "TEST", _pick(EXP_48), now=NOW)  # type: ignore[arg-type]
     assert events == ["close", "fetch"]
     events.clear()
-    await orp.get_chain(_Session(events), "TEST", EXP_20, now=NOW)  # type: ignore[arg-type]
-    assert events[0] == "close"
+    yahoo.skip = {EXP_48}
+    orp.clear_cache()
+    await _report()  # the build lacks EXP_48
+    yahoo.skip = set()
+    await orp.get_chain(_Session(events), "TEST", EXP_48, now=NOW)  # type: ignore[arg-type]
+    assert events == ["close", "fetch"]
 
 
 async def test_a_pick_reads_only_listed_expiries_and_at_most_twelve(world: Any) -> None:
     yahoo, _store, _clock = world
     await _report()
     unlisted = {date(2026, 12, 1) + timedelta(days=i) for i in range(30)}
-    read = await orp.smiles_with(None, "TEST", lambda _l, _q: unlisted, now=NOW)  # type: ignore[arg-type]
-    assert yahoo.alone == [] and set(read.smiles) <= set(yahoo.listed)
+    assert orp.batch_fetches("TEST", lambda _l, _q: unlisted | {EXP_20}, now=NOW) == 1
+    await orp.read_batch(None, "TEST", lambda _l, _q: unlisted | {EXP_20}, now=NOW)  # type: ignore[arg-type]
+    assert yahoo.alone == [EXP_20]
     assert orp.MAX_PICKED == 12
 
 
-async def test_a_failed_fetch_answers_from_what_s_read_and_waits_before_asking_again(world: Any) -> None:
+async def test_a_failed_batch_says_so_and_waits_before_asking_again(world: Any) -> None:
     yahoo, _store, clock = world
-    yahoo.skip = {EXP_48}
     await _report()
-    yahoo.skip = set()
     yahoo.broken = True
-    pick = lambda _l, _q: {EXP_48}  # noqa: E731
-    read = await orp.smiles_with(None, "TEST", pick, now=NOW)  # type: ignore[arg-type]
-    assert EXP_48 not in read.smiles and EXP_20 in read.smiles  # what it had, not a 503
-    assert orp.has_expiries("TEST", pick)  # no fetch while it waits: free
+    read = await orp.read_batch(None, "TEST", _pick(EXP_48), now=NOW)  # type: ignore[arg-type]
+    assert read.smiles == {} and read.unavailable is not None and "try again" in read.unavailable
+    assert orp.batch_fetches("TEST", _pick(EXP_48), now=NOW) == 0  # nothing asked while it waits: free
     yahoo.broken = False
     asked = len(yahoo.alone)
-    await orp.smiles_with(None, "TEST", pick, now=NOW)  # type: ignore[arg-type]
+    assert (await orp.read_batch(None, "TEST", _pick(EXP_48), now=NOW)).unavailable is not None  # type: ignore[arg-type]
     assert len(yahoo.alone) == asked  # not asked again yet
     clock[0] += orp.RETRY_AFTER_FAILURE_SECONDS + 1
-    assert not orp.has_expiries("TEST", pick)
-    await orp.smiles_with(None, "TEST", pick, now=NOW)  # type: ignore[arg-type]
-    assert EXP_48 in (await orp.smiles_with(None, "TEST", pick, now=NOW)).smiles  # type: ignore[arg-type]
+    orp._cache["TEST"].expires_at = clock[0] + 600  # the build still cached
+    assert orp.batch_fetches("TEST", _pick(EXP_48), now=NOW) == 1
+    read = await orp.read_batch(None, "TEST", _pick(EXP_48), now=NOW)  # type: ignore[arg-type]
+    assert EXP_48 in read.smiles and read.unavailable is None
 
 
-async def test_a_build_from_an_earlier_session_takes_no_new_quotes(world: Any) -> None:
-    """Served stale after a failed rebuild, the build's quote time is the
-    session before: quotes fetched today would be priced a session wrong."""
-    yahoo, _store, clock = world
-    yahoo.skip = {EXP_48}
+async def test_a_build_from_an_earlier_session_reads_no_batch(world: Any) -> None:
+    """Served stale after a failed rebuild, the build is the session
+    before's: today's quotes on it would pair two sessions."""
+    yahoo, _store, _clock = world
     await _report()  # Friday's close
-    yahoo.skip = set()
     monday = datetime(2026, 11, 16, 18, tzinfo=UTC)
-    pick = lambda _l, _q: {EXP_48}  # noqa: E731
-    read = await orp.smiles_with(None, "TEST", pick, now=monday)  # type: ignore[arg-type]
-    assert EXP_48 not in read.smiles and yahoo.alone == []
-    assert orp.has_expiries("TEST", pick, now=monday)
+    read = await orp.read_batch(None, "TEST", _pick(EXP_48), now=monday)  # type: ignore[arg-type]
+    assert read.smiles == {} and yahoo.alone == [] and "earlier session" in (read.unavailable or "")
+    assert orp.batch_fetches("TEST", _pick(EXP_48), now=monday) == 0
+
+
+async def test_an_uncached_build_counts_its_worst_batch(world: Any) -> None:
+    assert orp.batch_fetches("COLD", _pick(EXP_48), now=NOW) == orp.MAX_PICKED
+
+
+async def test_a_symbol_with_no_options_reads_no_batch(world: Any) -> None:
+    read = await orp.read_batch(None, "BRK-A", _pick(EXP_20), now=NOW)  # type: ignore[arg-type]
+    assert read.smiles == {} and read.listed == () and read.spot is None
+    assert orp.batch_fetches("BRK-A", _pick(EXP_20), now=NOW) == 0

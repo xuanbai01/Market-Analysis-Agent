@@ -109,12 +109,12 @@ async def test_the_service_reads_the_events_expiries_and_solves_each(monkeypatch
 
     asked: list[set[date]] = []
 
-    async def smiles_with(_session: object, symbol: str, pick: object, *, now: object = None, track: bool = True) -> orp.ChainRead:
+    async def read_batch(_session: object, symbol: str, pick: object, *, now: object = None, track: bool = True) -> orp.ChainRead:
         wanted = pick(LISTED, QUOTED_AT)  # type: ignore[operator]
         asked.append(wanted)
         return orp.ChainRead(quoted_at=QUOTED_AT, spot=600.0, listed=LISTED, smiles={d: _smile(d) for d in wanted})
 
-    monkeypatch.setattr(omac.orp, "smiles_with", smiles_with)
+    monkeypatch.setattr(omac.orp, "read_batch", read_batch)
     result = await omac.get_macro(None, "SPY")  # type: ignore[arg-type]
     assert asked and asked[0] == omac.needed_expiries(LISTED, QUOTED_AT, omac.upcoming(QUOTED_AT))
     assert result.symbol == "SPY" and result.spot == 600.0 and result.calendar_through == cal.THROUGH
@@ -127,10 +127,10 @@ async def test_the_service_reads_the_events_expiries_and_solves_each(monkeypatch
 async def test_a_refusal_names_the_event_in_words(monkeypatch: pytest.MonkeyPatch) -> None:
     from app.services import options_report as orp
 
-    async def smiles_with(*_a: object, **_k: object) -> orp.ChainRead:
+    async def read_batch(*_a: object, **_k: object) -> orp.ChainRead:
         return orp.ChainRead(quoted_at=QUOTED_AT, spot=600.0, listed=(), smiles={})
 
-    monkeypatch.setattr(omac.orp, "smiles_with", smiles_with)
+    monkeypatch.setattr(omac.orp, "read_batch", read_batch)
     result = await omac.get_macro(None, "SPY")  # type: ignore[arg-type]
     assert result.events[0].refused == "no listed expiry after the jobs report"
     assert result.events[1].refused == "no listed expiry after the CPI release"
@@ -180,3 +180,42 @@ def test_the_window_s_events_beyond_the_cap_are_kept_for_the_check() -> None:
     every = omac.in_window(datetime(2027, 4, 12, 16, tzinfo=mc.ET))
     assert len(every) > omac.MAX_EVENTS
     assert omac.upcoming(datetime(2027, 4, 12, 16, tzinfo=mc.ET)) == every[: omac.MAX_EVENTS]
+
+
+async def test_a_batch_yahoo_didn_t_answer_is_said_once_not_per_event(monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.services import options_report as orp
+
+    async def read_batch(*_a: object, **_k: object) -> orp.ChainRead:
+        return orp.ChainRead(quoted_at=QUOTED_AT, spot=600.0, listed=LISTED, smiles={}, unavailable="Yahoo didn't answer; try again in a few minutes")
+
+    monkeypatch.setattr(omac.orp, "read_batch", read_batch)
+    result = await omac.get_macro(None, "SPY")  # type: ignore[arg-type]
+    assert result.unavailable == "Yahoo didn't answer; try again in a few minutes"
+    assert result.events and all(e.implied_move is None for e in result.events)
+
+
+def test_an_fomc_decision_later_today_is_listed_and_refused_not_dropped() -> None:
+    """At 10:45 on a decision day the 2:00 pm statement is still ahead and
+    priced in every expiry, but there's no expiry before it to read it
+    from (the security review): it's listed, refused with that reason."""
+    morning = datetime(2027, 1, 27, 10, 45, tzinfo=mc.ET)
+    events = omac.upcoming(morning)
+    assert events[0].day == date(2027, 1, 27)
+    smiles = [_smile(d) for d in LISTED if d >= date(2027, 1, 27)]
+    first = omac.macro_moves(smiles, morning, events)[0]
+    assert first.move.event_sigma is None
+    assert first.move.refused == "the FOMC decision comes out today at 2:00 pm ET, with no expiry before it to read it from"
+    afternoon = datetime(2027, 1, 27, 14, 30, tzinfo=mc.ET)
+    assert date(2027, 1, 27) not in [e.day for e in omac.upcoming(afternoon)]
+
+
+def test_cpi_on_its_own_morning_has_already_come_out() -> None:
+    assert date(2027, 1, 13) not in [e.day for e in omac.upcoming(datetime(2027, 1, 13, 9, 0, tzinfo=mc.ET))]
+
+
+def test_no_expiry_past_the_window_is_read() -> None:
+    """event_move refuses a first expiry after the event more than 60 days
+    out, so reading one would spend a Yahoo call for nothing."""
+    sparse = (date(2027, 1, 7), date(2027, 3, 19))  # nothing after the jobs report within 60 days
+    events = cal.events_between(date(2027, 1, 8), date(2027, 1, 8))
+    assert omac.needed_expiries(sparse, QUOTED_AT, events) == set()

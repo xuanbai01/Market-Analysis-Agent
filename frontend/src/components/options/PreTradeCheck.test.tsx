@@ -31,7 +31,7 @@ const base = { symbol: "NVDA", expiry: "2027-01-15", analysis: ANALYSIS, basis: 
 
 describe("PreTradeBody", () => {
   it("sets the chance the options price beside how often past moves ended in profit", () => {
-    render(<PreTradeBody {...base} closes={RISING} scheduled={{ kind: "report", earnings: EARNINGS }} />);
+    render(<PreTradeBody {...base} closes={RISING} pricesFailed={false} scheduled={{ kind: "report", earnings: EARNINGS }} />);
     const odds = screen.getByTestId("position-odds");
     expect(odds).toHaveTextContent("Chance of profit at Jan 15, at mid prices");
     expect(within(screen.getByTestId("position-odds-market")).getByText("42%")).toBeInTheDocument();
@@ -42,26 +42,39 @@ describe("PreTradeBody", () => {
   });
 
   it("names the prices it's at", () => {
-    render(<PreTradeBody {...base} basis="natural" closes={RISING} scheduled={{ kind: "report", earnings: EARNINGS }} />);
+    render(<PreTradeBody {...base} basis="natural" closes={RISING} pricesFailed={false} scheduled={{ kind: "report", earnings: EARNINGS }} />);
     expect(screen.getByTestId("position-odds")).toHaveTextContent("at the natural price");
   });
 
-  it("says when the price history isn't there", () => {
-    render(<PreTradeBody {...base} closes={null} scheduled={{ kind: "report", earnings: EARNINGS }} />);
-    expect(screen.getByTestId("position-odds-history")).toHaveTextContent("needs the stock's price history");
+  it("says why there's no past-moves figure: reading, failed, no session left, too little history", () => {
+    const report = { kind: "report" as const, earnings: EARNINGS };
+    const history = () => screen.getByTestId("position-odds-history");
+    const { rerender } = render(<PreTradeBody {...base} closes={null} pricesFailed={false} scheduled={report} />);
+    expect(history()).toHaveTextContent("reading five years of closes…");
     expect(screen.queryByTestId("pretrade-history")).toBeNull();
+    rerender(<PreTradeBody {...base} closes={null} pricesFailed scheduled={report} />);
+    expect(history()).toHaveTextContent("the price history couldn't be read");
+    rerender(<PreTradeBody {...base} sessions={0} closes={RISING} pricesFailed={false} scheduled={report} />);
+    expect(history()).toHaveTextContent("no session left before this expiry");
+    rerender(<PreTradeBody {...base} closes={RISING.slice(0, 30)} pricesFailed={false} scheduled={report} />);
+    expect(history()).toHaveTextContent("too little price history to count");
+  });
+
+  it("says why the options price no chance: no smile", () => {
+    render(<PreTradeBody {...base} analysis={{ ...ANALYSIS, pop: null }} closes={RISING} pricesFailed={false} scheduled={{ kind: "report", earnings: EARNINGS }} />);
+    expect(screen.getByTestId("position-odds-market")).toHaveTextContent("no smile at this expiry");
   });
 
   it("names a report before the expiry, or the next one after it", () => {
-    const { unmount } = render(<PreTradeBody {...base} expiry="2027-02-19" closes={RISING} scheduled={{ kind: "report", earnings: EARNINGS }} />);
+    const { unmount } = render(<PreTradeBody {...base} expiry="2027-02-19" closes={RISING} pricesFailed={false} scheduled={{ kind: "report", earnings: EARNINGS }} />);
     expect(screen.getByTestId("pretrade-report")).toHaveTextContent("NVDA reports on Jan 28, before this expiry: options imply a ±6.1% move for it.");
     unmount();
-    render(<PreTradeBody {...base} closes={RISING} scheduled={{ kind: "report", earnings: EARNINGS }} />);
+    render(<PreTradeBody {...base} closes={RISING} pricesFailed={false} scheduled={{ kind: "report", earnings: EARNINGS }} />);
     expect(screen.getByTestId("pretrade-report")).toHaveTextContent("NVDA's next report, on Jan 28, comes after this expiry.");
   });
 
   it("lists a fund's macro events before the expiry with the moves priced for them", () => {
-    render(<PreTradeBody {...base} symbol="SPY" expiry="2027-01-15" closes={RISING} scheduled={{ kind: "macro", moves: MOVES, failed: false }} />);
+    render(<PreTradeBody {...base} symbol="SPY" expiry="2027-01-15" closes={RISING} pricesFailed={false} scheduled={{ kind: "macro", moves: MOVES, failed: false }} />);
     const rows = screen.getAllByTestId("pretrade-event");
     expect(rows).toHaveLength(2); // Jan 27 is after the expiry
     expect(rows[0]).toHaveTextContent("Jobs report");
@@ -72,16 +85,16 @@ describe("PreTradeBody", () => {
   });
 
   it("says when no macro event comes before the expiry", () => {
-    render(<PreTradeBody {...base} symbol="SPY" expiry="2027-01-07" closes={RISING} scheduled={{ kind: "macro", moves: MOVES, failed: false }} />);
+    render(<PreTradeBody {...base} symbol="SPY" expiry="2027-01-07" closes={RISING} pricesFailed={false} scheduled={{ kind: "macro", moves: MOVES, failed: false }} />);
     expect(screen.queryByTestId("pretrade-event")).toBeNull();
     expect(screen.getByTestId("pretrade-macro-note")).toHaveTextContent("No CPI release, jobs report or FOMC decision before this expiry.");
   });
 
   it("says while the macro moves are read, and when they couldn't be", () => {
-    const { unmount } = render(<PreTradeBody {...base} symbol="SPY" closes={RISING} scheduled={{ kind: "macro", moves: null, failed: false }} />);
+    const { unmount } = render(<PreTradeBody {...base} symbol="SPY" closes={RISING} pricesFailed={false} scheduled={{ kind: "macro", moves: null, failed: false }} />);
     expect(screen.getByTestId("pretrade-macro-note")).toHaveTextContent("Reading CPI, the jobs report and the Fed's days…");
     unmount();
-    render(<PreTradeBody {...base} symbol="SPY" closes={RISING} scheduled={{ kind: "macro", moves: null, failed: true }} />);
+    render(<PreTradeBody {...base} symbol="SPY" closes={RISING} pricesFailed={false} scheduled={{ kind: "macro", moves: null, failed: true }} />);
     expect(screen.getByTestId("pretrade-macro-note")).toHaveTextContent("The macro events couldn't be read");
   });
 });

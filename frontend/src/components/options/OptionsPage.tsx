@@ -295,6 +295,7 @@ export default function OptionsPage() {
               spot={report.spot}
               quotedAt={report.quoted_at}
               skew25={report.skew25}
+              earnings={report.earnings}
             />
           )}
         </>

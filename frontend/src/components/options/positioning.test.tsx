@@ -23,6 +23,10 @@ import { OpenInterestChart } from "./OpenInterestChart";
 import { TopOpenInterest } from "./TopOpenInterest";
 
 vi.mock("../../lib/options-api", () => ({ fetchOptionsChain: vi.fn() }));
+vi.mock("../../lib/api", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../lib/api")>()),
+  fetchMarketPrices: vi.fn(() => new Promise(() => {})),
+}));
 
 const text = (s: Sentence | null) => (s === null ? null : s.map((p) => (typeof p === "string" ? p : `**${p.strong}**`)).join(""));
 
@@ -201,6 +205,7 @@ describe("the expiry panel's positioning block", () => {
             spot={162.85}
             quotedAt={REPORT.quoted_at}
             skew25={REPORT.skew25}
+            earnings={REPORT.earnings}
           />
         </MemoryRouter>
       </QueryClientProvider>,

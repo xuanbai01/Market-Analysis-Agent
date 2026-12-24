@@ -78,11 +78,14 @@ export function OddsPanel({
   market,
   history,
   spread,
+  missing = {},
 }: {
   expiryLabel: string;
   market: number | null;
   history: { share: number; years: number } | null;
   spread: boolean;
+  /** Why a figure is missing, where the caller knows better than the defaults. */
+  missing?: { market?: string; history?: string };
 }) {
   const years = history ? Math.max(1, Math.round(history.years)) : null;
   return (
@@ -91,13 +94,13 @@ export function OddsPanel({
       <OddsBar
         label="Option prices imply"
         share={spread ? null : market}
-        missing={spread ? "no single figure for a spread across expiries" : "needs the expiry's option chain"}
+        missing={spread ? "no single figure for a spread across expiries" : (missing.market ?? "needs the expiry's option chain")}
         testId="position-odds-market"
       />
       <OddsBar
         label={years ? `Past ${years} year${years === 1 ? "" : "s"} of moves` : "Past moves"}
         share={history?.share ?? null}
-        missing="needs the stock's price history"
+        missing={missing.history ?? "needs the stock's price history"}
         testId="position-odds-history"
       />
     </div>

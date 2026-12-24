@@ -12,6 +12,11 @@ import { ExpirySection } from "./ExpirySection";
 import { RAW_OPTIONS_REPORT } from "./fixture";
 
 vi.mock("../../lib/options-api", () => ({ fetchOptionsReport: vi.fn(), fetchOptionsChain: vi.fn() }));
+// The pre-trade check's five years of closes stay on their way: these tests are about the expiry.
+vi.mock("../../lib/api", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../lib/api")>()),
+  fetchMarketPrices: vi.fn(() => new Promise(() => {})),
+}));
 vi.mock("../../lib/owner-api", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../lib/owner-api")>()),
   fetchLiveChain: vi.fn(),
@@ -29,6 +34,7 @@ function section(initial = CHAIN, listed = REPORT.listed_expiries) {
       spot={REPORT.spot}
       quotedAt={REPORT.quoted_at}
       skew25={REPORT.skew25}
+      earnings={REPORT.earnings}
     />
   );
 }

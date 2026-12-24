@@ -48,6 +48,8 @@ describe("reportLabel", () => {
     );
     expect(reportLabel(row("A", {}, { next_report: "2026-12-24", days_to_report: 1, report_time: "BMO" }))).toBe("Dec 24 · 1 day · before the open");
     expect(reportLabel(row("A", {}, { next_report: "2026-12-23", days_to_report: 0 }))).toBe("Dec 23 · today");
+    // No flag from tastytrade: unknown, not confirmed.
+    expect(reportLabel(row("A", {}, { next_report: "2027-01-28", days_to_report: 36, report_estimated: null }))).toBe("Jan 28 · 36 days · unconfirmed");
   });
 
   it("is a dash with no report ahead", () => {

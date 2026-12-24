@@ -51,7 +51,9 @@ export function reportLabel(row: ScreenerRow): string {
   const days = row.days_to_report;
   const parts = [dateLabel(row.next_report), days === 0 ? "today" : days === 1 ? "1 day" : `${days} days`];
   if (row.report_time) parts.push(TIME[row.report_time]);
-  if (row.report_estimated) parts.push("est.");
+  // tastytrade's flag: an estimate, or unknown when it sent none (not "confirmed").
+  if (row.report_estimated === true) parts.push("est.");
+  else if (row.report_estimated === null) parts.push("unconfirmed");
   return parts.join(" · ");
 }
 

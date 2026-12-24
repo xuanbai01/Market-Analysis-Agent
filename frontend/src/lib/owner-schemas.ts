@@ -307,7 +307,7 @@ export const ScreenerRowSchema = z.object({
   expected_move_30d: MaybeNum,
   next_report: z._default(z.nullable(z.string()), null),
   report_time: z._default(z.nullable(z.enum(["BMO", "AMC"])), null),
-  report_estimated: z._default(z.boolean(), false),
+  report_estimated: z._default(z.nullable(z.boolean()), null),
   days_to_report: z._default(MaybeNum, null),
 });
 export type ScreenerRow = z.infer<typeof ScreenerRowSchema>;

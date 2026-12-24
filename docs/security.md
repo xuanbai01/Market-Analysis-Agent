@@ -55,7 +55,7 @@ Active mitigations for the OWASP Top 10, scoped to this project's stack (FastAPI
   - **The watchlist screener** (`owner_screener`, `/v1/owner/screener?symbols=`):
     - **What reaches tastytrade:** the watchlist's tickers, in one `/market-metrics` call, as the positions page's quotes send the holdings. A watchlist, not a market scan: at most 40 tickers (tastytrade's terms forbid collecting across the market).
     - **Memory only:** the rows are kept a minute for at most 4 watchlists. Never stored.
-    - **The tickers:** checked by the route (each a ticker, no empty entry, the query at most 600 characters) and again by the service in tastytrade's form, so no comma or other syntax reaches the query. A bad list is a 422, not a 404, which the page reads as a refused key.
+    - **The tickers:** checked by the route (each a ticker, no empty entry, the query at most 700 characters, room for 40 of the longest tickers) and again by the service in tastytrade's form, so no comma or other syntax reaches the query. A bad list is a 422, not a 404, which the page reads as a refused key.
     - **Ranges:**
       - every figure goes through `metrics_of`'s range checks, and a timestamp at the calendar's edge is no time, not a 500;
       - a report date that isn't a date from today to a year ahead is none, a report time is one of tastytrade's two or none, and the estimate flag is tastytrade's boolean or unknown;

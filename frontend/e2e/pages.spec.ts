@@ -269,6 +269,11 @@ test("the positions page, at a glance", async ({ page }) => {
   await page.goto("/positions");
   await expect(page.getByTestId("positions-total-pnl")).toContainText("+$1,310");
   await expect(page.getByTestId("positions-overview-row")).toHaveCount(2);
+  // The digest: NVDA's short call half a sigma off, and a report before its expiry.
+  const watch1 = page.getByTestId("positions-watch-row");
+  await expect(watch1).toHaveCount(1);
+  await expect(watch1).toContainText("short $175 call");
+  await expect(watch1).toContainText("reports Nov 17");
   const nvda = page.getByTestId("position-group").first();
   await expect(nvda.getByTestId("position-pnl")).toHaveText("+$1,400");
   await expect(nvda.getByTestId("position-badge-earnings")).toBeVisible();

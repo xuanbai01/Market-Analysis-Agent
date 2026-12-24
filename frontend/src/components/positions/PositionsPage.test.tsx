@@ -241,6 +241,22 @@ describe("PositionsPage", () => {
     expect(within(cards[9]).queryByTestId("position-context-skipped")).toBeNull();
   });
 
+  it("leads with what's worth a look, from the cards' own reads", async () => {
+    setOwnerKey("k".repeat(40));
+    vi.mocked(fetchOwnerPositions).mockResolvedValue(POSITIONS);
+    renderPage();
+    const watch = await screen.findByTestId("positions-watch");
+    // NVDA's short 175 call is half a sigma off, and it reports before the expiry.
+    await waitFor(() => expect(within(watch).getByTestId("positions-watch-row")).toHaveTextContent("reports Nov 17, before Dec 11"));
+    const row = within(watch).getByTestId("positions-watch-row");
+    expect(row).toHaveTextContent("NVDA");
+    // Once the held expiry's chain is in, the sigma is its at-the-money IV's (60.4%), not the leg's 58%.
+    await waitFor(() => expect(row).toHaveTextContent("short $175 call 7.2% above, 0.4σ by Dec 11"));
+    await waitFor(() => expect(within(watch).getByTestId("positions-watch-notes")).toHaveTextContent("No walls or report for SPY"));
+    // The cards' reads, shared: one report a holding.
+    expect(vi.mocked(fetchOptionsReport).mock.calls.map(([s]) => s).sort()).toEqual(["NVDA", "SPY"]);
+  });
+
   it("asks for the held expiry only once the report is in", async () => {
     // The report reads several expiries; the held one is then often free.
     setOwnerKey("k".repeat(40));

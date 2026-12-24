@@ -18,7 +18,9 @@ import { valuedAt } from "../../lib/positions-math";
 import { ErrorBanner } from "../ErrorBanner";
 import { useSignOutOn401 } from "../options/useSignOutOn401";
 import { OwnerUnlock } from "../owner/OwnerUnlock";
-import { MAX_CONTEXT, PositionGroupCard } from "./PositionGroupCard";
+import { MAX_CONTEXT } from "../../lib/positions-queries";
+import { PositionGroupCard } from "./PositionGroupCard";
+import { PositionsWatch } from "./PositionsWatch";
 import { PositionsSummary } from "./PositionsSummary";
 
 const FIFTEEN_SECONDS = 15_000;
@@ -70,6 +72,7 @@ function Positions({ ownerKey }: { ownerKey: string }) {
       {query.isPending && <p className="mt-6 font-mono text-sm text-strata-dim">Reading your positions from tastytrade…</p>}
       {query.error && !unauthorized && !refused && <ErrorBanner error={query.error} />}
       {positions && positions.groups.length > 0 && <PositionsSummary positions={positions} valuedAt={valued} />}
+      {positions && positions.groups.length > 0 && <PositionsWatch positions={positions} valuedAt={valued} />}
       {positions && positions.groups.length === 0 && positions.unanalysed.length === 0 && (
         <p data-testid="positions-empty" className="mt-6 text-sm text-strata-dim">No open positions.</p>
       )}

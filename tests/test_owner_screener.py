@@ -113,7 +113,32 @@ async def test_a_report_time_is_one_of_tastytrade_s_or_none(account: _Tastytrade
     account.items = [metrics("NVDA", earnings={"expected-report-date": "2027-01-28", "time-of-day": "<b>", "estimated": "yes"})]
     row = (await sc.screen(["NVDA"])).rows[0]
     assert row.report_time is None
-    assert row.report_estimated is False  # only a real true is an estimate
+    assert row.report_estimated is None  # not a boolean: unknown, not "confirmed" (the security review)
+
+
+@pytest.mark.parametrize(("raw", "expected"), [(True, True), (False, False), (None, None), ("true", None)])
+async def test_the_estimate_flag_is_tastytrade_s_boolean_or_unknown(account: _Tastytrade, raw: Any, expected: bool | None) -> None:
+    earnings: dict[str, Any] = {"expected-report-date": "2027-01-28"}
+    if raw is not None:
+        earnings["estimated"] = raw
+    account.items = [metrics("NVDA", earnings=earnings)]
+    assert (await sc.screen(["NVDA"])).rows[0].report_estimated is expected
+
+
+@pytest.mark.parametrize("day", ["2099-12-31", "9999-12-31", "2028-01-01"])
+async def test_a_report_date_over_a_year_ahead_is_a_placeholder(account: _Tastytrade, day: str) -> None:
+    account.items = [metrics("NVDA", earnings={"expected-report-date": day})]
+    row = (await sc.screen(["NVDA"])).rows[0]
+    assert row.next_report is None and row.days_to_report is None
+
+
+@pytest.mark.parametrize("stamp", ["9999-12-31T23:59:59-01:00", "0001-01-01T00:00:00+05:00"])
+async def test_a_timestamp_at_the_edge_of_time_is_no_time(account: _Tastytrade, stamp: str) -> None:
+    """``astimezone`` raises OverflowError there, which was a 500 for the
+    whole list (the security review)."""
+    account.items = [metrics("NVDA", **{"implied-volatility-updated-at": stamp})]
+    row = (await sc.screen(["NVDA"])).rows[0]
+    assert row.metrics.updated_at is None and row.metrics.iv30 == 0.415
 
 
 @pytest.mark.parametrize("value", ["NaN", "inf", "-5", "abc", None, [1], True])
@@ -122,6 +147,35 @@ async def test_a_figure_that_isnt_one_is_none(account: _Tastytrade, value: Any) 
     row = (await sc.screen(["NVDA"])).rows[0]
     assert row.metrics.iv30 is None and row.metrics.iv_rank is None
     assert row.expected_move_30d is None
+
+
+async def test_one_ticker_in_two_forms_is_one_row(account: _Tastytrade) -> None:
+    assert sc.watchlist("BRK-B,brk.b,NVDA") == ["BRK-B", "NVDA"]
+    screen = await sc.screen(["BRK-B", "BRK.B"])
+    assert [r.symbol for r in screen.rows] == ["BRK-B"] and account.asked == ["BRK/B"]
+
+
+async def test_a_kept_read_says_when_it_was_read(account: _Tastytrade, monkeypatch: pytest.MonkeyPatch) -> None:
+    first = await sc.screen(["NVDA"])
+    monkeypatch.setattr(sc, "_now", lambda: datetime(2026, 12, 23, 15, 0, 40, tzinfo=UTC))
+    account.clock[0] += 40  # type: ignore[attr-defined]
+    again = await sc.screen(["NVDA"])
+    assert len(account.asked) == 1 and again.as_of == first.as_of == NOW
+
+
+async def test_reads_are_limited_a_minute_kept_ones_free(account: _Tastytrade, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A watchlist, not a market scan: new lists, one after another, would
+    collect across the market on the owner's grant (tastytrade's terms)."""
+    monkeypatch.setattr(sc, "READS_PER_MINUTE", 2)
+    await sc.screen(["A"])
+    await sc.screen(["B"])
+    await sc.screen(["A"])  # kept: no read
+    with pytest.raises(sc.ScreenerBusy):
+        await sc.screen(["C"])
+    assert len(account.asked) == 2
+    account.clock[0] += 61  # type: ignore[attr-defined]
+    await sc.screen(["C"])
+    assert len(account.asked) == 3
 
 
 async def test_a_symbol_tastytrade_sends_nothing_for_is_listed_as_missing(account: _Tastytrade) -> None:
@@ -183,13 +237,13 @@ async def test_a_failed_read_is_not_kept(account: _Tastytrade) -> None:
 
 @pytest.mark.parametrize("symbols", [[], ["nvda; DROP"], ["NVDA,SPY"], ["A" * 11], ["^VIX"]])
 async def test_the_service_checks_each_ticker_itself(account: _Tastytrade, symbols: list[str]) -> None:
-    with pytest.raises(ValueError):
+    with pytest.raises(sc.BadWatchlist):
         await sc.screen(symbols)
     assert account.asked == []
 
 
 async def test_more_than_the_cap_is_refused(account: _Tastytrade) -> None:
-    with pytest.raises(ValueError):
+    with pytest.raises(sc.BadWatchlist):
         await sc.screen([f"A{i}" for i in range(sc.MAX_SYMBOLS + 1)])
 
 
@@ -233,6 +287,19 @@ async def test_the_route_refuses_a_list_that_isnt_tickers(account: _Tastytrade, 
     resp = await _get("/v1/owner/screener", {"symbols": symbols}, owner)
     assert resp.status_code == 422  # not 404, which the page reads as no owner key
     assert account.asked == []
+
+
+async def test_forty_long_tickers_fit_the_query(account: _Tastytrade, owner: dict[str, str]) -> None:
+    symbols = ",".join(f"A{i:09d}-B{i:03d}" for i in range(40))  # the longest ticker form, 15 characters
+    resp = await _get("/v1/owner/screener", {"symbols": symbols}, owner)
+    assert resp.status_code == 200
+
+
+async def test_the_route_says_when_reads_are_too_many(account: _Tastytrade, owner: dict[str, str], monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(sc, "READS_PER_MINUTE", 1)
+    assert (await _get("/v1/owner/screener", {"symbols": "NVDA"}, owner)).status_code == 200
+    resp = await _get("/v1/owner/screener", {"symbols": "SPY"}, owner)
+    assert resp.status_code == 429 and resp.headers.get("retry-after")
 
 
 async def test_the_route_says_when_tastytrade_is_down(account: _Tastytrade, owner: dict[str, str]) -> None:

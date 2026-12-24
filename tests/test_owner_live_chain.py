@@ -444,3 +444,16 @@ def test_a_contract_s_dxlink_name_comes_from_its_occ_symbol(occ: str, name: str)
 def test_open_interest_beyond_any_real_contract_s_is_no_figure() -> None:
     assert lc._quote(100.0, {"open-interest": 1e308}).open_interest == 0
     assert lc._quote(100.0, {"open-interest": "1200"}).open_interest == 1200
+
+
+@pytest.mark.parametrize(("shares", "kept"), [(100, True), ("100", True), (None, True), (50, False), (True, False), ("abc", False), ("nan", False)])
+def test_a_deliverable_it_can_t_read_is_left_out(shares: Any, kept: bool) -> None:
+    """A missing shares-per-contract reads as standard (tastytrade's usual
+    answer); one that's there but isn't a number is no standard contract,
+    so an adjusted one can't be priced as 100 shares (the screener's
+    security review)."""
+    item: dict[str, Any] = {"root-symbol": "SPY", "expirations": [{"expiration-date": EXPIRY.isoformat(), "strikes": []}]}
+    if shares is not None:
+        item["shares-per-contract"] = shares
+    chain = lc._compact({"data": {"items": [item]}})
+    assert (EXPIRY.isoformat() in chain) is kept

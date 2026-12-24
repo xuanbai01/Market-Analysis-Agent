@@ -59,9 +59,30 @@ export function ivHistorySentence(history: IvHistory): Sentence | null {
 }
 
 /** tastytrade's own figures, which it computes its own way. */
+/** The past year's lowest and highest IV with their sessions; a tie keeps
+ *  the first. ``sessions`` and ``since`` say how much of a year it covers. */
+function yearExtremes(points: IvPoint[]): { low: IvPoint; high: IvPoint; sessions: number; since: string } | null {
+  const window = inRange(points, "1Y");
+  const year = window.filter((p) => p.iv !== null);
+  if (year.length === 0) return null;
+  let low = year[0];
+  let high = year[0];
+  for (const p of year) {
+    if ((p.iv as number) < (low.iv as number)) low = p;
+    if ((p.iv as number) > (high.iv as number)) high = p;
+  }
+  return { low, high, sessions: window.length, since: window[0].date };
+}
+
 export function ivHistoryStats(history: IvHistory): { label: string; value: string }[] {
   const m = history.metrics;
+  const year = yearExtremes(history.points);
+  const at = (p: IvPoint) => `${pct(p.iv as number)} on ${dateLabel(p.date, true)}`;
+  // Under a year of sessions, the extremes are named by the date they run from.
+  const name = (end: "low" | "high") =>
+    year && year.sessions < YEAR ? `IV ${end} since ${dateLabel(year.since, true)}` : `52-week IV ${end}`;
   return [
+    ...(year ? [{ label: name("low"), value: at(year.low) }, { label: name("high"), value: at(year.high) }] : []),
     { label: "IV index (tastytrade)", value: maybePct(m.iv_index) },
     { label: "IV rank (tastytrade)", value: maybePct(m.iv_rank, 0) },
     { label: "IV percentile (tastytrade)", value: maybePct(m.iv_percentile, 0) },

@@ -161,6 +161,23 @@ export const POSITIONS_CHAIN = {
   },
 };
 
+/** The options page's report with everything its key stats draw: the
+ *  stock's day and year, and 31 sessions of stored whole-chain totals. */
+export const OPTIONS_WITH_KEY_STATS = {
+  ...RAW_OPTIONS_REPORT,
+  chain: POSITIONS_CHAIN,
+  previous_close: 161.2,
+  stock: {
+    open: 161.5, day_low: 159.8, day_high: 164.1, volume: 182_000_000, average_volume: 205_000_000,
+    year_low: 86.6, year_high: 212.2, dividend_yield: 0.0002,
+  },
+  open_interest_history: Array.from({ length: 31 }, (_, i) => ({
+    date: new Date(Date.UTC(2026, 9, 1 + i)).toISOString().slice(0, 10),
+    call: 9_000_000 + i * 20_000, put: 8_500_000 + i * 10_000, call_volume: 3_000_000 + (i % 5) * 100_000, put_volume: 2_600_000,
+    expiries: 24, listed: 24,
+  })),
+};
+
 /** The home page's past reports: made-up tickers, newest first. */
 export const PAST_REPORTS = [
   { symbol: "ACME", focus: "full", report_date: "2026-12-18", generated_at: "2026-12-18T21:00:00Z", overall_confidence: "high" },

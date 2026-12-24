@@ -876,3 +876,16 @@ Per-PR task checklists for Phases 1–5 are in [tasks/archive-phases-1-5.md](../
   - **Each stored session's volume** (`open_interest_history[].call_volume`, `put_volume`): `option_oi_totals` stored it from the start, but the report returned open interest only. The page will set each against its 30-session average.
   - **Each expiry's net delta exposure** (`expiries[].net_dex`), beside its max pain and net gamma (`options_positioning.headline`), for the every-expiry table.
   - **Checked:** backend 2530 tests (27 more).
+- **Key stats on the options page (2026-12-23, `feature/options-key-stats-page`, #192):** the front-door plan's step 4, on #191's report fields.
+  - **A key stats panel under the tiles** (`KeyStats`, arithmetic in `lib/key-stats.ts`), in three groups:
+    - **Implied volatility:** IV30, HV20/HV60, rank and percentile (each saying how many sessions it needs), and today's IV30 on its stored range with the dates of the low and the high. The range is labelled with its span ("the 20 sessions stored since Sep 20") until it holds a year.
+    - **Open interest and volume:** the last stored session's calls and puts open and traded across every expiry, and puts per call, each against the 30 sessions before it. For a ticker the nightly run doesn't read in full, puts per call over the expiries read, with the reason.
+    - **The stock:** the day's range and the 52-week range as bars with the price on them, the open, volume against its three-month average, and the trailing dividend yield.
+
+    A sentence in code says where IV30 sits among the stored sessions and how busy the last session was.
+  - **A range a value falls outside stretches to it,** with the stored range shaded inside and the stretched end labelled with the value. A dot clamped to the end read as "at the high" when IV30 was above every stored session.
+  - **The every-expiry table** (`AcrossExpiries`) adds IV, expected move, contracts open and traded, and net delta to max pain, its gap to the price, net gamma and puts per call. The owner's every-expiry read leaves out the traded column: DXLink's read carries no volume, so every expiry would show 0.
+  - **The owner's IV history panel** adds the past year's IV low and high with their dates.
+  - **Checked:** frontend 1215 tests (27 more), 26 browser runs (the options page's now draws every group of key stats), and the panel and table by eye at both sizes. The options chunk is 17.5 KB (2.5 more); the main chunk is unchanged.
+  - **From #192's review:** the key stats show when Yahoo's chain has no usable quotes (overnight), since the stock's day and the stored totals don't need it; tastytrade's year extremes are named by the date they run from when the history is under a year; the volume note's arithmetic is written out (it was right: 180M on 200M is −10%).
+    - **Not changed:** a stored session never lacks its volume (the columns are `NOT NULL`), so the all-or-none check only meets a report built before the field; a 52-week high of 0 can't arrive (`_price` drops it); the range's screen-reader label gives the stored range, the dot's value after it.

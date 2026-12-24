@@ -53,10 +53,18 @@ describe("OptionsPage", () => {
     expect(screen.getByRole("tooltip")).toHaveTextContent(/30 days out/);
   });
 
+  it("puts the key stats under the tiles", async () => {
+    vi.mocked(fetchOptionsReport).mockResolvedValue(REPORT);
+    renderPage();
+    const stats = await screen.findByTestId("options-key-stats");
+    expect(screen.getByTestId("options-tiles").compareDocumentPosition(stats)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(within(stats).getByRole("group", { name: "Implied volatility" })).toBeInTheDocument();
+  });
+
   it("shows whole-chain open interest when the daily run has stored some, and not otherwise", async () => {
     vi.mocked(fetchOptionsReport).mockResolvedValue({
       ...REPORT,
-      open_interest_history: [{ date: "2026-11-16", call: 9_270_000, put: 8_780_000, expiries: 24, listed: 24 }],
+      open_interest_history: [{ date: "2026-11-16", call: 9_270_000, put: 8_780_000, call_volume: null, put_volume: null, expiries: 24, listed: 24 }],
     });
     renderPage();
     const panel = await screen.findByTestId("options-oi-history-panel");
@@ -164,6 +172,15 @@ describe("OptionsPage", () => {
     vi.mocked(fetchOptionsReport).mockResolvedValue({ ...REPORT, status: "no_usable_quotes", expiries: [], chain: null });
     renderPage();
     expect(await screen.findByTestId("options-empty")).toHaveTextContent(/no two-sided quotes/i);
+  });
+
+  it("keeps the key stats when nothing can be priced: the stock's day and the stored totals don't need the chain (#192's review)", async () => {
+    const stock = { open: 160, day_low: 158, day_high: 163, volume: 1_000_000, average_volume: 2_000_000, year_low: 90, year_high: 210, dividend_yield: 0.001 };
+    vi.mocked(fetchOptionsReport).mockResolvedValue({ ...REPORT, status: "no_usable_quotes", expiries: [], chain: null, iv30: null, stock });
+    renderPage();
+    const stats = await screen.findByTestId("options-key-stats");
+    expect(within(stats).getByRole("group", { name: "The stock" })).toBeInTheDocument();
+    expect(within(stats).getByTestId("key-iv30")).toHaveTextContent("—");
   });
 
   it("sends a stale sign-in back to the sign-in page", async () => {

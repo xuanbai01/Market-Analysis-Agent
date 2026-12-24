@@ -9,8 +9,8 @@ import { OpenInterestHistory } from "./OpenInterestHistory";
 const text = (s: Sentence | null) => (s === null ? null : s.map((p) => (typeof p === "string" ? p : `**${p.strong}**`)).join(""));
 
 const TWO: OpenInterestTotal[] = [
-  { date: "2026-11-16", call: 9_270_000, put: 8_780_000, expiries: 24, listed: 24 },
-  { date: "2026-11-17", call: 10_240_000, put: 9_020_000, expiries: 24, listed: 24 },
+  { date: "2026-11-16", call: 9_270_000, put: 8_780_000, call_volume: null, put_volume: null, expiries: 24, listed: 24 },
+  { date: "2026-11-17", call: 10_240_000, put: 9_020_000, call_volume: null, put_volume: null, expiries: 24, listed: 24 },
 ];
 
 describe("open interest history words", () => {

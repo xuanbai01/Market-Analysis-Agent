@@ -95,7 +95,8 @@ function Body({ whole }: { whole: WholeChain }) {
       )}
       <ExposureChart positioning={whole.positioning} field="gex" price={whole.spot} testId="options-whole-chain-gex" />
       <p className="mt-1 mb-4 text-caption text-strata-muted">{whole.positioning.assumption}</p>
-      <AcrossExpiries expiries={whole.expiries} price={whole.spot} />
+      {/* DXLink's read carries no volume: every expiry would show 0 traded. */}
+      <AcrossExpiries expiries={whole.expiries} price={whole.spot} volume={false} />
       {notes.map((note) => (
         <p key={note} className="mt-2 text-caption text-strata-muted">
           {note}

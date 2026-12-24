@@ -33,6 +33,7 @@ export const ExpirySummarySchema = z.object({
   includes_earnings: z._default(z.boolean(), false),
   max_pain: z._default(MaybeNum, null),
   net_gex: z._default(MaybeNum, null),
+  net_dex: z._default(MaybeNum, null),
 });
 export type ExpirySummary = z.infer<typeof ExpirySummarySchema>;
 
@@ -159,7 +160,16 @@ export const OpenInterestByStrikeSchema = z.object({
 });
 export type OpenInterestByStrike = z.infer<typeof OpenInterestByStrikeSchema>;
 
-export const OpenInterestTotalSchema = z.object({ date: z.string(), call: Num, put: Num, expiries: Num, listed: Num });
+export const OpenInterestTotalSchema = z.object({
+  date: z.string(),
+  call: Num,
+  put: Num,
+  // Each session's contracts traded; none from a report built before the field.
+  call_volume: z._default(MaybeNum, null),
+  put_volume: z._default(MaybeNum, null),
+  expiries: Num,
+  listed: Num,
+});
 export type OpenInterestTotal = z.infer<typeof OpenInterestTotalSchema>;
 
 export const IvHistorySchema = z.object({
@@ -171,11 +181,25 @@ export const IvHistorySchema = z.object({
 });
 export type IvHistory = z.infer<typeof IvHistorySchema>;
 
+export const StockStatsSchema = z.object({
+  open: z._default(MaybeNum, null),
+  day_low: z._default(MaybeNum, null),
+  day_high: z._default(MaybeNum, null),
+  volume: z._default(MaybeNum, null),
+  average_volume: z._default(MaybeNum, null),
+  year_low: z._default(MaybeNum, null),
+  year_high: z._default(MaybeNum, null),
+  dividend_yield: z._default(MaybeNum, null),
+});
+export type StockStats = z.infer<typeof StockStatsSchema>;
+
 export const OptionsReportSchema = z.object({
   symbol: z.string(),
   name: z._default(z.nullable(z.string()), null),
   status: z.enum(["ok", "no_options", "no_usable_quotes"]),
   spot: MaybeNum,
+  // The underlying's day and year from Yahoo's quote; none when it sent neither.
+  stock: z._default(z.nullable(StockStatsSchema), null),
   // The close of the session before the quote's (the day's change); a report
   // built before the field reads as none.
   previous_close: z._default(MaybeNum, null),

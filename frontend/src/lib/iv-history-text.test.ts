@@ -57,6 +57,27 @@ describe("ivHistoryStats", () => {
     expect(rows["HV30 / HV60 / HV90"]).toBe("35.2% / 38.0% / —");
     expect(rows["IV since"]).toBe("Jan 1, 2024");
   });
+
+  it("gives the past year's IV low and high with their dates (the key stats' 52-week IV)", () => {
+    // IV climbs 0.1 point a session: the year's 252 sessions run from the 49th to the 300th.
+    const rows = Object.fromEntries(ivHistoryStats(history()).map((r) => [r.label, r.value]));
+    expect(rows["52-week IV low"]).toBe("24.8% on Feb 18, 2024");
+    expect(rows["52-week IV high"]).toBe("49.9% on Oct 26, 2024");
+  });
+
+  it("names a shorter history's extremes by the date they run from, not as 52 weeks (#192's review)", () => {
+    const short = history({ points: Array.from({ length: 15 }, (_, i) => point(i, 0.3 + i / 100)) });
+    const rows = Object.fromEntries(ivHistoryStats(short).map((r) => [r.label, r.value]));
+    expect(rows["52-week IV low"]).toBeUndefined();
+    expect(rows["IV low since Jan 1, 2024"]).toBe("30.0% on Jan 1, 2024");
+    expect(rows["IV high since Jan 1, 2024"]).toBe("44.0% on Jan 15, 2024");
+  });
+
+  it("leaves the year's extremes out without IV in it", () => {
+    const blank = history({ points: Array.from({ length: 10 }, (_, i) => point(i, null)) });
+    const labels = ivHistoryStats(blank).map((r) => r.label);
+    expect(labels).not.toContain("52-week IV low");
+  });
 });
 
 describe("inRange and latest", () => {

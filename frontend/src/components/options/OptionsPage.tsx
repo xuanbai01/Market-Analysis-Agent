@@ -1,6 +1,7 @@
 /**
  * OptionsPage — /options/:ticker (ADR 0008). What the option prices say:
- * headline figures, the expected-move cone, the term structure, the next
+ * headline figures, the key stats (IV, open interest and volume, the
+ * stock's day and year), the expected-move cone, the term structure, the next
  * report's implied move against past ones, one expiry at a time (smile,
  * open interest, chain), a strategy builder on that expiry, and a cited AI
  * read of the figures. Signed in only; not in the public demo.
@@ -25,6 +26,7 @@ import { EarningsMoves } from "./EarningsMoves";
 import { ExpectedMoveCone } from "./ExpectedMoveCone";
 import { ExpirySection } from "./ExpirySection";
 import { IvHistoryPanel } from "./IvHistoryPanel";
+import { KeyStats } from "./KeyStats";
 import { WholeChainPanel } from "./WholeChainPanel";
 import { OpenInterestHistory } from "./OpenInterestHistory";
 import { OptionsReadCard } from "./OptionsReadCard";
@@ -211,6 +213,8 @@ export default function OptionsPage() {
           back one-sided overnight: the owner still gets it. */}
       {report && report.status === "no_usable_quotes" && (
         <div className="mt-6">
+          {/* The stock's day and the stored totals don't need the chain either (#192's review). */}
+          <KeyStats report={report} />
           <IvHistoryPanel symbol={symbol} />
           <WholeChainPanel symbol={symbol} />
         </div>
@@ -219,6 +223,7 @@ export default function OptionsPage() {
       {report && report.status === "ok" && (
         <>
           <Tiles report={report} />
+          <KeyStats report={report} />
           <OptionsReadCard symbol={symbol} quotedAt={report.quoted_at} />
           <div className={`grid gap-6 ${cone !== null && term ? "xl:grid-cols-2" : ""}`}>
             {cone !== null && (

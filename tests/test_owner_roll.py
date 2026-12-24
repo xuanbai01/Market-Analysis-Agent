@@ -6,6 +6,7 @@ tastytrade is faked here.
 """
 from __future__ import annotations
 
+import asyncio
 import logging
 from datetime import UTC, date, datetime
 from typing import Any
@@ -54,19 +55,24 @@ class _Tastytrade:
                 self.quotes[_occ(expiry, "P", k)] = _quote(_occ(expiry, "P", k), max(k - 671, 0) + 5)
         self.calls: list[tuple[str, dict[str, Any] | None]] = []
         self.fail: Exception | None = None
+        self.refuse_equity = False
+        self.listed = [CLOSED, HELD, LATER]
 
     async def get(self, path: str, params: dict[str, Any] | None = None, *, op: str) -> dict[str, Any]:
         self.calls.append((path, params))
         if self.fail:
             raise self.fail
+        await asyncio.sleep(0)  # let concurrent reads overlap
         if path == "/option-chains/SPY/nested":
             return {"data": {"items": [
                 {"root-symbol": "SPY", "shares-per-contract": 100,
-                 "expirations": [_expiration(CLOSED), _expiration(HELD), _expiration(LATER)]},
+                 "expirations": [_expiration(e) for e in self.listed]},
                 # An adjusted root: not a standard contract, never listed for a roll.
                 {"root-symbol": "SPY1", "shares-per-contract": 10, "expirations": [_expiration(date(2027, 2, 19))]},
             ]}}
         if path == "/market-data/by-type":
+            if self.refuse_equity and "equity" in (params or {}):
+                raise tt.TastytradeUnavailable("tastytrade answered 400", status=400)
             asked = [s for v in (params or {}).values() for s in str(v).split(",")]
             return {"data": {"items": [self.quotes[s] for s in asked if s in self.quotes]}}
         raise AssertionError(path)
@@ -126,6 +132,58 @@ async def test_a_quote_tastytrade_didnt_send_is_none(account: _Tastytrade) -> No
     assert quotes.quotes[0].put is None
     call = quotes.quotes[0].call
     assert call is not None and call.bid is None and call.iv is None and call.ask == 26.05
+
+
+async def test_concurrent_reads_of_one_symbol_read_its_chain_once(account: _Tastytrade) -> None:
+    # Strikes clicked through on a cold chain: SPX's is megabytes, on a 512 MB machine.
+    await asyncio.gather(*(roll.roll_quotes("SPY", LATER, [600.0 + 5 * i]) for i in range(5)))
+    assert [p for p, _ in account.calls].count("/option-chains/SPY/nested") == 1
+
+
+async def test_reads_past_their_ten_seconds_leave_memory(account: _Tastytrade) -> None:
+    await roll.roll_quotes("SPY", LATER, [650.0])
+    account.clock[0] += roll.CACHE_SECONDS + 1  # type: ignore[attr-defined]
+    await roll.roll_quotes("SPY", LATER, [655.0])
+    assert [key[2] for key in roll._kept] == [(655.0,)]
+
+
+async def test_a_negative_or_crossed_quote_is_no_price(account: _Tastytrade) -> None:
+    account.quotes[_occ(LATER, "P", 650.0)].update({"bid": -0.05, "mark": -1})
+    account.quotes[_occ(LATER, "C", 650.0)].update({"bid": 27.0, "ask": 26.0})  # bid over ask
+    quotes = await roll.roll_quotes("SPY", LATER, [650.0])
+    put = quotes.quotes[0].put
+    assert put is not None and put.bid is None and put.mark is None and put.ask == 5.05
+    assert quotes.quotes[0].call is None
+
+
+async def test_the_underlyings_quote_refused_leaves_the_options(account: _Tastytrade) -> None:
+    account.refuse_equity = True  # an index such as SPX, asked for as an equity
+    quotes = await roll.roll_quotes("SPY", LATER, [650.0])
+    assert quotes.spot is None and quotes.quotes[0].call is not None
+
+
+async def test_an_expiry_listed_since_the_chain_was_read_is_found(account: _Tastytrade) -> None:
+    account.listed = [HELD]
+    with pytest.raises(roll.NotListed):
+        await roll.roll_quotes("SPY", LATER, [650.0])
+    account.listed = [HELD, LATER]
+    account.clock[0] += lc.CHAIN_RECHECK_SECONDS  # type: ignore[attr-defined]
+    assert (await roll.roll_quotes("SPY", LATER, [650.0])).expiry == LATER
+
+
+async def test_the_service_checks_the_symbol_itself(account: _Tastytrade) -> None:
+    for bad in ("SP,Y", "spy/../x", ""):
+        with pytest.raises(roll.NotListed):
+            await roll.roll_quotes(bad, LATER, [650.0])
+    assert account.calls == []
+
+
+async def test_a_failure_is_logged_without_the_ticker(account: _Tastytrade, caplog: pytest.LogCaptureFixture) -> None:
+    account.fail = tt.TastytradeUnavailable("tastytrade answered 503")
+    with caplog.at_level(logging.WARNING, logger="app"), pytest.raises(roll.RollUnavailable):
+        await roll.roll_quotes("SPY", LATER, [650.0])
+    lines = [r.getMessage() for r in caplog.records if r.name.startswith("app.services.owner_roll")]
+    assert lines and all("SPY" not in line for line in lines)
 
 
 async def test_an_expiry_tastytrade_doesnt_list_or_that_has_closed_is_said_so(account: _Tastytrade) -> None:
@@ -199,7 +257,7 @@ async def test_the_route_serves_the_owner_only(account: _Tastytrade, owner: dict
 
 async def test_the_route_refuses_what_isnt_a_list_of_strikes(account: _Tastytrade, owner: dict[str, str]) -> None:
     too_many = ",".join(str(600 + 5 * i) for i in range(roll.MAX_STRIKES + 1))
-    for bad in ("abc", "650,,655", "-5", "0", "nan", "inf", "1e400", "650;655", "1000001", too_many):
+    for bad in ("abc", "650,,655", "-5", "0", "nan", "inf", "1e400", "650;655", "1000001", too_many, "\u0666\u0665\u0660"):
         resp = await _get(f"/v1/owner/options/SPY/roll/{LATER}?strikes={bad}", owner)
         assert resp.status_code == 422, bad
     for bad in ("not!a!ticker", "A-B-C"):
@@ -216,3 +274,17 @@ async def test_the_route_is_a_503_with_the_reason(account: _Tastytrade, owner: d
     account.fail = tt.TastytradeUnavailable("tastytrade answered 503")
     resp = await _get(f"/v1/owner/options/SPY/roll/{LATER}?strikes=650", owner)
     assert resp.status_code == 503 and "503" in resp.json()["title"]
+
+
+async def test_an_unexpected_error_logs_the_path_without_the_ticker(
+    account: _Tastytrade, owner: dict[str, str], monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture,
+) -> None:
+    async def broken(*_: Any) -> None:
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr("app.api.v1.routers.owner.roll_quotes", broken)
+    with caplog.at_level(logging.ERROR):
+        resp = await _get(f"/v1/owner/options/SPY/roll/{LATER}?strikes=650", owner)
+    assert resp.status_code == 500
+    lines = [r.getMessage() for r in caplog.records if "unhandled error" in r.getMessage()]
+    assert lines and all("SPY" not in line and "/v1/owner/options/***/roll/" in line for line in lines)

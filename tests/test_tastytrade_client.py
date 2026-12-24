@@ -285,6 +285,24 @@ async def test_a_network_error_is_retried(
     assert calls["n"] == 2
 
 
+async def test_a_garbled_answer_is_no_answer_and_is_retried(
+    monkeypatch: pytest.MonkeyPatch, fake: FakeTastytrade, clock: FakeClock, sleeps: list[float]
+) -> None:
+    # A broken Content-Encoding is a RequestError, not a TransportError: it was a 500.
+    calls = {"n": 0}
+
+    def garbled(request: httpx.Request) -> httpx.Response:
+        if request.url.path != "/oauth/token":
+            calls["n"] += 1
+            if calls["n"] == 1:
+                raise httpx.DecodingError("broken content encoding", request=request)
+        return fake.handle(request)
+
+    monkeypatch.setattr(tt, "_transport", httpx.MockTransport(garbled))
+    payload = await tt.get("/market-metrics", {"symbols": "SPY"}, op="market_metrics")
+    assert payload["data"]["items"] and calls["n"] == 2
+
+
 async def test_not_found_is_its_own_error(fake: FakeTastytrade, clock: FakeClock, sleeps: list[float]) -> None:
     fake.get_responses = [httpx.Response(404, json={"error": {"code": "not_found"}})]
     with pytest.raises(tt.TastytradeNotFound):

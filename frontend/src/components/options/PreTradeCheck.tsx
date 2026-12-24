@@ -51,7 +51,8 @@ export type Scheduled =
 interface BodyProps {
   symbol: string;
   expiry: string;
-  analysis: Analysis;
+  /** The strategy at its prices; null when a leg has no price on either basis. */
+  analysis: Analysis | null;
   basis: Basis;
   spot: number | null;
   sessions: number;
@@ -72,26 +73,33 @@ function historyGap(closes: readonly number[] | null, failed: boolean, spot: num
 }
 
 export function PreTradeBody({ symbol, expiry, analysis, basis, spot, sessions, closes, pricesFailed, scheduled, owner }: BodyProps) {
-  const history = spot !== null && closes !== null ? pastMovesFor(analysis.priced, closes, sessions, spot) : null;
+  const history = analysis && spot !== null && closes !== null ? pastMovesFor(analysis.priced, closes, sessions, spot) : null;
   const sentence = history ? historySentence(symbol, history, sessions) : null;
   return (
     <section data-testid="pretrade" aria-label="Before you trade" className="mt-5 border-t border-strata-border pt-4">
       <h3 className="text-label text-strata-muted">Before you trade</h3>
       <div className="mt-3 grid gap-5 md:grid-cols-2">
-        <div>
-          <OddsPanel
-            expiryLabel={`${dateLabel(expiry)}, ${BASIS_LABEL[basis]}`}
-            market={analysis.pop}
-            history={history}
-            spread={false}
-            missing={{ market: "no smile at this expiry", history: historyGap(closes, pricesFailed, spot, sessions) }}
-          />
-          {sentence && (
-            <p data-testid="pretrade-history" className="mt-2 text-caption text-strata-dim">
-              <SentenceText sentence={sentence} />
-            </p>
-          )}
-        </div>
+        {analysis ? (
+          <div>
+            <OddsPanel
+              expiryLabel={`${dateLabel(expiry)}, ${BASIS_LABEL[basis]}`}
+              market={analysis.pop}
+              history={history}
+              spread={false}
+              missing={{ market: "no smile at this expiry", history: historyGap(closes, pricesFailed, spot, sessions) }}
+            />
+            {sentence && (
+              <p data-testid="pretrade-history" className="mt-2 text-caption text-strata-dim">
+                <SentenceText sentence={sentence} />
+              </p>
+            )}
+          </div>
+        ) : (
+          // What's scheduled needs no price; the odds do.
+          <p data-testid="pretrade-unpriced" className="text-caption text-strata-dim">
+            No chance of profit here: the strategy has no price at mid or at the natural price.
+          </p>
+        )}
         <div>
           <p className="text-label text-strata-muted">Before {dateLabel(expiry)}</p>
           {scheduled.kind === "report" ? (
@@ -152,7 +160,7 @@ function MacroBeforeExpiry({ moves, failed, expiry }: { moves: MacroMoves | null
 }
 
 /** The check, reading what it needs beyond the chain. */
-export function PreTradeCheck({ context, expiry, analysis, basis }: { context: PreTradeContext; expiry: string; analysis: Analysis; basis: Basis }) {
+export function PreTradeCheck({ context, expiry, analysis, basis }: { context: PreTradeContext; expiry: string; analysis: Analysis | null; basis: Basis }) {
   const { symbol, spot, quotedAt, earnings } = context;
   const prices = useQuery({
     queryKey: ["prices", symbol, "5Y"],
@@ -181,7 +189,16 @@ export function PreTradeCheck({ context, expiry, analysis, basis }: { context: P
       closes={closes}
       pricesFailed={prices.isError}
       scheduled={scheduled}
-      owner={ownerKey ? <PreTradeOwner ownerKey={ownerKey} symbol={symbol} analysis={analysis} /> : null}
+      owner={
+        !ownerKey ? null : analysis ? (
+          <PreTradeOwner ownerKey={ownerKey} symbol={symbol} analysis={analysis} />
+        ) : (
+          // No trades read for a strategy with no price: its fees and structure need one.
+          <p data-testid="pretrade-owner-unpriced" className="mt-4 text-caption text-strata-dim">
+            Your fees and record need a strategy with a price.
+          </p>
+        )
+      }
     />
   );
 }

@@ -115,9 +115,10 @@ export function StrategyBuilder({ chain, check }: { chain: ExpiryChain; check?: 
               </div>
             </div>
           )}
-          {shown && check && <PreTradeCheck context={check} expiry={chain.expiry} analysis={shown} basis={mid ? "mid" : "natural"} />}
         </>
       )}
+      {/* Even with no strategy priced: what's scheduled before the expiry needs no price. */}
+      {check && <PreTradeCheck context={check} expiry={chain.expiry} analysis={shown ?? null} basis={mid ? "mid" : "natural"} />}
 
       <p data-testid="strategy-disclaimer" className="mt-4 text-caption text-strata-muted">
         Per contract of {CONTRACT_SIZE} shares, before commissions. The probability is risk-neutral, from this expiry&apos;s

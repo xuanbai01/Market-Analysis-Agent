@@ -77,7 +77,7 @@ describe("PreTradeBody", () => {
     render(<PreTradeBody {...base} analysis={null} expiry="2027-02-19" closes={RISING} pricesFailed={false} scheduled={{ kind: "report", earnings: EARNINGS }} />);
     expect(screen.queryByTestId("position-odds")).toBeNull();
     expect(screen.getByTestId("pretrade-unpriced")).toHaveTextContent(
-      "No chance of profit here: a leg has no price at mid or at the natural price.",
+      "No chance of profit here: the strategy has no price at mid or at the natural price.",
     );
     expect(screen.getByTestId("pretrade-report")).toHaveTextContent("NVDA reports on Jan 28, before this expiry");
   });

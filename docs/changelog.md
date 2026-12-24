@@ -1027,3 +1027,8 @@ Per-PR task checklists for Phases 1–5 are in [tasks/archive-phases-1-5.md](../
     - the glossary.
   - **The owner's IV30 check** (tasks/owner-todo.md §4) now compares the at-the-money call and put averaged, not tastytrade's IV30.
   - **Checked:** backend 2679 tests (1 more), frontend 1344, the options and Today browser runs at both sizes.
+- **The pre-trade check without a priced strategy (2026-12-24, `fix/pretrade-unpriced`; a low from #198's review):** when no leg could be priced (no quote at mid or at the natural price, or too few quoted strikes to build the template), the whole "Before you trade" block went, though the report or a fund's macro events before the expiry need no strategy price.
+  - **What stays:** what's scheduled before the expiry.
+  - **What's named:** "No chance of profit here: the strategy has no price at mid or at the natural price."
+  - **With the owner key:** "Your fees and record need a strategy with a price", and no trades are read for it.
+  - **Checked:** frontend 1346 tests (2 more), the options pages' browser runs at both sizes.

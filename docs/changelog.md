@@ -905,3 +905,15 @@ Per-PR task checklists for Phases 1–5 are in [tasks/archive-phases-1-5.md](../
     - **What tastytrade sends is held to more:** a report date over a year ahead is a placeholder, a missing or non-boolean estimate flag is unknown rather than confirmed, and the live chain leaves out a contract whose deliverable is there but unreadable. That last one was a gap before this branch, widened by reading a boolean as no number.
     - **Smaller fixes:** a kept read says when tastytrade was read, not when it was served; BRK-B and BRK.B are one entry; a bad list raises its own exception, so a server fault can't come back as the caller's 422; the query takes 40 tickers of the longest form.
   - **Checked:** backend 2605 tests (75 more).
+- **The watchlist screener on Today (2026-12-23, `feature/watchlist-screener-page`, #194):** the front-door plan's step 5, on #193's route.
+  - **A table under the index cards, with the owner key** (`WatchlistScreener`, `lib/screener.ts`): a row per starred ticker, up to 40, from one `/v1/owner/screener` read. Each row has:
+    - IV30, tastytrade's IV rank as a bar, and its percentile;
+    - IV30 over HV30 in points;
+    - the 30-day move;
+    - the next report: its date, days away and time of day, and whether it's an estimate or unconfirmed (no flag from tastytrade).
+
+    Each ticker opens its options page. A sentence in code counts how many have IV above HV and names the next report.
+  - **No ranking:** the table keeps the watchlist's order until a column header sorts it, again for the other way, with a missing figure last either way.
+  - **States named:** what tastytrade sent nothing for, a watchlist past 40, an empty watchlist (star a ticker), tastytrade down (the reason), and too many reads (the 429's).
+  - **The owner's alone:** tastytrade's figures stay in memory only while the table shows them (`gcTime: 0`). A refused key is cleared and the table goes; a 401 signs out.
+  - **Checked:** frontend 1232 tests, 26 browser runs (Today's now draws the screener with a ticker tastytrade has nothing for). The Today chunk is 4.6 KB (1.7 more); the main chunk is unchanged.

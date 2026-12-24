@@ -67,7 +67,8 @@ def account(monkeypatch: pytest.MonkeyPatch) -> _Tastytrade:
 
 async def test_one_call_for_the_whole_watchlist(account: _Tastytrade) -> None:
     screen = await sc.screen(["SPY", "NVDA", "BRK-B"])
-    assert account.asked == ["SPY,NVDA,BRK/B"]  # tastytrade's form of a class share
+    # tastytrade's form of a class share, asked in the sorted order the copy is kept under.
+    assert account.asked == ["BRK/B,NVDA,SPY"]
     assert [r.symbol for r in screen.rows] == ["SPY", "NVDA", "BRK-B"]  # the watchlist's order, its own form
     assert screen.missing == [] and screen.source == "tastytrade"
 
@@ -81,7 +82,7 @@ async def test_a_row_carries_tastytrade_s_figures_as_fractions(account: _Tastytr
 
 async def test_the_30_day_move_is_iv30_over_30_calendar_days(account: _Tastytrade) -> None:
     row = (await sc.screen(["NVDA"])).rows[0]
-    assert row.expected_move_30d == pytest.approx(0.415 * math.sqrt(30 / 365), abs=1e-6)
+    assert row.expected_move_30d == pytest.approx(0.415 * math.sqrt(30 / 365), abs=1e-5)  # kept to 5 digits
 
 
 async def test_the_next_report_and_the_days_to_it(account: _Tastytrade) -> None:
@@ -224,7 +225,7 @@ async def test_the_route_serves_the_screen_to_the_owner_only(account: _Tastytrad
     assert resp.headers["cache-control"] == "no-store"
     body = resp.json()
     assert [r["symbol"] for r in body["rows"]] == ["NVDA", "SPY"]  # upper case, once each, in order
-    assert account.asked == ["NVDA,SPY"]
+    assert account.asked == ["NVDA,SPY"]  # sorted, as kept
 
 
 @pytest.mark.parametrize("symbols", ["", "NVDA,^VIX", "NVDA,,SPY", ",".join(f"A{i}" for i in range(41))])

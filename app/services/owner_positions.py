@@ -121,7 +121,10 @@ def field_of(item: dict[str, Any], name: str) -> Any:
 
 def finite_number(value: Any) -> float | None:
     """A finite number, or None: the owner schemas refuse NaN and infinity
-    (FastAPI would otherwise send them as null), so they're dropped here."""
+    (FastAPI would otherwise send them as null), so they're dropped here.
+    A boolean is no number, though ``float(True)`` is 1.0."""
+    if isinstance(value, bool):
+        return None
     try:
         number = float(value)
     except (TypeError, ValueError, OverflowError):

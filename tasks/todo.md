@@ -59,7 +59,7 @@ Active sprint for the Market Analysis Agent.
    - **The stock:** day range, open, volume and its average, 52-week range, dividend yield (one Yahoo call);
    - **Every expiry as a table:** volume, open interest, put/call, IV, expected move, max pain, net gamma and delta exposure. Yahoo costs one call per expiry (SPY lists about 40), so the table is read on demand, or from tastytrade's every-expiry route with the owner key;
    - **The Today cards** then show the same figures.
-5. [ ] **The watchlist screener,** on Today: the item in the four features below. It waits on the owner's check of tastytrade's IV rank, a look at the IV history panel against tastytrade's app.
+5. [ ] **The watchlist screener,** on Today: the item in the four features below. *(Started 2026-12-23 at the owner's word, before their check of tastytrade's IV rank against tastytrade's app, which stays open in `tasks/owner-todo.md`. Backend #193: `GET /v1/owner/screener`; the page next.)*
 6. [ ] **Index options** (an amendment to ADR 0008), once the owner says whether they trade SPY and QQQ only, or SPX and NDX too:
    - **Macro events in place of earnings:** CPI, the jobs report and FOMC days inside each expiry, with the implied move over each, as `options_earnings` does for a report. CPI and the jobs report come from FRED's release calendar; FOMC from the Fed's published schedule, kept as a dated list like `UNSCHEDULED_CLOSURES`.
    - **The VIX term structure** (VIX9D, VIX, VIX3M from Yahoo) beside the index's own.

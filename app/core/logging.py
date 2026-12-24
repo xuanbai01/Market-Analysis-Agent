@@ -20,6 +20,12 @@ when Yahoo fails it names the ticker and the dates asked for, and it's asked
 about the owner's holdings and trades (``held_to_expiry``, the positions
 page's option reads), which the logs carry only as counts (ADR 0009).
 
+uvicorn's access line loses its query string, and the ticker in an owner
+route or an untracked options read is masked (``_AccessLine``): the
+watchlist screener's query is the owner's watchlist, an owner route's path
+names a ticker of theirs, and an untracked read is the positions page's
+holdings or the Today cards. Until 2026-12-23 each went to ``fly logs``.
+
 ``app`` keeps propagating, so pytest's ``caplog`` (a root handler) sees
 its records. Under uvicorn the root has no handler, so nothing prints
 twice; ``tests/test_observability.py`` checks that in a fresh process.
@@ -49,6 +55,9 @@ _BEARER = re.compile(r"\b(Bearer)\s+[^\s'\"]+", re.IGNORECASE)
 
 
 _YFINANCE_LOGGER = "yfinance"
+_ACCESS_LOGGER = "uvicorn.access"
+# The ticker after /v1/options/ or /v1/owner/options/.
+_TICKER_IN_PATH = re.compile(r"^(/v1/(?:owner/)?options/)[^/]+")
 
 
 class _Withheld(logging.Filter):
@@ -58,6 +67,23 @@ class _Withheld(logging.Filter):
         record.msg = "yfinance logged a %s; its text is withheld (it can name a ticker)"
         record.args = (record.levelname.lower(),)
         record.exc_info, record.exc_text, record.stack_info = None, None, None
+        return True
+
+
+class _AccessLine(logging.Filter):
+    """uvicorn's access line (``client - "METHOD path HTTP/v" status``)
+    without its query string, and with the ticker masked in an owner route
+    or an untracked options read (``track=false``). A tracked options-page
+    view keeps its ticker: its viewing isn't a secret, and it's how the log
+    shows which page was slow."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        args = record.args
+        if isinstance(args, tuple) and len(args) == 5 and isinstance(args[2], str):
+            path, _, query = args[2].partition("?")
+            if path.startswith("/v1/owner/") or "track=false" in query:
+                path = _TICKER_IN_PATH.sub(r"\1***", path)
+            record.args = (args[0], args[1], path, args[3], args[4])
         return True
 
 
@@ -92,3 +118,6 @@ def configure_logging(stream: TextIO | None = None) -> None:
     yf_logger = logging.getLogger(_YFINANCE_LOGGER)
     if not any(isinstance(f, _Withheld) for f in yf_logger.filters):
         yf_logger.addFilter(_Withheld())
+    access = logging.getLogger(_ACCESS_LOGGER)
+    if not any(isinstance(f, _AccessLine) for f in access.filters):
+        access.addFilter(_AccessLine())

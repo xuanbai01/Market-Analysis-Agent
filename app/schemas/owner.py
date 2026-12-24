@@ -328,6 +328,29 @@ class IvHistory(_Finite):
     source: Literal["tastytrade"] = "tastytrade"
 
 
+class ScreenerRow(_Finite):
+    """One watchlist ticker from tastytrade's market metrics."""
+
+    symbol: str
+    metrics: IvMetrics
+    expected_move_30d: float | None = Field(default=None, description="IV30 · √(30/365): the one-sigma move over 30 calendar days, a fraction")
+    next_report: date | None = None  # tastytrade's expected report date, today or later
+    report_time: Literal["BMO", "AMC"] | None = None  # before the open, after the close
+    report_estimated: bool | None = None  # tastytrade's flag; none when it sent no boolean
+    days_to_report: int | None = None  # calendar days from today, New York
+
+
+class Screener(_Finite):
+    """The watchlist screener (the front-door plan's step 5): tastytrade's
+    market metrics for the owner's watchlist, live, in the order asked. The
+    owner's alone: never stored, never in a prompt or the demo."""
+
+    as_of: datetime
+    rows: list[ScreenerRow]
+    missing: list[str] = Field(default_factory=list)  # asked for, nothing came back
+    source: Literal["tastytrade"] = "tastytrade"
+
+
 class WholeChain(_Finite):
     """Every expiry out to ``max_days``, live from tastytrade (options PR 5):
     each read through our own smile code as Yahoo's chain is, and the

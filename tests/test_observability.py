@@ -236,3 +236,44 @@ def test_yfinance_s_own_lines_keep_their_level_and_lose_their_text(caplog: pytes
         assert "ZZQQA" not in text and "2021-03-04" not in text
         assert "withheld" in record.getMessage()
     assert len([f for f in yf_logger.filters if type(f).__name__ == "_Withheld"]) == 1
+
+
+_FRESH_ACCESS = """
+import io, logging, logging.config, sys
+from uvicorn.config import LOGGING_CONFIG
+logging.config.dictConfig(LOGGING_CONFIG)  # uvicorn sets up its loggers, then loads the app
+import app.main  # noqa: F401
+access = logging.getLogger("uvicorn.access")
+line = '%s - "%s %s HTTP/%s" %d'
+access.info(line, ("10.0.0.1", 5000), "GET", "/v1/owner/screener?symbols=NVDA%2CZZQQ", "1.1", 200)
+access.info(line, ("10.0.0.1", 5000), "GET", "/v1/owner/options/ZZQQ/history", "1.1", 200)
+access.info(line, ("10.0.0.1", 5000), "GET", "/v1/options/ZZQQ?track=false", "1.1", 200)
+access.info(line, ("10.0.0.1", 5000), "GET", "/v1/options/SPY", "1.1", 200)
+"""
+
+
+def test_the_access_log_names_no_watchlist_or_holding() -> None:
+    """uvicorn's access line printed each request's path and query to fly
+    logs: the screener's query is the owner's watchlist, an owner route's
+    path a ticker of theirs, and an untracked options read (the positions
+    page's holdings) one they hold. The query goes, and those tickers are
+    masked; a tracked options-page view keeps its ticker. As uvicorn loads
+    the app, in a fresh process (the screener's security review)."""
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    result = subprocess.run(
+        [sys.executable, "-c", _FRESH_ACCESS],
+        capture_output=True,
+        text=True,
+        cwd=Path(__file__).resolve().parents[1],
+        timeout=120,
+        check=True,
+    )
+    printed = result.stdout + result.stderr
+    assert "ZZQQ" not in printed and "NVDA" not in printed and "symbols" not in printed
+    assert '"GET /v1/owner/screener HTTP/1.1" 200' in printed
+    assert '"GET /v1/owner/options/***/history HTTP/1.1" 200' in printed
+    assert '"GET /v1/options/*** HTTP/1.1" 200' in printed
+    assert '"GET /v1/options/SPY HTTP/1.1" 200' in printed

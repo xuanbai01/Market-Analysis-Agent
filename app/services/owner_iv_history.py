@@ -120,9 +120,10 @@ def _when(value: Any) -> datetime | None:
         return None
     try:
         when = datetime.fromisoformat(value)
-    except ValueError:
+        # At the edge of the calendar the move to UTC overflows: no time, not a 500.
+        return when.astimezone(UTC) if when.tzinfo else when.replace(tzinfo=UTC)
+    except (ValueError, OverflowError):
         return None
-    return when.astimezone(UTC) if when.tzinfo else when.replace(tzinfo=UTC)
 
 
 def metrics_of(item: dict[str, Any] | None) -> IvMetrics:

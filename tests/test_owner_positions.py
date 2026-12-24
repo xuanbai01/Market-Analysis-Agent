@@ -696,3 +696,15 @@ async def test_a_stale_copy_keeps_the_time_its_marks_were_made(
     account.fail = tt.TastytradeUnavailable("tastytrade didn't answer")
     again = await op.get_positions()
     assert again.stale is True and again.priced_at == first.priced_at == datetime(2026, 11, 12, 15, 0, tzinfo=UTC)
+
+
+@pytest.mark.parametrize("value", [True, False])
+def test_a_boolean_is_no_number(value: bool) -> None:
+    """``float(True)`` is 1.0: a flag sent where a figure belongs would read
+    as a 1% IV or a quantity of one (the screener's security pass)."""
+    assert op.finite_number(value) is None
+
+
+@pytest.mark.parametrize(("value", "expected"), [("41.5", 41.5), (2, 2.0), (0.0, 0.0), ("nan", None), ("inf", None), ("x", None), (None, None)])
+def test_a_finite_number_from_text_or_a_number(value: Any, expected: float | None) -> None:
+    assert op.finite_number(value) == expected

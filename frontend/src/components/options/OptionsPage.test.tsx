@@ -53,10 +53,18 @@ describe("OptionsPage", () => {
     expect(screen.getByRole("tooltip")).toHaveTextContent(/30 days out/);
   });
 
+  it("puts the key stats under the tiles", async () => {
+    vi.mocked(fetchOptionsReport).mockResolvedValue(REPORT);
+    renderPage();
+    const stats = await screen.findByTestId("options-key-stats");
+    expect(screen.getByTestId("options-tiles").compareDocumentPosition(stats)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(within(stats).getByRole("group", { name: "Implied volatility" })).toBeInTheDocument();
+  });
+
   it("shows whole-chain open interest when the daily run has stored some, and not otherwise", async () => {
     vi.mocked(fetchOptionsReport).mockResolvedValue({
       ...REPORT,
-      open_interest_history: [{ date: "2026-11-16", call: 9_270_000, put: 8_780_000, expiries: 24, listed: 24 }],
+      open_interest_history: [{ date: "2026-11-16", call: 9_270_000, put: 8_780_000, call_volume: null, put_volume: null, expiries: 24, listed: 24 }],
     });
     renderPage();
     const panel = await screen.findByTestId("options-oi-history-panel");

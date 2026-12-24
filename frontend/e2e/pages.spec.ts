@@ -12,6 +12,7 @@ import {
   LENS,
   LENSES,
   OPEN_POSITIONS,
+  OPTIONS_WITH_KEY_STATS,
   OVERVIEW,
   PAST_REPORTS,
   POSITIONS_CHAIN,
@@ -94,7 +95,7 @@ test("the options page", async ({ page }) => {
   const watch = await mockApi(page, {
     "GET /v1/market/overview": OVERVIEW,
     // With positioning, so max pain and the walls draw on the open interest chart.
-    "GET /v1/options/NVDA": { ...RAW_OPTIONS_REPORT, chain: POSITIONS_CHAIN },
+    "GET /v1/options/NVDA": OPTIONS_WITH_KEY_STATS,
     "GET /v1/options/NVDA/read": new Fail(404, "There's nothing to read for NVDA."),
   });
   await page.goto("/options/NVDA");
@@ -102,6 +103,7 @@ test("the options page", async ({ page }) => {
   // The page's own drawing: the first svg on a phone is the hidden sidebar's.
   await expect(page.getByTestId("options-tiles")).toBeVisible();
   await expect(page.locator("main svg[role='img']").first()).toBeVisible();
+  await expect(page.getByTestId("options-key-stats").getByRole("group", { name: "The stock" })).toBeVisible();
   await expect(page.getByTestId("options-oi-call-wall-line")).toBeAttached();
   await expect(page.getByTestId("options-oi-put-wall-line")).toBeAttached();
   await expect(page.getByTestId("options-top-oi-block-stats")).toContainText(/Call wall\s*\$175\.00/);

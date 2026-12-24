@@ -159,6 +159,29 @@ describe("positioning charts", () => {
     expect(first).toHaveTextContent("−$17.0M");
   });
 
+  it("gives each expiry its IV, move, open interest, volume and net delta (the key stats' every-expiry table)", () => {
+    const expiries = REPORT.expiries.map((e, i) =>
+      i === 0
+        ? { ...e, atm_iv: 0.412, expected_move: 0.061, call_open_interest: 900_000, put_open_interest: 300_000, call_volume: 40_000, put_volume: 25_000, max_pain: 167.5, net_dex: 2_300_000_000 }
+        : { ...e, max_pain: null },
+    );
+    render(<AcrossExpiries expiries={expiries} price={162.85} />);
+    const head = screen.getByTestId("options-across").querySelector("thead");
+    expect(head).toHaveTextContent(/IV.*Move.*Open.*Traded.*Net delta, per 1%/);
+    const first = screen.getAllByTestId("options-across-row").find((r) => r.textContent?.includes("$167.50"));
+    expect(first).toHaveTextContent("41.2%");
+    expect(first).toHaveTextContent("±6.1%");
+    expect(first).toHaveTextContent("1.20M");
+    expect(first).toHaveTextContent("65K");
+    expect(first).toHaveTextContent("$2.30B");
+  });
+
+  it("leaves the traded column out for a chain read without volume (tastytrade's every expiry)", () => {
+    const expiries = REPORT.expiries.map((e, i) => ({ ...e, max_pain: i === 0 ? 167.5 : null }));
+    render(<AcrossExpiries expiries={expiries} price={162.85} volume={false} />);
+    expect(screen.getByTestId("options-across").querySelector("thead")).not.toHaveTextContent("Traded");
+  });
+
   it("hides the table when no expiry has max pain", () => {
     const { container } = render(<AcrossExpiries expiries={REPORT.expiries} price={162.85} />);
     expect(container).toBeEmptyDOMElement();

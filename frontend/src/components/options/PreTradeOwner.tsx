@@ -25,6 +25,8 @@ const FIVE_MINUTES = 5 * 60_000;
 const pct = (v: number) => `${(v * 100).toFixed(1)}%`;
 const usd = (v: number) => `$${v.toFixed(2)}`;
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+// What the figure covers: with fills on one side only, it isn't the round trip.
+const FEES_LABEL = { both: "Fees, at your average", open: "Fees to open, at your average", close: "Fees to close, at your average" } as const;
 
 interface BodyProps {
   symbol: string;
@@ -53,12 +55,19 @@ export function PreTradeOwnerBody({ symbol, analysis, trades, error }: BodyProps
     [symbol, recordText(record.ticker)],
     ["Both", recordText(record.both)],
   ];
-  const figure = fees.share !== null ? pct(fees.share) : fees.total !== null ? usd(fees.total) : "—";
+  const figure = fees.share !== null ? pct(fees.share) : fees.total !== null ? usd(fees.total) : null;
+  const label = fees.covers === null ? "Fees" : `${FEES_LABEL[fees.covers]}${fees.share !== null ? " · of the most it can make" : ""}`;
   return (
     <div data-testid="pretrade-owner" className="mt-5 grid gap-5 md:grid-cols-2">
       <div data-testid="pretrade-fees">
-        <p className="text-label text-strata-muted">Fees, at your average{fees.share !== null ? " · of the most it can make" : ""}</p>
-        <p className="mt-1 font-mono text-base text-strata-hi">{figure}</p>
+        <p data-testid="pretrade-fees-label" className="text-label text-strata-muted">
+          {label}
+        </p>
+        {figure && (
+          <p data-testid="pretrade-fees-figure" className="mt-1 font-mono text-base text-strata-hi">
+            {figure}
+          </p>
+        )}
         <p className="mt-1 text-caption text-strata-dim">
           <SentenceText sentence={feeSentence(fees, legs, analysis.maxProfit)} />
         </p>

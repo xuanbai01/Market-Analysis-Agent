@@ -43,6 +43,18 @@ describe("PreTradeOwnerBody", () => {
     expect(fees).toHaveTextContent("From 4 contracts opened and 2 closed in the year to Dec 1, 2026.");
   });
 
+  it("names the side the figure covers when only one has fills, and shows no figure with none", () => {
+    const opensOnly = { ...TRADES, trades: TRADES.trades.filter((t) => t.action !== "Sell to Close") };
+    const { rerender } = render(<PreTradeOwnerBody symbol="NVDA" analysis={VERTICAL} trades={opensOnly} error={null} />);
+    expect(screen.getByTestId("pretrade-fees-label")).toHaveTextContent("Fees to open, at your average · of the most it can make");
+    expect(screen.getByTestId("pretrade-fees-figure")).toHaveTextContent("0.3%"); // $2.28 of $800
+    expect(screen.getByTestId("pretrade-fees")).toHaveTextContent("(no closing fills to go by)");
+    rerender(<PreTradeOwnerBody symbol="NVDA" analysis={VERTICAL} trades={{ ...TRADES, trades: [] }} error={null} />);
+    expect(screen.getByTestId("pretrade-fees-label")).toHaveTextContent(/^Fees$/);
+    expect(screen.queryByTestId("pretrade-fees-figure")).toBeNull();
+    expect(screen.getByTestId("pretrade-fees")).toHaveTextContent("No option fills in your trades to estimate the fees from.");
+  });
+
   it("gives the owner's record on the structure, the ticker and both", () => {
     render(<PreTradeOwnerBody symbol="NVDA" analysis={VERTICAL} trades={TRADES} error={null} />);
     const rows = screen.getAllByTestId("pretrade-record-row");

@@ -10,6 +10,8 @@ import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "react-router";
 
+import { fetchMarketOverview } from "../../lib/api";
+import { type VolCurve, volCurveFor } from "../../lib/macro-text";
 import { fetchOptionsReport } from "../../lib/options-api";
 import type { ExpirySummary, OptionsReport } from "../../lib/options-schemas";
 import {
@@ -26,6 +28,7 @@ import { EarningsMoves } from "./EarningsMoves";
 import { ExpectedMoveCone } from "./ExpectedMoveCone";
 import { ExpirySection } from "./ExpirySection";
 import { IvHistoryPanel } from "./IvHistoryPanel";
+import { MacroEventsPanel } from "./MacroEventsPanel";
 import { KeyStats } from "./KeyStats";
 import { WholeChainPanel } from "./WholeChainPanel";
 import { OpenInterestHistory } from "./OpenInterestHistory";
@@ -126,12 +129,14 @@ function coneStats(expiries: ExpirySummary[]): { label: string; value: string }[
     }));
 }
 
-function termStats(report: OptionsReport): { label: string; value: string }[] {
+function termStats(report: OptionsReport, curve: VolCurve | null): { label: string; value: string }[] {
   const rows = [
     { label: "Implied vol, 30 days", value: report.iv30 },
     { label: "Implied vol, 90 days", value: report.iv90 },
     { label: "Realized vol, 20 sessions", value: report.rv20 },
     { label: "Realized vol, 60 sessions", value: report.rv60 },
+    // Cboe's own, beside ours: SPY's VIX family, QQQ's VXN.
+    ...(curve?.points ?? []).map((p) => ({ label: `${p.label} (Cboe), ${p.days} days`, value: p.iv })),
   ];
   return rows.filter((r) => r.value !== null).map((r) => ({ label: r.label, value: pct(r.value as number) }));
 }
@@ -160,6 +165,9 @@ export default function OptionsPage() {
 
   const report = query.data;
   const unauthorized = useSignOutOn401(query.error);
+  // The market strip's own read, shared by key: Cboe's indexes for SPY and QQQ.
+  const overview = useQuery({ queryKey: ["market-overview"], queryFn: fetchMarketOverview, staleTime: 60_000 });
+  const curve = volCurveFor(symbol, overview.data?.vol_curve ?? []);
 
   // Once a report comes back the ticker is real (a typo is a 404): it
   // joins the recent list that search shows and Options opens.
@@ -243,9 +251,9 @@ export default function OptionsPage() {
                 testId="options-term-panel"
                 info={GLOSSARY.term}
                 summary={termSentence(report.expiries)}
-                stats={termStats(report)}
+                stats={termStats(report, curve)}
               >
-                <TermStructureChart expiries={report.expiries} rv20={report.rv20} />
+                <TermStructureChart expiries={report.expiries} rv20={report.rv20} reference={curve} />
               </Panel>
             )}
           </div>
@@ -255,6 +263,8 @@ export default function OptionsPage() {
               <EarningsMoves earnings={report.earnings} />
             </Panel>
           )}
+          {/* A fund has no earnings report: the macro calendar is what moves it on a known day. */}
+          {report.earnings === null && <MacroEventsPanel symbol={symbol} />}
           {drawsAcross(report.expiries) && (
             <Panel
               title="Across expiries"

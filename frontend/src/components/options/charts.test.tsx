@@ -62,7 +62,7 @@ describe("TermStructureChart", () => {
     const reference = { tracks: "S&P 500", points: [{ label: "VIX9D", days: 9, iv: 0.1275 }, { label: "VIX", days: 30, iv: 0.1568 }] };
     render(<TermStructureChart expiries={REPORT.expiries} rv20={null} reference={reference} />);
     expect(screen.getAllByTestId("options-term-reference")).toHaveLength(2);
-    expect(screen.getByTestId("options-term")).toHaveTextContent("Cboe's index, from S&P 500 options");
+    expect(screen.getByTestId("options-term")).toHaveTextContent("Diamonds: Cboe’s VIX9D and VIX, from S&P 500 options, each at its constant maturity.");
     expect(screen.getAllByTestId("options-term-reference")[1].querySelector("title")).toHaveTextContent("VIX 15.7%");
   });
 

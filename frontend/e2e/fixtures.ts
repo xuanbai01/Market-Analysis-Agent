@@ -197,6 +197,31 @@ export const SCREENER = {
   source: "tastytrade",
 };
 
+/** A fund's options page: no earnings report, so its macro events instead, and
+ *  Cboe's VIX family beside its term structure. Made up. */
+export const FUND_REPORT = { ...RAW_OPTIONS_REPORT, symbol: "SPY", name: "SPDR S&P 500 ETF Trust", earnings: null };
+export const FUND_OVERVIEW = {
+  ...OVERVIEW,
+  vol_curve: [
+    { symbol: "^VIX9D", label: "VIX9D", tracks: "S&P 500", days: 9, value: 51.0, as_of: "2026-11-13" },
+    { symbol: "^VIX", label: "VIX", tracks: "S&P 500", days: 30, value: 56.0, as_of: "2026-11-13" },
+    { symbol: "^VIX3M", label: "VIX3M", tracks: "S&P 500", days: 93, value: 54.0, as_of: "2026-11-13" },
+    { symbol: "^VIX6M", label: "VIX6M", tracks: "S&P 500", days: 183, value: 52.5, as_of: "2026-11-13" },
+  ],
+};
+export const MACRO = {
+  symbol: "SPY",
+  quoted_at: "2026-11-13T16:00:00-05:00",
+  spot: 162.85,
+  calendar_through: "2027-12-31",
+  unavailable: null,
+  events: [
+    { day: "2026-12-04", kinds: ["jobs"], label: "Jobs report", implied_move: 0.0072, event_sigma: 0.009, base_vol: 0.112, method: "before_and_after", refused: null, expiries: ["2026-12-03", "2026-12-04"] },
+    { day: "2026-12-09", kinds: ["fomc"], label: "FOMC decision", implied_move: 0.011, event_sigma: 0.0138, base_vol: 0.118, method: "before_and_after", refused: null, expiries: ["2026-12-08", "2026-12-09"] },
+    { day: "2026-12-10", kinds: ["cpi"], label: "CPI", implied_move: null, event_sigma: null, base_vol: null, method: null, refused: "the listed expiries don't separate it from the FOMC decision on Dec 9", expiries: [] },
+  ],
+};
+
 /** The home page's past reports: made-up tickers, newest first. */
 export const PAST_REPORTS = [
   { symbol: "ACME", focus: "full", report_date: "2026-12-18", generated_at: "2026-12-18T21:00:00Z", overall_confidence: "high" },

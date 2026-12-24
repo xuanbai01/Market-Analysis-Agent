@@ -8,6 +8,9 @@ import { expect, test } from "@playwright/test";
 
 import {
   DEMO_INDEX,
+  FUND_OVERVIEW,
+  FUND_REPORT,
+  MACRO,
   HELD_TO_EXPIRY,
   LENS,
   LENSES,
@@ -108,6 +111,23 @@ test("the options page", async ({ page }) => {
   await expect(page.getByTestId("options-oi-call-wall-line")).toBeAttached();
   await expect(page.getByTestId("options-oi-put-wall-line")).toBeAttached();
   await expect(page.getByTestId("options-top-oi-block-stats")).toContainText(/Call wall\s*\$175\.00/);
+  await expectHealthy(page, watch);
+});
+
+test("a fund's options page: its macro events and the VIX curve", async ({ page }) => {
+  await signIn(page);
+  const watch = await mockApi(page, {
+    "GET /v1/market/overview": FUND_OVERVIEW,
+    "GET /v1/options/SPY": FUND_REPORT,
+    "GET /v1/options/SPY/macro": MACRO,
+    "GET /v1/options/SPY/read": new Fail(404, "There's nothing to read for SPY."),
+  });
+  await page.goto("/options/SPY");
+  const macro = page.getByTestId("options-macro-panel");
+  await expect(macro.getByTestId("macro-event")).toHaveCount(3);
+  await expect(macro.getByRole("img", { name: /^FOMC decision on Dec 9: ±1\.10% against/ })).toBeVisible();
+  await expect(macro).toContainText("the listed expiries don't separate it from the FOMC decision on Dec 9");
+  await expect(page.getByTestId("options-term-reference")).toHaveCount(4);
   await expectHealthy(page, watch);
 });
 

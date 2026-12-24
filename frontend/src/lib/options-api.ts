@@ -12,6 +12,8 @@ import {
 } from "./api";
 import {
   type ExpiryChain,
+  type MacroMoves,
+  MacroMovesSchema,
   ExpiryChainSchema,
   type OpenInterestByStrike,
   OpenInterestByStrikeSchema,
@@ -45,6 +47,12 @@ const query = (opts?: ReadOptions) => (opts?.track === false ? "?track=false" : 
 export function fetchOptionsReport(symbol: string, opts?: ReadOptions): Promise<OptionsReport> {
   const ticker = encodeURIComponent(symbol.toUpperCase());
   return getJson(`/v1/options/${ticker}${query(opts)}`, (resp) => parseJsonAndValidate(resp, OptionsReportSchema));
+}
+
+/** CPI, the jobs report and the FOMC's decisions ahead, and the move priced over each. */
+export function fetchOptionsMacro(symbol: string, opts?: ReadOptions): Promise<MacroMoves> {
+  const ticker = encodeURIComponent(symbol.toUpperCase());
+  return getJson(`/v1/options/${ticker}/macro${query(opts)}`, (resp) => parseJsonAndValidate(resp, MacroMovesSchema));
 }
 
 /** One expiry's smile, chain rows and open interest (``expiry`` is YYYY-MM-DD). */

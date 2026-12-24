@@ -40,7 +40,7 @@ describe("MacroEventsBody", () => {
 
   it("names how far the calendar reaches, and what's in it", () => {
     render(<MacroEventsBody moves={MOVES} />);
-    expect(screen.getByTestId("macro-calendar")).toHaveTextContent("BLS's and the Fed's published schedules, through Dec 31, 2027");
+    expect(screen.getByTestId("macro-calendar")).toHaveTextContent("BLS’s and the Fed’s published schedules, through Dec 31, 2027");
   });
 
   it("says when the window holds no event", () => {

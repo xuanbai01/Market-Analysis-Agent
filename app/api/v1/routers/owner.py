@@ -3,6 +3,7 @@ owner key (``require_owner``); ``tests/test_owner_auth.py`` pins the set.
 They're left out of the public OpenAPI schema, and every response under
 ``/v1/owner``, errors included, says ``Cache-Control: no-store``
 (``app.main``)."""
+import re
 from datetime import date
 from typing import Annotated
 
@@ -17,6 +18,7 @@ from app.schemas.owner import (
     OwnerPositions,
     OwnerStatus,
     OwnerTrades,
+    RollQuotes,
     Screener,
     WholeChain,
 )
@@ -25,6 +27,8 @@ from app.services.held_to_expiry import held_to_expiry
 from app.services.owner_iv_history import IvHistoryUnavailable, NoHistory, iv_history
 from app.services.owner_live_chain import LiveChainUnavailable, NotListed, live_chain
 from app.services.owner_positions import PositionsUnavailable, get_positions
+from app.services.owner_roll import MAX_STRIKES, RollUnavailable, roll_quotes
+from app.services.owner_roll import NotListed as RollNotListed
 from app.services.owner_screener import (
     BadWatchlist,
     ScreenerBusy,
@@ -121,6 +125,48 @@ async def owner_live_chain(symbol: Symbol, expiry: date) -> LiveChain:
         # owner key on the server" and would forget the key.
         raise HTTPException(status_code=422, detail=f"tastytrade lists no {symbol} options expiring {expiry}.") from exc
     except LiveChainUnavailable as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+
+# A strike as tastytrade lists one: a positive price with at most three decimals.
+_STRIKE = re.compile(r"^\d{1,6}(?:\.\d{1,3})?$")
+MAX_STRIKE = 1_000_000.0
+
+
+def _strikes(text: str) -> list[float]:
+    """The strikes asked for, or a 422 naming what's wrong."""
+    if not text:
+        return []
+    parts = text.split(",")
+    if len(parts) > MAX_STRIKES:
+        raise HTTPException(status_code=422, detail=f"Ask for at most {MAX_STRIKES} strikes.")
+    strikes = []
+    for part in parts:
+        value = float(part) if _STRIKE.fullmatch(part) else 0.0
+        if not 0 < value <= MAX_STRIKE:
+            raise HTTPException(status_code=422, detail="Strikes are positive prices, comma-separated.")
+        strikes.append(value)
+    return strikes
+
+
+@router.get("/options/{symbol}/roll/{expiry}", response_model=RollQuotes)
+async def owner_roll_quotes(
+    symbol: Symbol,
+    expiry: date,
+    strikes: Annotated[str, Query(max_length=120, description="the strikes to quote, comma-separated, at most 8")] = "",
+) -> RollQuotes:
+    """What a roll to ``expiry`` needs: tastytrade's listed expiries, the
+    expiry's listed strikes and live quotes for the strikes asked, at most
+    10 s old. 422 for a list that isn't strikes or an expiry tastytrade
+    doesn't list (not 404, which the page reads as "no owner key"); 503 with
+    the reason otherwise. Never stored."""
+    asked = _strikes(strikes)
+    symbol = symbol.upper()
+    try:
+        return await roll_quotes(symbol, expiry, asked)
+    except RollNotListed as exc:
+        raise HTTPException(status_code=422, detail=f"tastytrade lists no {symbol} options expiring {expiry}.") from exc
+    except RollUnavailable as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
 
 

@@ -934,3 +934,7 @@ Per-PR task checklists for Phases 1–5 are in [tasks/archive-phases-1-5.md](../
       - no expiry past the 60-day window is read;
       - the calendar's end is stated (`THROUGH`, 31 Dec 2027), not taken from the latest date of one list.
   - **Checked:** backend 2645 tests (40 more).
+- **The VIX curve (2026-12-23, `feature/vix-curve`, #196; ADR 0008, amended in #195):** the front-door plan's step 6, part B. The market overview carries `vol_curve`: Cboe's constant-maturity vol indexes, for the options page to set SPY's own term structure against.
+  - **What's in it:** VIX9D, VIX, VIX3M and VIX6M (the S&P 500's, at 9, 30, 93 and 183 days), and VXN (the Nasdaq-100's 30-day, for QQQ).
+  - **No new call:** they come from the strip's own download, one batched Yahoo call cached 5 minutes. The strip's quotes are unchanged.
+  - **Checked:** a reading outside 0–200, or NaN, is left out. Live on 2026-12-23: VIX9D 12.75, VIX 15.68, VIX3M 19.16, VIX6M 21.53, VXN 21.07. Backend 2651 tests (6 more).

@@ -111,8 +111,8 @@ function Chart({ history, range, onRange }: { history: IvHistory; range: IvRange
       </p>
       <p data-testid="options-iv-history-measure" className="mt-1 text-caption text-strata-muted">
         tastytrade&rsquo;s IV figures are its own measure, which it doesn&rsquo;t document. They run a few points above the
-        at-the-money IV30 elsewhere on this page (2 to 10 points when checked on Dec 24, 2026; above Cboe&rsquo;s VIX for SPY),
-        so set them against each other, not against our IV30.
+        at-the-money IV30 elsewhere on this page (2 to 10 points for SPY, QQQ and NVDA when checked on Dec 24, 2026), so set
+        them against each other, not against our IV30.
       </p>
     </div>
   );

@@ -170,3 +170,44 @@ async def test_route_returns_the_overview(api: AsyncClient) -> None:
     }
     assert body["sentiment"]["rating"] in {"extreme_fear", "fear", "neutral", "greed", "extreme_greed"}
     assert "generated_at" in body
+
+
+# ── the VIX curve (ADR 0008, amended 2026-12-23) ────────────────────────
+
+
+def _with_curve() -> dict[str, list[tuple[date, float]]]:
+    return {
+        **_market(),
+        "^VIX9D": _closes([14.0, 13.1]),
+        "^VIX3M": _closes([18.2, 18.6]),
+        "^VIX6M": _closes([19.9, 20.4]),
+        "^VXN": _closes([21.0, 22.5]),
+    }
+
+
+async def test_the_vol_curve_comes_with_the_quotes_in_one_download(monkeypatch: pytest.MonkeyPatch) -> None:
+    fake = FakeYahoo(_with_curve())
+    monkeypatch.setattr(mo, "fetch_closes", fake)
+    overview = await mo.get_market_overview()
+    assert [(p.symbol, p.days, p.value) for p in overview.vol_curve] == [
+        ("^VIX9D", 9, 13.1), ("^VIX", 30, 20.0), ("^VIX3M", 93, 18.6), ("^VIX6M", 183, 20.4), ("^VXN", 30, 22.5),
+    ]
+    assert overview.vol_curve[0].tracks == "S&P 500" and overview.vol_curve[-1].tracks == "Nasdaq-100"
+    assert len(fake.calls) == 2  # still one quotes download and one sentiment
+    assert "^VIX9D" in fake.calls[0][0] or "^VIX9D" in fake.calls[1][0]
+    # The strip itself is unchanged: the curve's indexes aren't strip quotes.
+    assert "^VIX9D" not in [q.symbol for q in overview.quotes]
+
+
+@pytest.mark.parametrize("bad", [0.0, -3.0, 900.0, float("nan")])
+async def test_a_curve_point_that_isn_t_a_vol_is_left_out(monkeypatch: pytest.MonkeyPatch, bad: float) -> None:
+    data = {**_with_curve(), "^VIX3M": _closes([18.2, bad])}
+    monkeypatch.setattr(mo, "fetch_closes", FakeYahoo(data))
+    overview = await mo.get_market_overview()
+    assert "^VIX3M" not in [p.symbol for p in overview.vol_curve]
+
+
+async def test_a_missing_curve_point_is_left_out(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(mo, "fetch_closes", FakeYahoo(_market()))  # none of VIX9D, VIX3M, VIX6M, VXN
+    overview = await mo.get_market_overview()
+    assert [p.symbol for p in overview.vol_curve] == ["^VIX"]

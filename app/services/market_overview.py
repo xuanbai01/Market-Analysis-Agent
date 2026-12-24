@@ -28,6 +28,7 @@ from app.schemas.market_overview import (
     QuoteKind,
     QuoteUnit,
     SentimentEstimate,
+    VolPoint,
 )
 from app.services.market_sentiment import estimate_sentiment
 
@@ -55,6 +56,27 @@ QUOTE_SPECS: tuple[QuoteSpec, ...] = (
     QuoteSpec("CL=F", "WTI crude", "commodity", "usd"),
     QuoteSpec("BTC-USD", "Bitcoin", "crypto", "usd"),
 )
+
+@dataclass(frozen=True)
+class CurveSpec:
+    symbol: str
+    label: str
+    tracks: str
+    days: int
+
+
+# Cboe's constant-maturity vol indexes, read with the strip's quotes in its
+# one download (ADR 0008, amended 2026-12-23): the S&P 500's from 9 days to
+# 6 months for SPY's page, and the Nasdaq-100's 30-day for QQQ's. VIX3M was
+# VXV (93 days) and VIX6M was VXMT.
+CURVE_SPECS: tuple[CurveSpec, ...] = (
+    CurveSpec("^VIX9D", "VIX9D", "S&P 500", 9),
+    CurveSpec("^VIX", "VIX", "S&P 500", 30),
+    CurveSpec("^VIX3M", "VIX3M", "S&P 500", 93),
+    CurveSpec("^VIX6M", "VIX6M", "S&P 500", 183),
+    CurveSpec("^VXN", "VXN", "Nasdaq-100", 30),
+)
+MAX_VOL_POINTS = 200.0  # a vol index past 200 is no reading
 
 # Inputs to the sentiment estimate. IEF = 7–10y Treasuries, HYG = US
 # high-yield corporates; total-return (dividend-adjusted) closes.
@@ -159,10 +181,23 @@ async def _cached(key: str, ttl: float, load: Callable[[], Any], empty: Any) -> 
     return entry.value if entry else empty
 
 
-async def _load_quotes() -> list[MarketQuote]:
-    closes = await _download("market_overview.quotes", [s.symbol for s in QUOTE_SPECS], QUOTES_PERIOD, False)
+def build_point(spec: CurveSpec, closes: Closes) -> VolPoint | None:
+    """The latest close, when it's a volatility; None without one."""
+    if not closes:
+        return None
+    as_of, value = closes[-1]
+    if not (0 < value <= MAX_VOL_POINTS):  # NaN fails this too
+        return None
+    return VolPoint(symbol=spec.symbol, label=spec.label, tracks=spec.tracks, days=spec.days, value=value, as_of=as_of)
+
+
+async def _load_quotes() -> tuple[list[MarketQuote], list[VolPoint]]:
+    """The strip's quotes and the vol curve, from one download."""
+    symbols = list(dict.fromkeys([s.symbol for s in QUOTE_SPECS] + [s.symbol for s in CURVE_SPECS]))
+    closes = await _download("market_overview.quotes", symbols, QUOTES_PERIOD, False)
     quotes = (build_quote(spec, closes.get(spec.symbol, [])) for spec in QUOTE_SPECS)
-    return [q for q in quotes if q is not None]
+    points = (build_point(spec, closes.get(spec.symbol, [])) for spec in CURVE_SPECS)
+    return [q for q in quotes if q is not None], [p for p in points if p is not None]
 
 
 async def _load_sentiment() -> SentimentEstimate | None:
@@ -172,8 +207,8 @@ async def _load_sentiment() -> SentimentEstimate | None:
 
 
 async def get_market_overview() -> MarketOverview:
-    quotes, sentiment = await asyncio.gather(
-        _cached("quotes", QUOTES_TTL_SECONDS, _load_quotes, []),
+    (quotes, curve), sentiment = await asyncio.gather(
+        _cached("quotes", QUOTES_TTL_SECONDS, _load_quotes, ([], [])),
         _cached("sentiment", SENTIMENT_TTL_SECONDS, _load_sentiment, None),
     )
-    return MarketOverview(quotes=quotes, sentiment=sentiment, generated_at=datetime.now(UTC))
+    return MarketOverview(quotes=quotes, sentiment=sentiment, vol_curve=curve, generated_at=datetime.now(UTC))

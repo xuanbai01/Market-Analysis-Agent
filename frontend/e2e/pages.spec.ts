@@ -103,6 +103,7 @@ test("the options page", async ({ page }) => {
   await expect(page.getByTestId("options-tiles")).toBeVisible();
   await expect(page.locator("main svg[role='img']").first()).toBeVisible();
   await expect(page.getByTestId("options-oi-call-wall-line")).toBeAttached();
+  await expect(page.getByTestId("options-oi-put-wall-line")).toBeAttached();
   await expect(page.getByTestId("options-top-oi-block-stats")).toContainText(/Call wall\s*\$175\.00/);
   await expectHealthy(page, watch);
 });

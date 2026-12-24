@@ -182,7 +182,10 @@ describe("PositionsPage", () => {
     expect(within(nvda).getByTestId("position-marks-note")).toHaveTextContent(/^Max pain and the walls come from open interest/);
     // The walls are where contracts sit, not a figure under the dealer assumption.
     const walls = within(nvda).getByTestId("position-walls");
-    expect(walls).toHaveTextContent("Walls: calls $175, puts $150: the strike above the price with the most calls open");
+    // Placed against the chain's delayed price, which the card's live mark can be on the other side of (#188's review).
+    expect(walls).toHaveTextContent(
+      "Walls: calls $175, puts $150: the strike above the chain's price ($162.85) with the most calls open, and the one below it with the most puts.",
+    );
     expect(walls).not.toHaveTextContent("Dealers");
   });
 

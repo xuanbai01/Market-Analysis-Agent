@@ -45,14 +45,17 @@ import {
   usd,
 } from "../../lib/positions-text";
 import { ROUTES } from "../../lib/routes";
-import { InfoTip, SentenceText } from "../options/chart-kit";
+import { InfoTip, SentenceText, money } from "../options/chart-kit";
 import { Badge, Chip, ExposurePanel, OddsPanel, PnlFigure, WhatIfFigure } from "./PositionGlance";
 import { PositionPayoffChart } from "./PositionPayoffChart";
 import { SCROLL_FOCUS, scrollRegion } from "../../lib/scroll-region";
 
 const FIVE_MINUTES = 5 * 60_000;
 const AN_HOUR = 60 * 60_000;
-const WALLS_IN_A_LINE = "the strike above the price with the most calls open, and the one below it with the most puts.";
+/** What the walls are, against the price the chain was read at: the card prices at the live mark,
+ * which can sit on the other side of a wall (#188's review). */
+const wallsLine = (chainPrice: number | null) =>
+  `the strike above the chain's price${chainPrice === null ? "" : ` (${money(chainPrice)})`} with the most calls open, and the one below it with the most puts.`;
 
 const num = (v: number | null | undefined, digits = 2) => (v === null || v === undefined ? "—" : v.toFixed(digits));
 
@@ -306,7 +309,7 @@ export function PositionGroupCard({
             <p className="text-xs text-strata-dim" data-testid="position-walls">
               Walls: {positioning.call_wall !== null ? `calls ${strikeLabel(positioning.call_wall)}` : ""}
               {positioning.call_wall !== null && positioning.put_wall !== null ? ", " : ""}
-              {positioning.put_wall !== null ? `puts ${strikeLabel(positioning.put_wall)}` : ""}: {WALLS_IN_A_LINE}
+              {positioning.put_wall !== null ? `puts ${strikeLabel(positioning.put_wall)}` : ""}: {wallsLine(yahooSpot)}
             </p>
           )}
         </div>

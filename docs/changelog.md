@@ -923,4 +923,14 @@ Per-PR task checklists for Phases 1–5 are in [tasks/archive-phases-1-5.md](../
     - **`event_move` learned two things:** it takes out other events' variance already solved (`known`), so an earlier CPI release doesn't swell the base variance behind the next decision, and it names its subject in a refusal.
     - **On the report's cached build** (`options_report.smiles_with`, `has_expiries`): it reads only the expiries around the events that the build lacks, and keeps them with the build. A read counts as an options lookup only when it fetches. Measured, an expiry costs about 0.1 CPU-second, 1.6 s on Fly's throttled core, which is why the report and the Today cards don't carry it.
   - **Found live and fixed:** SPY lists daily expiries only a few weeks out. On 23 Dec 2026, February's jobs report and CPI both sat between the 29 Jan and 19 Feb expiries, and the jobs report took both moves (±1.82%). An event whose bracket spans another event not yet solved is now refused, naming it. January's three events solved: SPY prices ±0.72% on the jobs report, ±0.87% on CPI and ±1.10% on the FOMC decision, against ±0.56% on a normal day.
-  - **Checked:** backend 2632 tests (27 more).
+  - **From its security review** (a reviewer for each changed file), the route reworked:
+    - **The expiries are read together** (`options_report.read_batch`), MEDIUM. An event's move is a small difference between two expiries' variances; a pair of one read with the build and one read minutes later in a session mixed two markets' prices, enough to move a CPI estimate by a quarter. Every expiry the events need is now one batch at one quote time, the build's own included, kept as smiles only.
+    - **No database connection during the fetches**, MEDIUM. With `track=false` on a cache miss, the request held an idle connection through up to a dozen Yahoo calls; fifteen at once would have starved the pool. The session is let go before Yahoo is asked, here and in `/chain/{expiry}`, which had the same pattern for one expiry.
+    - **Charged by what it fetches**, MEDIUM. One lookup bought a build and a dozen expiries (two Yahoo calls each); now it's the build, plus a lookup per six expiries the batch asks for (`batch_fetches`), and a batch already read is free.
+    - **Lighter on the report:** the batch takes its own lock, not the report's, so a rebuild or a `/chain` read doesn't wait for a dozen fetches. It has a 45 s deadline, and a failure is said once (`unavailable`) and not retried for two minutes. It never reads into an earlier session's build served stale, and the served entry is used rather than `_cache` read again after an await.
+    - **The events:**
+      - an FOMC decision later the same day is listed and refused rather than dropped, its variance unaccounted for;
+      - the cap of six doesn't hide a seventh from the check on shared expiries;
+      - no expiry past the 60-day window is read;
+      - the calendar's end is stated (`THROUGH`, 31 Dec 2027), not taken from the latest date of one list.
+  - **Checked:** backend 2649 tests (44 more).

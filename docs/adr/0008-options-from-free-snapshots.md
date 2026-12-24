@@ -194,9 +194,10 @@ Decided:
    - SPY and QQQ list an expiry every weekday, so the pair is usually one session apart.
    - Events are read in date order, and each one's variance is taken out before the next is solved, so a CPI release doesn't inflate the base variance behind the FOMC decision that follows it. Events on the same day are one event.
    - The same refusals apply: an event more than 60 days out, too few expiries around it, or nothing left for the event once the base variance is taken out.
-4. **The moves are a route of their own** (`GET /v1/options/{symbol}/macro`), built on the report's cached build like `/chain/{expiry}`.
-   - **Why not in the report:** the expiries around six events are about a dozen more Yahoo calls and, measured, about 0.1 CPU-second an expiry (1.6 s on Fly's throttled core). Every report would pay that, the Today cards' three included.
-   - **What it costs:** it fetches only the expiries the build lacks, keeps them with the build for its 15 minutes, and counts as an options lookup only when it fetches.
+4. **The moves are a route of their own** (`GET /v1/options/{symbol}/macro`), on the report's cached build.
+   - **Why not in the report:** the expiries around six events are up to a dozen more, each two Yahoo calls and, measured, about 0.1 CPU-second (1.6 s on Fly's throttled core). Every report would pay that, the Today cards' three included.
+   - **Read together:** every expiry the events need is read in one batch at one quote time, the build's own included. An event's move is a small difference between two expiries' variances, and pairing one read with the build against one read minutes later would mix two markets' prices (the route's security review). The batch keeps smiles, not quotes, with the build for its 15 minutes, under its own lock, with a 45 s deadline.
+   - **What it costs:** as the report, plus an options lookup per six expiries its batch asks Yahoo for (about a build's dozen calls); a batch already read is free. A failed batch is said so and not asked for again for two minutes; none is read into an earlier session's build.
    - **Which tickers:** any symbol answers. The page shows it for funds, which have no earnings report to crowd it.
 5. **The VIX curve sits beside SPY's own term structure.**
    - **The quotes:** VIX9D, VIX, VIX3M and VIX6M (and VXN, the Nasdaq-100's 30-day index, beside QQQ's) come from Yahoo's quotes in the market overview's one batched call, cached 5 minutes.

@@ -359,5 +359,6 @@ class MacroMoves(BaseModel):
     quoted_at: datetime
     spot: float | None
     events: list[MacroEventMove]
-    calendar_through: date = Field(description="the calendar's last listed event; none after it are known")
+    calendar_through: date = Field(description="the last day the calendar is complete through; none after it are known")
+    unavailable: str | None = Field(default=None, description="why no event has a move, when Yahoo's expiries couldn't be read")
 

@@ -282,6 +282,7 @@ async def test_open_interest_maps_its_outcomes(setup: Any, monkeypatch: pytest.M
 
 async def test_the_macro_route(setup: Any) -> None:
     client, service = setup
+    service.fresh = {"SPY"}  # cached, so the test is about the route, not the charge
     response = await client.get("/v1/options/spy/macro")
     assert response.status_code == 200
     assert response.json()["symbol"] == "SPY" and service.symbols == ["SPY"]
@@ -290,7 +291,7 @@ async def test_the_macro_route(setup: Any) -> None:
 @pytest.mark.parametrize(("error", "status"), [(SymbolNotFound("ZZZZ"), 404), (RuntimeError("yahoo down"), 503)])
 async def test_macro_errors(setup: Any, error: Exception, status: int) -> None:
     client, service = setup
-    service.fail = error
+    service.fresh, service.fail = {"ZZZZ"}, error
     assert (await client.get("/v1/options/ZZZZ/macro")).status_code == status
 
 
@@ -319,6 +320,7 @@ async def test_a_batch_on_a_cached_build_counts_its_expiries_only(setup: Any) ->
 async def test_the_macro_route_passes_track_through(setup: Any) -> None:
     """track=false keeps the positions page's holdings out of options_tracked."""
     client, service = setup
+    service.fresh = {"NVDA"}
     await client.get("/v1/options/NVDA/macro?track=false")
     await client.get("/v1/options/NVDA/macro")
     assert service.tracks == [False, True]

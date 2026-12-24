@@ -38,12 +38,19 @@ class MacroMove:
     move: EventMove
 
 
-def upcoming(quoted_at: datetime) -> list[MacroEvent]:
-    """The calendar's events after the quote's session, within
-    MAX_EVENT_DAYS calendar days, the first MAX_EVENTS."""
-    today = quoted_at.astimezone(mc.ET).date()
+def in_window(quoted_at: datetime) -> list[MacroEvent]:
+    """The calendar's events still ahead of the quote, within MAX_EVENT_DAYS
+    calendar days: after its session, or later in it (an FOMC decision at
+    2:00 pm seen at 10:45). Every one, for the check on shared expiries."""
+    when = quoted_at.astimezone(mc.ET)
+    today = when.date()
     end = date.fromordinal(today.toordinal() + MAX_EVENT_DAYS)
-    return [e for e in events_between(today, end) if e.day > today][:MAX_EVENTS]
+    return [e for e in events_between(today, end) if e.day > today or e.release > when.time()]
+
+
+def upcoming(quoted_at: datetime) -> list[MacroEvent]:
+    """The events to solve: the window's first MAX_EVENTS."""
+    return in_window(quoted_at)[:MAX_EVENTS]
 
 
 def needed_expiries(listed: Sequence[date], quoted_at: datetime, events: Sequence[MacroEvent]) -> set[date]:
@@ -51,10 +58,13 @@ def needed_expiries(listed: Sequence[date], quoted_at: datetime, events: Sequenc
     session when it's MIN_SESSIONS out, with the first that includes it;
     otherwise that first one and the next at least MIN_SESSIONS later."""
     today = quoted_at.astimezone(mc.ET).date()
+    horizon = date.fromordinal(today.toordinal() + MAX_EVENT_DAYS)  # event_move refuses an expiry past it
     needed: set[date] = set()
     for event in events:
+        if event.day <= today:
+            continue  # comes out later today: nothing before it to read it from
         before = [d for d in listed if d < event.day]
-        after = [d for d in listed if d >= event.day]
+        after = [d for d in listed if event.day <= d <= horizon]
         if not after:
             continue
         if before and mc.sessions_between(today, before[-1]) >= MIN_SESSIONS:
@@ -81,18 +91,31 @@ def _sharing(
     return next((o for o in others if o.day != event.day and o.day not in known and start < o.day <= end), None)
 
 
-def macro_moves(smiles: Sequence[Smile], quoted_at: datetime, events: Sequence[MacroEvent]) -> list[MacroMove]:
+def _refused(reason: str) -> EventMove:
+    return EventMove(None, None, None, None, reason, ())
+
+
+def macro_moves(
+    smiles: Sequence[Smile], quoted_at: datetime, events: Sequence[MacroEvent], others: Sequence[MacroEvent] | None = None
+) -> list[MacroMove]:
     """Each event's move, in date order, the ones before it taken out. An
-    event whose expiries also span one not solved is refused, naming it."""
+    event whose expiries also span one not solved is refused, naming it:
+    ``others`` is every event in the window, the ones past the cap too, so
+    a 7th can't pass as part of the 6th's move."""
     ordered = sorted(events, key=lambda e: e.day)
+    window = sorted(others if others is not None else events, key=lambda e: e.day)
+    today = quoted_at.astimezone(mc.ET).date()
     known: dict[date, float] = {}
     moves: list[MacroMove] = []
     for event in ordered:
+        if event.day <= today:
+            when = f"{event.release:%I:%M %p}".lstrip("0").lower()  # "2:00 pm"
+            moves.append(MacroMove(event, _refused(f"{event.subject} comes out today at {when} ET, with no expiry before it to read it from")))
+            continue
         move = event_move(smiles, quoted_at, (event.day, event.day), estimated=False, known=known, subject=event.subject)
-        other = _sharing(event, move, ordered, known, quoted_at.astimezone(mc.ET).date()) if move.event_sigma is not None else None
+        other = _sharing(event, move, window, known, today) if move.event_sigma is not None else None
         if other is not None:
-            when = f"{other.day:%b} {other.day.day}"
-            move = EventMove(None, None, None, None, f"the listed expiries don't separate it from {other.subject} on {when}", ())
+            move = _refused(f"the listed expiries don't separate it from {other.subject} on {other.day:%b} {other.day.day}")
         if move.event_sigma is not None:
             known[event.day] = move.event_sigma**2
         moves.append(MacroMove(event, move))
@@ -103,16 +126,16 @@ def _pick(listed: tuple[date, ...], quoted_at: datetime) -> set[date]:
     return needed_expiries(listed, quoted_at, upcoming(quoted_at))
 
 
-def has_macro(symbol: str) -> bool:
-    """Whether ``get_macro`` can answer without asking Yahoo."""
-    return orp.has_expiries(symbol, _pick)
+def macro_fetches(symbol: str) -> int:
+    """The expiries ``get_macro`` would ask Yahoo for; the router charges by it."""
+    return orp.batch_fetches(symbol, _pick)
 
 
 async def get_macro(session: AsyncSession, symbol: str, *, now: datetime | None = None, track: bool = True) -> MacroMoves:
-    """The events ahead and each one's move, on the report's cached build
-    with the expiries around each event read into it."""
-    read = await orp.smiles_with(session, symbol, _pick, now=now, track=track)
-    moves = macro_moves(list(read.smiles.values()), read.quoted_at, upcoming(read.quoted_at))
+    """The events ahead and each one's move, from the expiries around them
+    read together at one quote time (``options_report.read_batch``)."""
+    read = await orp.read_batch(session, symbol, _pick, now=now, track=track)
+    moves = macro_moves(list(read.smiles.values()), read.quoted_at, upcoming(read.quoted_at), in_window(read.quoted_at))
     return MacroMoves(
         symbol=symbol,
         quoted_at=read.quoted_at,
@@ -127,4 +150,5 @@ async def get_macro(session: AsyncSession, symbol: str, *, now: datetime | None 
             for m in moves
         ],
         calendar_through=THROUGH,
+        unavailable=read.unavailable,
     )

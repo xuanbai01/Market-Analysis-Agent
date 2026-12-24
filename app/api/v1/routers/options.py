@@ -1,5 +1,6 @@
 """Options routes (ADR 0008). Every route needs the shared secret."""
 import logging
+import math
 from datetime import date
 from typing import Annotated
 
@@ -22,7 +23,7 @@ from app.schemas.options import (
     SnapshotRun,
 )
 from app.services.options_chain import SymbolNotFound
-from app.services.options_macro import get_macro, has_macro
+from app.services.options_macro import get_macro, macro_fetches
 from app.services.options_open_interest import NotStored, open_interest
 from app.services.options_read import NothingToRead, ReadUnavailable, get_read, has_read
 from app.services.options_report import (
@@ -44,6 +45,11 @@ Symbol = Annotated[str, Path(pattern=r"^[A-Za-z][A-Za-z0-9.\-]{0,9}$", descripti
 # underlyings are the owner's holdings).
 Track = Annotated[bool, Query(description="record the view (the daily run then snapshots the symbol)")]
 _UNAVAILABLE = "Option data is unavailable right now; try again shortly."
+
+
+# The macro route's batch is charged a lookup per this many expiries: two
+# Yahoo calls each, so six are about the dozen a report build costs.
+EXPIRIES_PER_LOOKUP = 6
 
 
 async def _limit_misses(request: Request, symbol: str, expiry: date | None = None) -> None:
@@ -93,10 +99,13 @@ async def options_macro(
     request: Request, symbol: Symbol, track: Track = True, session: AsyncSession = Depends(get_session)
 ) -> MacroMoves:
     """CPI, the jobs report and the FOMC's decisions in the next 60 days, and
-    the move the options price over each (ADR 0008, amended 2026-12-23). A
-    read that fetches the events' expiries counts as a lookup."""
+    the move the options price over each (ADR 0008, amended 2026-12-23).
+    Charged as the report is, plus a lookup per EXPIRIES_PER_LOOKUP expiries
+    its batch asks Yahoo for (two calls each, so six are about a build's
+    dozen); a batch already read is free."""
     symbol = symbol.upper()
-    if not has_macro(symbol):
+    await _limit_misses(request, symbol)
+    for _ in range(math.ceil(macro_fetches(symbol) / EXPIRIES_PER_LOOKUP)):
         await enforce_options_rate_limit(request)
     try:
         return await get_macro(session, symbol, track=track)

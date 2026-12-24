@@ -101,6 +101,15 @@ class _Parts(TypedDict):
     earnings: EarningsBlock | None
 
 
+@dataclass(frozen=True)
+class _Batch:
+    """Expiries read together at one quote time (the macro route): their
+    smiles only, not their quotes, kept with the build."""
+
+    quoted_at: datetime
+    smiles: dict[date, Smile]
+
+
 @dataclass
 class _Built:
     symbol: str
@@ -108,6 +117,8 @@ class _Built:
     smiles: dict[date, Smile]
     parts: _Parts
     unusable: set[date] = field(default_factory=set)  # expiries read with nothing to price
+    batch: _Batch | None = None  # the macro route's expiries, read together once
+    batch_failed_at: float | None = None  # the clock when a batch last failed
 
 
 @dataclass
@@ -300,6 +311,13 @@ async def get_report(
     (the daily run then snapshots the symbol) unless ``track`` is False: the
     positions page reads every underlying the owner holds, and recording
     those would store a list of the holdings."""
+    return (await _entry_for(session, symbol, now=now, track=track)).report
+
+
+async def _entry_for(session: AsyncSession, symbol: str, *, now: datetime | None, track: bool) -> _Entry:
+    """The cache entry ``get_report`` serves: its report and the build behind
+    it, so a caller reads that build rather than ``_cache`` again after an
+    await that may have evicted or replaced it."""
     entry = _fresh(symbol)
     if entry is not None:
         return await _served(session, symbol, now, track, entry)
@@ -314,14 +332,14 @@ async def get_report(
 
 async def _served(
     session: AsyncSession, symbol: str, now: datetime | None, track: bool, entry: _Entry
-) -> OptionsReport:
+) -> _Entry:
     """The cached copy, recording the view if its build didn't."""
     if track and not entry.tracked:
         await _record_view(session, symbol, now or _now(), entry)
-    return entry.report
+    return entry
 
 
-async def _get_report_locked(session: AsyncSession, symbol: str, now: datetime | None, track: bool) -> OptionsReport:
+async def _get_report_locked(session: AsyncSession, symbol: str, now: datetime | None, track: bool) -> _Entry:
     entry = _fresh(symbol)
     if entry is not None:  # built while this request waited
         return await _served(session, symbol, now, track, entry)
@@ -340,8 +358,9 @@ async def _get_report_locked(session: AsyncSession, symbol: str, now: datetime |
     report = await _assemble(session, built, now, track)
     ttl = NO_OPTIONS_TTL_SECONDS if report.status == "no_options" else CACHE_TTL_SECONDS
     # A report with no usable options records no view, whoever asks.
-    _remember(symbol, _Entry(report, built, _clock() + ttl, tracked=track or report.status != "ok"))
-    return report
+    entry = _Entry(report, built, _clock() + ttl, tracked=track or report.status != "ok")
+    _remember(symbol, entry)
+    return entry
 
 
 def _fetch_expiry(symbol: str, expiry: date, built: _Built) -> Smile:
@@ -366,8 +385,8 @@ def _fetch_expiry(symbol: str, expiry: date, built: _Built) -> Smile:
 async def get_chain(
     session: AsyncSession, symbol: str, expiry: date, *, now: datetime | None = None, track: bool = True
 ) -> ExpiryChain:
-    await get_report(session, symbol, now=now, track=track)
-    built = _cache[symbol].built
+    built = (await _entry_for(session, symbol, now=now, track=track)).built
+    await _let_go(session)  # no database connection while Yahoo is asked
     if built.fetched is None or expiry not in built.fetched.expiries:
         raise ExpiryNotListed(expiry)
     s = built.smiles.get(expiry)
@@ -383,52 +402,110 @@ async def get_chain(
 
 @dataclass(frozen=True)
 class ChainRead:
-    """The cached build's smiles, with any picked expiries it lacked read in."""
+    """A batch of expiries read together, with the build's spot and listing.
+    ``unavailable`` says why there's no batch, when there isn't one."""
 
     quoted_at: datetime
     spot: float | None
     listed: tuple[date, ...]
     smiles: dict[date, Smile]
+    unavailable: str | None = None
 
 
 Pick = Callable[[tuple[date, ...], datetime], set[date]]
+MAX_PICKED = 12  # a batch's expiries: six events, two each
+BATCH_SECONDS = 45.0  # a dozen expiries, two Yahoo calls each, on the options thread
+_batch_locks: dict[str, asyncio.Lock] = {}
 
 
-def _unread(built: _Built, wanted: set[date]) -> list[date]:
-    """The picked expiries the build hasn't read: an expiry it read with
-    nothing to price isn't asked again."""
-    chains = built.fetched.chains if built.fetched else {}
-    return sorted(d for d in wanted if d not in built.smiles and d not in built.unusable and d not in chains)
+async def _let_go(session: AsyncSession | None) -> None:
+    """End the request's database work before Yahoo is asked: an idle
+    connection held through a dozen fetches would starve the pool."""
+    if session is not None:
+        await session.close()
 
 
-def has_expiries(symbol: str, pick: Pick) -> bool:
-    """Whether ``smiles_with`` can answer without asking Yahoo."""
+def _wanted(built: _Built, pick: Pick, quoted_at: datetime) -> list[date]:
+    """The picked expiries, listed ones only, at most MAX_PICKED."""
+    if built.fetched is None:
+        return []
+    return sorted(pick(built.fetched.expiries, quoted_at) & set(built.fetched.expiries))[:MAX_PICKED]
+
+
+def _no_batch(built: _Built, now: datetime) -> str | None:
+    """Why a batch can't be read into the build now, or None. Not into an
+    earlier session's build (served stale), whose spot and listing are the
+    session before's; not after a failure, until RETRY_AFTER_FAILURE_SECONDS."""
+    if built.parts["quoted_at"].astimezone(mc.ET).date() != mc.quote_time(now).astimezone(mc.ET).date():
+        return "the cached report is an earlier session's while Yahoo isn't answering"
+    if built.batch_failed_at is not None and _clock() - built.batch_failed_at < RETRY_AFTER_FAILURE_SECONDS:
+        return "Yahoo didn't answer for the expiries around the events; try again in a few minutes"
+    return None
+
+
+def batch_fetches(symbol: str, pick: Pick, *, now: datetime | None = None) -> int:
+    """The expiries a ``read_batch`` would ask Yahoo for: none once the
+    build's batch is read or when it can't be, MAX_PICKED (the worst) when
+    the build itself isn't cached. The router charges lookups by it."""
     entry = _fresh(symbol)
     if entry is None:
-        return False
-    fetched = entry.built.fetched
-    return fetched is None or not _unread(entry.built, pick(fetched.expiries, entry.built.parts["quoted_at"]))
+        return MAX_PICKED
+    built, now = entry.built, now or _now()
+    if built.fetched is None or built.batch is not None or _no_batch(built, now) is not None:
+        return 0
+    return len(_wanted(built, pick, mc.quote_time(now)))
 
 
-async def smiles_with(
+def _batch_smile(symbol: str, expiry: date, built: _Built, quoted_at: datetime) -> Smile | None:
+    """One expiry's smile at the batch's quote time, its quotes not kept. Blocking."""
+    if built.fetched is None:  # the caller checks; kept for the type
+        return None
+    with log_external_call("yfinance.options", {"symbol": symbol, "purpose": "macro"}) as call:
+        quotes = options_chain.fetch_expiry(symbol, expiry)
+        call.record_output({"status": "ok" if quotes is not None else "no_quotes"})
+    if quotes is None:
+        return None
+    return om.smile(quotes, built.fetched.spot, quoted_at, built.parts["rate"], built.fetched.dividend_yield)
+
+
+async def _read_batch(symbol: str, built: _Built, pick: Pick, quoted_at: datetime) -> _Batch:
+    smiles: dict[date, Smile] = {}
+    for expiry in _wanted(built, pick, quoted_at):
+        s = await options_chain.on_options_thread(_batch_smile, symbol, expiry, built, quoted_at)
+        if s is not None:
+            smiles[expiry] = s
+    return _Batch(quoted_at=quoted_at, smiles=smiles)
+
+
+async def read_batch(
     session: AsyncSession, symbol: str, pick: Pick, *, now: datetime | None = None, track: bool = True
 ) -> ChainRead:
-    """The report's build, with the expiries ``pick`` chooses from the
-    listed ones read into it (kept with it, as ``/chain/{expiry}``'s are).
-    One that has nothing to price is left out."""
-    await get_report(session, symbol, now=now, track=track)
-    built = _cache[symbol].built
-    quoted_at = built.parts["quoted_at"]
+    """The expiries ``pick`` chooses, read together at one quote time, once
+    per build (the macro route). One read with the build and one minutes
+    later would pair two markets' prices, so the build's own aren't reused.
+    Its own lock, not the report's: a rebuild or a ``/chain`` read doesn't
+    wait for a dozen fetches. A batch that fails or runs past BATCH_SECONDS
+    isn't kept, says so, and isn't asked for again for a while."""
+    entry = await _entry_for(session, symbol, now=now, track=track)
+    await _let_go(session)  # no database connection while Yahoo is asked
+    built, now = entry.built, now or _now()
     if built.fetched is None:
-        return ChainRead(quoted_at=quoted_at, spot=None, listed=(), smiles={})
-    unread = _unread(built, pick(built.fetched.expiries, quoted_at))
-    if unread:
-        async with _locks.setdefault(symbol, asyncio.Lock()):  # one fetch per new expiry
-            for expiry in _unread(built, set(unread)):
-                try:
-                    await options_chain.on_options_thread(_fetch_expiry, symbol, expiry, built)
-                except NoUsableQuotes:
-                    continue  # kept as unusable by _fetch_expiry
+        return ChainRead(quoted_at=built.parts["quoted_at"], spot=None, listed=(), smiles={})
     spot = built.fetched.spot if built.fetched.spot > 0 else None
-    return ChainRead(quoted_at=quoted_at, spot=spot, listed=built.fetched.expiries, smiles=dict(built.smiles))
-
+    async with _batch_locks.setdefault(symbol, asyncio.Lock()):
+        if built.batch is None:
+            reason = _no_batch(built, now)
+            if reason is not None:
+                return ChainRead(quoted_at=built.parts["quoted_at"], spot=spot, listed=built.fetched.expiries, smiles={}, unavailable=reason)
+            try:
+                async with asyncio.timeout(BATCH_SECONDS):
+                    built.batch = await _read_batch(symbol, built, pick, mc.quote_time(now))
+            except Exception:
+                logger.exception("the macro batch for %s failed", symbol)
+                built.batch_failed_at = _clock()
+                return ChainRead(
+                    quoted_at=built.parts["quoted_at"], spot=spot, listed=built.fetched.expiries, smiles={},
+                    unavailable=_no_batch(built, now),
+                )
+    batch = built.batch
+    return ChainRead(quoted_at=batch.quoted_at, spot=spot, listed=built.fetched.expiries, smiles=dict(batch.smiles))

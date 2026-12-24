@@ -21,7 +21,7 @@ autumn) and the Fed (each summer), and move a release that's rescheduled
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, time
 from typing import Literal
 
 Kind = Literal["cpi", "jobs", "fomc"]
@@ -50,16 +50,17 @@ FOMC: tuple[date, ...] = (
 )
 
 LABELS: dict[Kind, str] = {"cpi": "CPI", "jobs": "Jobs report", "fomc": "FOMC decision"}
+# When each comes out, New York time: BLS before the open, the Fed at 2:00 pm.
+RELEASES: dict[Kind, time] = {"cpi": time(8, 30), "jobs": time(8, 30), "fomc": time(14, 0)}
 # As a sentence names one: "no listed expiry after the CPI release".
 SUBJECTS: dict[Kind, str] = {"cpi": "CPI release", "jobs": "jobs report", "fomc": "FOMC decision"}
 ORDER: tuple[Kind, ...] = ("cpi", "jobs", "fomc")  # within a day, as the releases come out
 
 
-def _through() -> date:
-    return max((*CPI, *JOBS, *FOMC))
-
-
-THROUGH = _through()  # the calendar's last listed event
+# The last day every list is complete through: BLS's and the Fed's 2027.
+# Stated rather than taken from the latest date, so a year added to one
+# list alone can't claim the others cover it. Move it when all three do.
+THROUGH = date(2027, 12, 31)
 
 
 @dataclass(frozen=True)
@@ -76,6 +77,11 @@ class MacroEvent:
     @property
     def subject(self) -> str:
         return "the " + " and ".join(SUBJECTS[k] for k in self.kinds)
+
+    @property
+    def release(self) -> time:
+        """When the day's first release comes out, New York time."""
+        return min(RELEASES[k] for k in self.kinds)
 
 
 def events_between(start: date, end: date) -> list[MacroEvent]:

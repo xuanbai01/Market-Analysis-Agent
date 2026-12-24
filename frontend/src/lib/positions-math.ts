@@ -12,8 +12,10 @@
  * adjusted contract (a non-standard deliverable) isn't modelled at all:
  * then the figures that need it are null, never guessed.
  */
+import { isHoliday } from "./market-calendar";
 import { black76 } from "./options-pricing";
 import { type Smile, probAbove } from "./options-strategy";
+import { type PastShare, pastMoveShare } from "./past-moves";
 import type { PositionGroup, PositionLeg } from "./owner-schemas";
 
 const DAY_MS = 24 * 3600 * 1000;
@@ -30,9 +32,6 @@ const ONE_PERCENT = 0.01;
 const GRID_POINTS = 800;
 const GRID_LOW = 0.2;
 const GRID_HIGH = 4;
-const SESSIONS_A_YEAR = 252;
-// Fewer past windows than this says nothing.
-const MIN_WINDOWS = 20;
 
 export interface Market {
   /** The underlying's live price (tastytrade's mark). */
@@ -278,8 +277,8 @@ export function valuedAt(now: Date, pricedAt: string | null, asOf: string): Date
   return priced.getTime() < new Date(asOf).getTime() ? priced : now;
 }
 
-/** Whole trading sessions from ``now`` to the expiry's close (weekdays;
- * holidays aside): today's counts while the market hasn't opened. */
+/** Whole trading sessions from ``now`` to the expiry's close (weekdays but
+ * NYSE's holidays): today's counts while the market hasn't opened. */
 export function sessionsUntil(expiry: string, now: Date, legs: PositionLeg[]): number {
   if (expiryClose(expiry, legs).getTime() <= now.getTime()) return 0;
   const today = newYork(now);
@@ -289,6 +288,7 @@ export function sessionsUntil(expiry: string, now: Date, legs: PositionLeg[]): n
     if (day > expiry) break;
     const weekday = new Date(t).getUTCDay();
     if (weekday === 0 || weekday === 6) continue;
+    if (isHoliday(Number(day.slice(0, 4)), Number(day.slice(5, 7)), Number(day.slice(8, 10)))) continue;
     if (day === today.date && today.minute >= OPEN_MINUTE) continue; // under way or over
     count++;
   }
@@ -298,22 +298,6 @@ export function sessionsUntil(expiry: string, now: Date, legs: PositionLeg[]): n
 /** How often, over the closes given (oldest first), the stock's move across
  * ``sessions`` sessions would have left the position in profit at its
  * first expiry: past moves, not a forecast. Null with too few windows. */
-export function historicalShare(
-  group: PositionGroup,
-  closes: number[],
-  sessions: number,
-  market: Market,
-): { share: number; windows: number; years: number } | null {
-  if (sessions < 1) return null;
-  let wins = 0;
-  let windows = 0;
-  for (let i = 0; i + sessions < closes.length; i++) {
-    if (!(closes[i] > 0)) continue;
-    const pnl = pnlAtExpiry(group, market.spot * (closes[i + sessions] / closes[i]), market);
-    if (pnl === null) return null;
-    windows++;
-    if (pnl > 0) wins++;
-  }
-  // The span the closes cover: less than asked for a stock listed lately.
-  return windows < MIN_WINDOWS ? null : { share: wins / windows, windows, years: (closes.length - 1) / SESSIONS_A_YEAR };
+export function historicalShare(group: PositionGroup, closes: number[], sessions: number, market: Market): PastShare | null {
+  return pastMoveShare(closes, sessions, market.spot, (price) => pnlAtExpiry(group, price, market));
 }

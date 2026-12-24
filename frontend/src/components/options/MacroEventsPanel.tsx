@@ -8,22 +8,15 @@
  * Read from /v1/options/{symbol}/macro after the report, under the same
  * ``track`` as the page; a fund only, since a stock's report is its event.
  */
-import { useQuery } from "@tanstack/react-query";
-
-import { inSentence, macroSentence, normalDayMove } from "../../lib/macro-text";
-import { fetchOptionsMacro } from "../../lib/options-api";
+import { inSentence, macroSentence, normalDayMove, weekdayLabel } from "../../lib/macro-text";
 import type { MacroEventMove, MacroMoves } from "../../lib/options-schemas";
 import { GLOSSARY, dateLabel } from "../../lib/options-text";
+import { useMacroMoves } from "../../lib/use-macro-moves";
 import { ErrorBanner } from "../ErrorBanner";
 import { Panel } from "./Panel";
 import { useSignOutOn401 } from "./useSignOutOn401";
 
-const FIVE_MINUTES = 5 * 60_000;
 const pct = (v: number) => `${(v * 100).toFixed(2)}%`;
-
-function weekdayLabel(iso: string): string {
-  return new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
-}
 
 function Bars({ event, scale }: { event: MacroEventMove & { implied_move: number }; scale: number }) {
   const normal = normalDayMove(event.base_vol);
@@ -101,12 +94,7 @@ export function MacroEventsBody({ moves }: { moves: MacroMoves }) {
 }
 
 export function MacroEventsPanel({ symbol, track = true }: { symbol: string; track?: boolean }) {
-  const query = useQuery({
-    queryKey: ["options-macro", symbol, track],
-    queryFn: () => fetchOptionsMacro(symbol, { track }),
-    staleTime: FIVE_MINUTES,
-    retry: false,
-  });
+  const query = useMacroMoves(symbol, track);
   const unauthorized = useSignOutOn401(query.error);
   if (unauthorized) return null;
   return (

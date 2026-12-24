@@ -18,7 +18,7 @@ import { fetchOptionsChain } from "../../lib/options-api";
 import { clearOwnerKey, useOwnerKey } from "../../lib/owner";
 import { useNow } from "../../lib/use-now";
 import { fetchLiveChain } from "../../lib/owner-api";
-import type { ChainRow, ExpiryChain, Positioning } from "../../lib/options-schemas";
+import type { ChainRow, EarningsBlock, ExpiryChain, Positioning } from "../../lib/options-schemas";
 import {
   GLOSSARY,
   type Sentence,
@@ -52,6 +52,8 @@ interface Props {
   quotedAt: string;
   // The 25-delta skew of the report's own expiry (the one nearest 30 days).
   skew25: number | null;
+  // The stock's next report, for the strategy's pre-trade check; null for a fund.
+  earnings: EarningsBlock | null;
 }
 
 const dash = "—";
@@ -71,7 +73,7 @@ function quoteAge(updatedAt: string, now: Date): string {
   return seconds < 90 ? `${seconds}s` : seconds < 5400 ? `${Math.round(seconds / 60)}m` : `${Math.round(seconds / 3600)}h`;
 }
 
-export function ExpirySection({ symbol, listed, initial, spot, quotedAt, skew25 }: Props) {
+export function ExpirySection({ symbol, listed, initial, spot, quotedAt, skew25, earnings }: Props) {
   // The report's expiry unless the reader picked another that is still
   // listed: a refetch that rolls the report's expiry forward is followed.
   const [picked, setPicked] = useState<string | null>(null);
@@ -202,7 +204,11 @@ export function ExpirySection({ symbol, listed, initial, spot, quotedAt, skew25 
       {chain && (
         <Panel title={`Strategy, ${shortDate(chain.expiry, true)} expiry`} testId="options-strategy-panel">
           {/* Keyed on the expiry: a new chain starts its template over. */}
-          <StrategyBuilder key={chain.expiry} chain={chain} />
+          <StrategyBuilder
+            key={chain.expiry}
+            chain={chain}
+            check={{ symbol, spot: price, quotedAt: liveChain?.quoted_at ?? quotedAt, earnings }}
+          />
         </Panel>
       )}
     </>

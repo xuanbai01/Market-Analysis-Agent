@@ -4,7 +4,8 @@
  * bid): the cost, the most it makes and loses, breakevens, the
  * risk-neutral probability of profit, and the payoff at expiry. Templates
  * only: strikes start from a fixed rule and can be changed; nothing is
- * ranked or suggested (ADR 0008).
+ * ranked or suggested (ADR 0008). Under it, with the page's context, the
+ * pre-trade check (`PreTradeCheck`, ADR 0010).
  */
 import { useMemo, useState } from "react";
 
@@ -24,6 +25,7 @@ import {
 } from "../../lib/options-strategy";
 import { money, pct } from "./chart-kit";
 import { PayoffChart } from "./PayoffChart";
+import { type PreTradeContext, PreTradeCheck } from "./PreTradeCheck";
 import { SCROLL_FOCUS, scrollRegion } from "../../lib/scroll-region";
 
 const dash = "—";
@@ -49,7 +51,7 @@ function unpriced(leg: Leg, rows: ChainRow[]): string | null {
   return null;
 }
 
-export function StrategyBuilder({ chain }: { chain: ExpiryChain }) {
+export function StrategyBuilder({ chain, check }: { chain: ExpiryChain; check?: PreTradeContext }) {
   const [template, setTemplate] = useState<Template>("long_call");
   const [legs, setLegs] = useState<Leg[] | null>(() => templateLegs("long_call", chain));
   const smile = useMemo(() => smileOf(chain), [chain]);
@@ -113,6 +115,7 @@ export function StrategyBuilder({ chain }: { chain: ExpiryChain }) {
               </div>
             </div>
           )}
+          {shown && check && <PreTradeCheck context={check} expiry={chain.expiry} analysis={shown} basis={mid ? "mid" : "natural"} />}
         </>
       )}
 

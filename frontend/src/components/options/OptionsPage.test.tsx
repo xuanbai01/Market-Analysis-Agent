@@ -35,7 +35,13 @@ function renderPage(path = "/options/nvda") {
   );
 }
 
+// Five years of made-up closes, rising 0.1% a session.
+const CLOSES = Array.from({ length: 1261 }, (_, i) => ({ ts: `day ${i}`, close: 100 * 1.001 ** i, volume: 1 }));
+
 beforeEach(() => {
+  vi.spyOn(api, "fetchMarketPrices").mockResolvedValue({
+    ticker: "NVDA", range: "5Y", prices: CLOSES, latest: { ts: "day 1260", close: CLOSES[1260].close, delta_abs: 0, delta_pct: 0 },
+  });
   vi.spyOn(api, "fetchMarketOverview").mockResolvedValue({
     quotes: [], sentiment: null, generated_at: "2026-12-23T21:00:00Z",
     vol_curve: [
@@ -93,6 +99,35 @@ describe("OptionsPage", () => {
     await screen.findByTestId("options-tiles");
     expect(screen.queryByTestId("options-macro-panel")).toBeNull();
     expect(fetchOptionsMacro).not.toHaveBeenCalled();
+  });
+
+  it("checks a strategy before it's traded: past moves beside the priced chance, and the report before its expiry", async () => {
+    vi.mocked(fetchOptionsReport).mockResolvedValue(REPORT);
+    renderPage();
+    const check = await screen.findByTestId("pretrade");
+    expect(within(check).getByTestId("pretrade-report")).toHaveTextContent("NVDA reports on Nov 17, before this expiry: options imply a ±7.1% move");
+    // Quoted at the close on Fri Nov 13: 19 sessions to Dec 11's close, Thanksgiving out.
+    expect(await within(check).findByTestId("pretrade-history")).toHaveTextContent("NVDA's moves across 19 sessions");
+    expect(api.fetchMarketPrices).toHaveBeenCalledWith("NVDA", "5Y");
+  });
+
+  it("reads a fund's macro moves once, for its panel and its strategy's check", async () => {
+    vi.mocked(fetchOptionsReport).mockResolvedValue({ ...REPORT, symbol: "SPY", earnings: null });
+    vi.mocked(fetchOptionsMacro).mockResolvedValue({
+      symbol: "SPY", quoted_at: "2026-11-13T16:00:00-05:00", spot: 600, calendar_through: "2027-12-31", unavailable: null,
+      events: [
+        { day: "2026-12-10", kinds: ["cpi"], label: "CPI", implied_move: 0.0087, event_sigma: 0.0109, base_vol: 0.112, method: "before_and_after", refused: null, expiries: [] },
+        { day: "2026-12-16", kinds: ["fomc"], label: "FOMC decision", implied_move: 0.011, event_sigma: 0.0138, base_vol: 0.118, method: "before_and_after", refused: null, expiries: [] },
+      ],
+    });
+    renderPage("/options/spy");
+    const check = await screen.findByTestId("pretrade");
+    const events = await within(check).findAllByTestId("pretrade-event");
+    expect(events).toHaveLength(1); // the FOMC decision comes after Dec 11
+    expect(events[0]).toHaveTextContent("CPI");
+    expect(events[0]).toHaveTextContent("±0.87%");
+    expect(await screen.findByTestId("options-macro-panel")).toHaveTextContent("FOMC decision");
+    expect(fetchOptionsMacro).toHaveBeenCalledTimes(1);
   });
 
   it("sets Cboe's indexes beside SPY's term structure, and no one else's", async () => {

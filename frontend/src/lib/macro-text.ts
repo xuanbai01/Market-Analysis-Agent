@@ -20,6 +20,11 @@ export function normalDayMove(baseVol: number | null): number | null {
 
 const pct = (v: number) => `${(v * 100).toFixed(2)}%`;
 
+/** "Fri, Jan 8": an event's day. */
+export function weekdayLabel(iso: string): string {
+  return new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
+}
+
 /** "Jobs report" → "jobs report"; "CPI" and "FOMC decision" keep theirs. */
 export function inSentence(label: string): string {
   const first = label.split(" ")[0];

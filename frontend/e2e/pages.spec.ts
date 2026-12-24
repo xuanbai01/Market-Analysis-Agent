@@ -101,6 +101,8 @@ test("the options page", async ({ page }) => {
     // With positioning, so max pain and the walls draw on the open interest chart.
     "GET /v1/options/NVDA": OPTIONS_WITH_KEY_STATS,
     "GET /v1/options/NVDA/read": new Fail(404, "There's nothing to read for NVDA."),
+    // The strategy's pre-trade check: five years of closes.
+    "GET /v1/market/NVDA/prices": prices("NVDA", "5Y"),
   });
   await page.goto("/options/NVDA");
   await expect(page.getByRole("heading", { name: /NVDA/ }).first()).toBeVisible();
@@ -111,6 +113,9 @@ test("the options page", async ({ page }) => {
   await expect(page.getByTestId("options-oi-call-wall-line")).toBeAttached();
   await expect(page.getByTestId("options-oi-put-wall-line")).toBeAttached();
   await expect(page.getByTestId("options-top-oi-block-stats")).toContainText(/Call wall\s*\$175\.00/);
+  const check = page.getByTestId("pretrade");
+  await expect(check.getByTestId("pretrade-history")).toContainText("would have left it in profit");
+  await expect(check.getByTestId("pretrade-report")).toContainText("NVDA reports on Nov 17, before this expiry");
   await expectHealthy(page, watch);
 });
 
@@ -121,6 +126,7 @@ test("a fund's options page: its macro events and the VIX curve", async ({ page 
     "GET /v1/options/SPY": FUND_REPORT,
     "GET /v1/options/SPY/macro": MACRO,
     "GET /v1/options/SPY/read": new Fail(404, "There's nothing to read for SPY."),
+    "GET /v1/market/SPY/prices": prices("SPY", "5Y"),
   });
   await page.goto("/options/SPY");
   const macro = page.getByTestId("options-macro-panel");
@@ -128,6 +134,9 @@ test("a fund's options page: its macro events and the VIX curve", async ({ page 
   await expect(macro.getByRole("img", { name: /^FOMC decision on Dec 9: ±1\.10% against/ })).toBeVisible();
   await expect(macro).toContainText("the listed expiries don't separate it from the FOMC decision on Dec 9");
   await expect(page.getByTestId("options-term-reference")).toHaveCount(4);
+  // The strategy's check lists the same events before its Dec 11 expiry.
+  await expect(page.getByTestId("pretrade").getByTestId("pretrade-event")).toHaveCount(3);
+  await expect(page.getByTestId("pretrade").getByTestId("pretrade-event").last()).toContainText("no move priced");
   await expectHealthy(page, watch);
 });
 

@@ -11,7 +11,7 @@ from __future__ import annotations
 from datetime import date, datetime
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -42,6 +42,18 @@ async def stored_by_session(session: AsyncSession, trade_dates: list[date]) -> d
             stored.setdefault(trade_date, set()).add(symbol)
         call.record_output({"rows": sum(len(symbols) for symbols in stored.values())})
     return stored
+
+
+async def first_sessions(session: AsyncSession, symbols: list[str]) -> dict[str, date]:
+    """Each of ``symbols``' earliest stored session; one never stored is left out."""
+    if not symbols:
+        return {}
+    result = await session.execute(
+        select(OptionIvSnapshot.symbol, func.min(OptionIvSnapshot.trade_date))
+        .where(OptionIvSnapshot.symbol.in_(symbols))
+        .group_by(OptionIvSnapshot.symbol)
+    )
+    return {symbol: first for symbol, first in result.all()}
 
 
 async def tracked_symbols(session: AsyncSession, since: datetime) -> list[str]:

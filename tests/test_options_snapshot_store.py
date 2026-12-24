@@ -141,6 +141,15 @@ async def test_stored_by_session_groups_the_asked_sessions(db_session: AsyncSess
     assert await store.stored_by_session(db_session, [FRIDAY - timedelta(days=7)]) == {}
 
 
+async def test_first_sessions_are_each_ticker_s_earliest_row(db_session: AsyncSession) -> None:
+    thursday, wednesday = FRIDAY - timedelta(days=1), FRIDAY - timedelta(days=2)
+    for symbol, day in (("SPY", FRIDAY), ("SPY", wednesday), ("IWM", FRIDAY), ("KO", thursday)):
+        await store.insert_snapshot(db_session, _row(symbol, trade_date=day))
+    # Only the tickers asked about: KO is tracked, not configured.
+    assert await store.first_sessions(db_session, ["SPY", "IWM", "QQQ"]) == {"SPY": wednesday, "IWM": FRIDAY}
+    assert await store.first_sessions(db_session, []) == {}
+
+
 async def test_the_coverage_route_names_a_lost_session_end_to_end(
     client: AsyncClient, db_session: AsyncSession, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -152,6 +161,8 @@ async def test_the_coverage_route_names_a_lost_session_end_to_end(
     await store.insert_snapshot(db_session, _row("QQQ", FRIDAY))
     await store.insert_snapshot(db_session, _row("KO", FRIDAY))  # tracked: counted, never named
     await store.insert_snapshot(db_session, _row("SPY", FRIDAY - timedelta(days=1)))
+    # QQQ was stored before Thursday, so its Thursday is a day lost, not a day before it was added.
+    await store.insert_snapshot(db_session, _row("QQQ", FRIDAY - timedelta(days=2)))
 
     response = await client.get("/v1/options/snapshots/coverage", params={"sessions": 2})
     assert "KO" not in response.text

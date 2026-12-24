@@ -190,7 +190,7 @@ The script always exits 0, so a failed call doesn't restart the machine into a l
 
 - **As a backup:** it calls the run whenever GitHub fires it. When that lands in the evening, it stores the day itself.
 - **As the alarm:** it then reads `GET /v1/options/snapshots/coverage` and fails when a configured ticker has no row for one of the last three sessions whose evening is over. That means both triggers missed the evening. Three sessions, so a loss is still in view when GitHub skips a day.
-- **Expected red runs:** a ticker newly added to `OPTIONS_SNAPSHOT_SYMBOLS` is missing for the sessions before it, so expect up to three red runs after adding one.
+- **Adding a ticker:** a ticker newly added to `OPTIONS_SNAPSHOT_SYMBOLS` is judged from its first stored session, so the sessions before it aren't counted as lost (since 2026-12-23; before, adding one meant up to three red runs). One with no row at all is missing from every session, so a typo still fails the check. The workflow calls the run before it checks, so the new ticker's first row is usually in by then.
 - **What it doesn't judge:** what its own call did. Landing during a session, or after the bids are gone, is GitHub being late, not a lost day.
 - **A closure outside NYSE's rules** (a national day of mourning, a storm): NYSE announces one a few days ahead. Add it to `UNSCHEDULED_CLOSURES` in `app/services/market_calendar.py` and deploy before the day. Otherwise that evening's call keys the day before's quotes on a day with no market, and the alarm counts the day as lost.
 

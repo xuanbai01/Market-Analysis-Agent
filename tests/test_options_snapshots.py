@@ -880,6 +880,7 @@ async def test_coverage_names_the_configured_tickers_missing_from_each_session(
         return {FRIDAY: {"QQQ", "SPY", "NVDA", "KO"}, THURSDAY: {"QQQ"}}
 
     monkeypatch.setattr(snaps.store, "stored_by_session", stored_by_session)
+    monkeypatch.setattr(snaps.store, "first_sessions", _first_sessions({s: date(2026, 11, 2) for s in ("QQQ", "SPY", "NVDA")}))
 
     result = await snaps.coverage(world.session, 3, now=SATURDAY)  # type: ignore[arg-type]
 
@@ -889,4 +890,53 @@ async def test_coverage_names_the_configured_tickers_missing_from_each_session(
         (FRIDAY, 4, []),
         (THURSDAY, 1, ["SPY", "NVDA"]),
         (date(2026, 11, 11), 0, ["QQQ", "SPY", "NVDA"]),
+    ]
+
+
+def _first_sessions(first: dict[str, date]) -> Any:
+    async def first_sessions(_session: Any, symbols: list[str]) -> dict[str, date]:
+        return {s: d for s, d in first.items() if s in symbols}
+
+    return first_sessions
+
+
+async def test_coverage_judges_a_ticker_from_its_first_stored_session(
+    world: _World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A ticker added to the list (IWM, 2026-12-23) has no rows for the
+    sessions before it: those aren't days lost, and the alarm would fail
+    for three runs. One never stored at all (a typo, or a run that keeps
+    failing) is still missing from every session."""
+    async def stored_by_session(_session: Any, days: list[date]) -> dict[date, set[str]]:
+        return {FRIDAY: {"QQQ", "IWM"}, THURSDAY: {"QQQ"}, date(2026, 11, 11): {"QQQ"}}
+
+    monkeypatch.setattr(settings_module.settings, "OPTIONS_SNAPSHOT_SYMBOLS", "QQQ,IWM,XYZQ")
+    monkeypatch.setattr(snaps.store, "stored_by_session", stored_by_session)
+    monkeypatch.setattr(snaps.store, "first_sessions", _first_sessions({"QQQ": date(2026, 11, 2), "IWM": FRIDAY}))
+
+    result = await snaps.coverage(world.session, 3, now=SATURDAY)  # type: ignore[arg-type]
+
+    assert [(s.session_date, s.missing) for s in result.sessions] == [
+        (FRIDAY, ["XYZQ"]),
+        (THURSDAY, ["XYZQ"]),
+        (date(2026, 11, 11), ["XYZQ"]),
+    ]
+
+
+async def test_coverage_still_names_a_gap_after_a_ticker_s_first_session(
+    world: _World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def stored_by_session(_session: Any, days: list[date]) -> dict[date, set[str]]:
+        return {FRIDAY: {"IWM"}, date(2026, 11, 11): {"IWM"}}
+
+    monkeypatch.setattr(settings_module.settings, "OPTIONS_SNAPSHOT_SYMBOLS", "IWM")
+    monkeypatch.setattr(snaps.store, "stored_by_session", stored_by_session)
+    monkeypatch.setattr(snaps.store, "first_sessions", _first_sessions({"IWM": date(2026, 11, 11)}))
+
+    result = await snaps.coverage(world.session, 3, now=SATURDAY)  # type: ignore[arg-type]
+
+    assert [(s.session_date, s.missing) for s in result.sessions] == [
+        (FRIDAY, []),
+        (THURSDAY, ["IWM"]),
+        (date(2026, 11, 11), []),
     ]

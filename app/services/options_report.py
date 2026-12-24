@@ -79,6 +79,7 @@ class _Parts(TypedDict):
     name: str | None
     status: Literal["ok", "no_options", "no_usable_quotes"]
     spot: float | None
+    previous_close: float | None
     quoted_at: datetime
     at_close: bool
     rate: float
@@ -169,7 +170,8 @@ def _parts(
     rate_assumed: bool,
 ) -> _Parts:
     empty: _Parts = {
-        "symbol": symbol, "name": None, "status": "no_options", "spot": None, "quoted_at": quoted_at,
+        "symbol": symbol, "name": None, "status": "no_options", "spot": None, "previous_close": None,
+        "quoted_at": quoted_at,
         "at_close": mc.is_close(quoted_at),
         "rate": rate, "rate_assumed": rate_assumed, "iv30": None, "iv30_extrapolated": False, "iv90": None,
         "skew25": None, "rv20": None, "rv60": None, "put_call_open_interest": None, "put_call_volume": None,
@@ -191,6 +193,7 @@ def _parts(
         "name": fetched.name,
         "status": "ok" if smiles else "no_usable_quotes",
         "spot": spot,
+        "previous_close": om.previous_close(fetched.closes, quoted_at),
         "iv30": metrics.iv30,
         "iv30_extrapolated": metrics.iv30_extrapolated,
         "iv90": metrics.iv90,

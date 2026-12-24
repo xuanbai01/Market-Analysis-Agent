@@ -205,17 +205,25 @@ def due_sessions(now: datetime, count: int) -> list[date]:
 
 async def coverage(session: AsyncSession, count: int, *, now: datetime | None = None) -> SnapshotCoverage:
     """Which configured tickers have no row for each of the last ``count``
-    sessions whose evening is over."""
+    sessions whose evening is over. A ticker counts from its first stored
+    session: one added to the list has no rows before it, and those aren't
+    days lost. One never stored at all is missing from every session, so a
+    typo, or a run that keeps failing for it, still raises the alarm."""
     days = due_sessions(now or _now(), count)
     stored = await store.stored_by_session(session, days)
     configured = parse_symbols(settings.OPTIONS_SNAPSHOT_SYMBOLS)
+    first = await store.first_sessions(session, configured)
+
+    def lost(symbol: str, day: date) -> bool:
+        return symbol not in stored.get(day, set()) and not (symbol in first and day < first[symbol])
+
     return SnapshotCoverage(
         configured=configured,
         sessions=[
             SessionCoverage(
                 session_date=day,
                 stored=len(stored.get(day, set())),
-                missing=[s for s in configured if s not in stored.get(day, set())],
+                missing=[s for s in configured if lost(s, day)],
             )
             for day in days
         ],

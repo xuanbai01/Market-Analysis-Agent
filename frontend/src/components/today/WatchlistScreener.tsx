@@ -73,7 +73,7 @@ function Row({ row }: { row: ScreenerRow }) {
       <td className={cell}>{row.metrics.iv_percentile === null ? "—" : `${Math.round(row.metrics.iv_percentile * 100)}%`}</td>
       <td className={cell}>{points(ivOverHv(row))}</td>
       <td className={cell}>{row.expected_move_30d === null ? "—" : `±${pct(row.expected_move_30d)}`}</td>
-      <td className={`${cell} text-left`}>{reportLabel(row)}</td>
+      <td className="whitespace-nowrap px-2 py-1.5 text-left">{reportLabel(row)}</td>
     </tr>
   );
 }

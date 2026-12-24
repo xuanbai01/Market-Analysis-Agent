@@ -8,7 +8,7 @@ import { ApiError } from "../../lib/api";
 import { fetchOptionsChain, fetchOptionsReport } from "../../lib/options-api";
 import { OptionsReportSchema, PositioningSchema } from "../../lib/options-schemas";
 import { clearOwnerKey, getOwnerKey, setOwnerKey } from "../../lib/owner";
-import { fetchOwnerPositions } from "../../lib/owner-api";
+import { fetchOwnerPositions, fetchRollQuotes } from "../../lib/owner-api";
 import { type OwnerPositions, OwnerPositionsSchema } from "../../lib/owner-schemas";
 import { RAW_OPTIONS_REPORT } from "../options/fixture";
 import PositionsPage from "./PositionsPage";
@@ -16,6 +16,7 @@ import PositionsPage from "./PositionsPage";
 vi.mock("../../lib/owner-api", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../lib/owner-api")>()),
   fetchOwnerPositions: vi.fn(),
+  fetchRollQuotes: vi.fn(),
 }));
 vi.mock("../../lib/options-api", () => ({ fetchOptionsReport: vi.fn(), fetchOptionsChain: vi.fn() }));
 
@@ -80,6 +81,7 @@ afterEach(() => {
   vi.useRealTimers();
   clearOwnerKey();
   vi.mocked(fetchOwnerPositions).mockReset();
+  vi.mocked(fetchRollQuotes).mockReset();
   vi.restoreAllMocks();
 });
 
@@ -255,6 +257,26 @@ describe("PositionsPage", () => {
     await waitFor(() => expect(within(watch).getByTestId("positions-watch-notes")).toHaveTextContent("No walls or report for SPY"));
     // The cards' reads, shared: one report a holding.
     expect(vi.mocked(fetchOptionsReport).mock.calls.map(([s]) => s).sort()).toEqual(["NVDA", "SPY"]);
+  });
+
+  it("prices a roll on demand: tastytrade's expiries, then the new strikes' quotes", async () => {
+    setOwnerKey("k".repeat(40));
+    vi.mocked(fetchOwnerPositions).mockResolvedValue(POSITIONS);
+    const q = (bid: number, ask: number) => ({ bid, ask, mark: null, iv: null, delta: null, gamma: null, theta: null, vega: null, updated_at: null });
+    vi.mocked(fetchRollQuotes).mockImplementation(async (_key, symbol, expiry, strikes) => ({
+      symbol, expiry, quoted_at: "2026-11-16T15:00:00Z", spot: 671, expiries: ["2026-12-18", "2027-01-15"], strikes: [645, 650, 655],
+      quotes: strikes.map((k) => ({ strike: k, call: null, put: q(7.9, 8.1) })), unlisted: [], source: "tastytrade" as const,
+    }));
+    renderPage();
+    const [, spy] = await screen.findAllByTestId("position-group");
+    expect(fetchRollQuotes).not.toHaveBeenCalled(); // nothing read until asked
+    act(() => within(spy).getByText("Roll this position").click());
+    // The long 650 put sold at 4.10 and the January one bought at 8.00: a debit.
+    expect(await within(spy).findByTestId("roll-net-mid")).toHaveTextContent("Debit $390");
+    expect(vi.mocked(fetchRollQuotes).mock.calls.map(([, s, e, k]) => [s, e, k])).toEqual([
+      ["SPY", "2026-12-18", []],
+      ["SPY", "2027-01-15", [650]],
+    ]);
   });
 
   it("asks for the held expiry only once the report is in", async () => {

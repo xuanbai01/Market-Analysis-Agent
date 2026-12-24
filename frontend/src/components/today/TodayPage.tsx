@@ -160,6 +160,8 @@ function PositionsLine({ ownerKey }: { ownerKey: string }) {
   const positions = query.data;
   const totals = positions ? portfolioTotals(positions.groups) : null;
   const pnl = totals?.pnl.value ?? null;
+  // A holding with no live figure is left out of a total, as on the positions page: say which.
+  const without = totals ? [...new Set([...totals.value.without, ...totals.pnl.without])] : [];
   return (
     <section
       data-testid="today-positions"
@@ -196,6 +198,7 @@ function PositionsLine({ ownerKey }: { ownerKey: string }) {
               {pnl === null ? "—" : signedUsd(pnl)}
             </span>
           </span>
+          {without.length > 0 && <span className="text-caption text-strata-neg">without {without.join(", ")}: no live figure</span>}
           {positions.stale && <span className="text-caption text-strata-neg">tastytrade isn&rsquo;t answering: the last copy read</span>}
         </>
       )}

@@ -160,6 +160,16 @@ describe("TodayPage", () => {
     expect(within(line).getByRole("link", { name: /positions/i })).toHaveAttribute("href", "/positions");
   });
 
+  it("names a holding a total leaves out for want of a live figure", async () => {
+    setOwnerKey("k".repeat(40));
+    const unquoted = { ...POSITIONS.groups[1], quote: null, legs: POSITIONS.groups[1].legs.map((leg) => ({ ...leg, quote: null })) };
+    vi.mocked(fetchOwnerPositions).mockResolvedValue({ ...POSITIONS, groups: [POSITIONS.groups[0], unquoted] });
+    renderPage();
+    const line = await screen.findByTestId("today-positions");
+    await waitFor(() => expect(within(line).getByTestId("today-positions-worth")).toHaveTextContent("$16,320"));
+    expect(line).toHaveTextContent("without SPY");
+  });
+
   it("forgets a refused owner key and drops the line", async () => {
     setOwnerKey("k".repeat(40));
     vi.mocked(fetchOwnerPositions).mockRejectedValue(new ApiError({ status: 403, title: "Forbidden" }));

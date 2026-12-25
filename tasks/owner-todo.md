@@ -5,17 +5,17 @@
 **Do next, in this order:**
 
 1. **Save the new tastytrade client secret and refresh token** in your password manager (§4). Five minutes, and the one item that can't wait: tastytrade shows each only once.
-2. **In a session, check the live pages against tastytrade's app** (§2, §4, §7). Dec 24 closes at 1 pm New York; Dec 26 is the next full session. A suggested order, most used first:
+2. **Check the live pages against tastytrade's app** (§2, §4, §7). The next session is Monday, Dec 28 (Dec 25 is a holiday, then the weekend). A session isn't needed for most checks: with the market closed, the closing figures stand still in both places, which makes them easier to compare. A suggested order, most used first:
    - `/positions`: marks, quantities, Greeks (§2);
    - the roll panel against tastytrade's roll ticket (§7);
-   - IV30 at the money (§4);
+   - IV30 at the money (§4): **needs Yahoo's quotes**, which Yahoo clears about midnight New York after each session, so do it in a session or on its evening;
    - the Live switch's bids and asks (§4);
    - the Today screener's IV rank and percentile (§7);
-   - the pre-trade check's fees and record (§7);
+   - the pre-trade check's fees and record (§7): needs a priced strategy, so outside a session's evening switch on Live first, which prices it from tastytrade's quotes;
    - every expiry's open interest, and the IV history panel (§4);
    - "Worth a look" (§7).
 
-   A figure that's off comes back as a bug report: the ticker, the figure, and roughly how far off it is.
+   The roll panel and the Live switch read tastytrade's last quotes when the market is closed; if a strike shows no bid or ask on a weekend, leave those two for Monday. A figure that's off comes back as a bug report: the ticker, the figure, and roughly how far off it is.
 3. **Back up the IV history on Dec 29** (§6).
 4. **The second PC:** unlock the pages, and check the password-manager entry synced (§1–2).
 
@@ -49,7 +49,7 @@ The owner pages answer 404 until this is set.
 - [x] **Open `/trades` once** *(done 2026-12-19: the copy's count matched tastytrade's history)* to fill the copy, then check its count against tastytrade's history.
 - [x] **Check the Journal tab:** *(done 2026-12-19: the owner's export, run through the journal's code, matched tastytrade's totals to the cent, and the page showed the same total)* compare the realized P&L of a few closed trades with tastytrade's own figures.
 
-## 4. Checks against tastytrade (during any session)
+## 4. Checks against tastytrade (any day, except IV30 at the money: a session or its evening)
 
 - [ ] **Your broker cross-checks:** compare the options page's figures with tastytrade for one or two tickers you trade. For IV30, compare like with like: in tastytrade's chain, take the expiry nearest 30 days, average the at-the-money call's and put's IVs, and set that against our "IV30, at the money" (expect within about a point). tastytrade's own IV30 and IV index are a different measure and run a few points higher.
 - [ ] **Try the Live switch** on an options page's expiry and compare its bids and asks with tastytrade's app.
@@ -88,7 +88,7 @@ The daily IV snapshots can't be fetched again, and Neon's free plan restores onl
 - [ ] **Next copy due 2026-12-29.** Same command as below; the file also holds open interest by strike since 2026-12-23.
 - [x] **Take the first copy** *(taken 2026-12-22 by Claude: 143 rows, 71 snapshots and 72 totals, complete, in your Documents folder)* (PowerShell, from the repo), then once a week: `cmd /c "fly ssh console -C ""python -m app.services.snapshot_backup export"" > iv-history.jsonl"`. docs/deployment.md ("Back up the IV history") has the restore.
 
-## 7. Check what shipped on 2026-12-23 and 24 (during a session)
+## 7. Check what shipped on 2026-12-23 and 24 (any day; the pre-trade check with Live on outside a session's evening)
 
 Each of these compares a figure with tastytrade's own app. Claude can't see your values. A figure that's off comes back as a bug report: the ticker, the figure, and roughly how far off it is.
 

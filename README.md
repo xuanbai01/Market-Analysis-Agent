@@ -1,6 +1,6 @@
 # Market Analysis Agent
 
-Options analysis for one trader, beside the equity research it grew from. The pages follow a trade from idea to review ([ADR 0010](docs/adr/0010-trading-loop-center.md)): an **options page** (our own implied volatilities from Yahoo's free chains, the term structure and expected move, positioning, the implied earnings move, a strategy builder and a cited AI read), the owner's **positions** at live tastytrade quotes, and a **trade journal** that reads their history for what works. Beside them, a **research dashboard**: open a ticker and get price, quality, earnings, valuation against peers and its own history, per-share growth, cash and capital returns, the year-over-year change in 10-K risk factors, insider activity, macro, business and news, plus an **analyst view** (bull case, bear case, what changed, what to watch). Code computes every figure, and every number the AI writes cites the data it came from. Free data plus the owner's own brokerage account, on ~$5/mo of infrastructure.
+Options analysis for one trader, beside the equity research it grew from. The pages follow a trade from idea to review ([ADR 0010](docs/adr/0010-trading-loop-center.md)): **Today** (SPY, QQQ and IWM's options at a glance and the watchlist screened by IV rank), an **options page** (our own implied volatilities from Yahoo's free chains, the term structure and expected move, positioning, the implied earnings or macro-event moves, a strategy builder with a pre-trade check, and a cited AI read), the **walls** (open interest by strike for SPY, QQQ and NVDA side by side), the owner's **positions** at live tastytrade quotes (what's worth a look, and what a roll would credit or cost), and a **trade journal** that reads their history for what works. Beside them, a **research dashboard**: open a ticker and get price, quality, earnings, valuation against peers and its own history, per-share growth, cash and capital returns, the year-over-year change in 10-K risk factors, insider activity, macro, business and news, plus an **analyst view** (bull case, bear case, what changed, what to watch). Code computes every figure, and every number the AI writes cites the data it came from. Free data plus the owner's own brokerage account, on ~$5/mo of infrastructure.
 
 - **Demo, no sign-in:** <https://market-analysis-agent-red.vercel.app/demo> (the research dashboard for a few pre-built reports, read-only; the trading pages need the owner's account)
 - **Dashboard:** <https://market-analysis-agent-red.vercel.app> (sign-in with the shared secret; any ticker)
@@ -15,7 +15,7 @@ Made-up data only: the browser tests' fixtures, with no real account, holding or
 | | |
 |---|---|
 | ![The options page](docs/images/readme-options.png) | ![The positions page](docs/images/readme-positions.png) |
-| **The options page** (`/options/:ticker`): implied against realized volatility, the expected move, the term structure | **Positions** (owner only): P&L, Greeks in dollars, the payoff and what-ifs, the chance of profit |
+| **The options page** (`/options/:ticker`): implied against realized volatility, key stats, the expected move, the term structure | **Positions** (owner only): P&L, Greeks in dollars, what's worth a look, the payoff and what-ifs, the chance of profit |
 | ![The trades journal](docs/images/readme-journal.png) | ![The dashboard for a made-up company](docs/images/readme-dashboard.png) |
 | **The trades journal** (owner only): realized P&L, the scorecard, what works, habits | **The research dashboard** (`/symbol/:ticker`): the hero, the cited analyst view, then a card per section |
 
@@ -35,9 +35,9 @@ Made-up data only: the browser tests' fixtures, with no real account, holding or
 
 | Route | What it shows |
 |---|---|
-| `/options/:ticker` | IV30 against realized volatility, key stats (IV on its stored range, open interest and volume against their 30-session averages, the stock's day and 52-week range), the expected-move cone and term structure, the smile, open interest and positioning (max pain, gamma and delta exposure, walls, the gamma flip), the next report's implied move against past ones, one expiry's chain, a strategy builder (seven templates: cost, max profit and loss, breakevens, the chance of profit, the payoff) and a cited AI read. With the owner key: the expiry at tastytrade's live quotes, ten years of IV history, and every expiry live. |
+| `/options/:ticker` | IV30 against realized volatility, key stats (IV on its stored range, open interest and volume against their 30-session averages, the stock's day and 52-week range), the expected-move cone and term structure, the smile, open interest and positioning (max pain, gamma and delta exposure, walls, the gamma flip), the next report's implied move against past ones (for a fund, the CPI, jobs and FOMC moves the options price, and Cboe's VIX curve on the term structure), one expiry's chain, a strategy builder (seven templates: cost, max profit and loss, breakevens, the chance of profit, the payoff) with a pre-trade check (the priced chance of profit beside how often five years of moves would have paid, and what's scheduled before the expiry), and a cited AI read. With the owner key: the expiry at tastytrade's live quotes, ten years of IV history, every expiry live, and the pre-trade check's fees at the owner's average and their record on the structure and ticker. |
 | `/walls` | Open interest by strike over a window of expiries (≤1D, ≤7D, ≤30D, >30D, or one expiry) for SPY, QQQ and NVDA side by side, each chart spanning the same share of its own price: the call wall (most calls above the price), the put wall (most puts below), max pain for one expiry, puts per call, and earlier sessions to step back through. From each evening's stored chain. |
-| `/positions` | Owner only. Each holding's P&L, its legs at live marks, Greeks in dollars, the payoff and what-ifs with max pain and walls marked, and the chance of profit two ways (option prices, and five years of moves). |
+| `/positions` | Owner only. What's worth a look (a short strike within a one-sigma move by its expiry, the price within a day's move of a wall, a report before the expiry), then each holding's P&L, its legs at live marks, Greeks in dollars, the payoff and what-ifs with max pain and walls marked, the chance of profit two ways (option prices, and five years of moves), and a roll panel: what closing the legs and reopening them at a later expiry would credit or cost at live quotes, and the breakevens after it. |
 | `/trades` | Owner only. The journal: realized P&L, a scorecard, what works (by structure, ticker, days to expiry, time held and time of day), habits, and what the positions closed early would have made held to expiry; the transactions and a CSV. |
 | `/symbol/:ticker` | Sticky section nav; **Hero** (price chart with axes + hover, featured stats; distress pills and a metric swap for unprofitable names); **Analyst view** (headline, then bull / bear and what changed / what to watch as one line each: a short title and its key figure, opening to the full reasoning and the claims behind it, each jumping to its card); full-width **Quality**, **Earnings** (20Q EPS bars, beat rate, recent prints), **Valuation** (multiples vs peer median + peer scatter, and P/E, P/S and P/FCF against the company's own fiscal year-ends), **Per-share growth**; one equal-height row of **Cash & capital**, **Capital returns**, **10-K risk diff** and **Macro** (only the cards with data); **Insider activity** (officer and director buying and selling, 10% holders apart); **Business** + **News**. "Generated 2 days ago · Regenerate" replaces a stale cached report. |
 | `/compare?a=X&b=Y` | Two tickers side by side: hero, valuation and quality rows, operating-margin and per-share growth overlays, risk diffs. |
@@ -78,9 +78,9 @@ Verify with `curl http://localhost:8000/v1/health` → `{"status":"ok","db":true
 | `GET /v1/research?limit=20&offset=0&symbol=...` | ✅ Paginated report summaries for the past-reports list. |
 | `GET /v1/market/{symbol}/prices?range={60D\|1Y\|5Y}` | ✅ OHLCV from the `candles` cache, falling through to a yfinance ingest on a miss. |
 | `GET /v1/market/overview` | ✅ The market strip: headline quotes + our fear & greed estimate. In-memory cache, serves stale on provider failure. |
-| `GET /v1/options/{symbol}`, `/chain/{expiry}`, `/read` | ✅ The options page: Yahoo's chains through our own IV code, and its cited read. Cached 15 min; cache misses rate-limited per IP. |
+| `GET /v1/options/{symbol}`, `/chain/{expiry}`, `/macro`, `/open-interest`, `/read` | ✅ The options page: Yahoo's chains through our own IV code, a fund's macro-event moves, the stored open interest by strike (the walls page) and its cited read. Cached 15 min; cache misses rate-limited per IP. |
 | `POST /v1/options/snapshots`, `GET /v1/options/snapshots/coverage` | ✅ The daily IV history, triggered each weeknight by a Fly machine, and its alarm. |
-| `/v1/owner/*` | ✅ Owner only (`X-Owner-Key` on top of the shared secret; left out of the schema): positions, live chains and IV history from tastytrade, the encrypted trade copy, its journal, CSV and held-to-expiry comparison. |
+| `/v1/owner/*` | ✅ Owner only (`X-Owner-Key` on top of the shared secret; left out of the schema): positions, the watchlist screener, live chains, roll quotes and IV history from tastytrade, the encrypted trade copy, its journal, CSV and held-to-expiry comparison. |
 | `GET /v1/lens`, `GET /v1/lens/{id}` | ✅ Cross-company lenses from SEC XBRL. |
 | `GET /v1/demo`, `/v1/demo/research/{symbol}`, `/v1/demo/market/{symbol}/prices` | ✅ Public, read-only: stored reports and prices for the tickers in `DEMO_SYMBOLS`. Never generates anything. |
 | `GET /v1/health` | ✅ Pings the DB. |
@@ -155,7 +155,7 @@ A research agent that produces well-formatted hallucinations is worse than none.
 1. **Citation discipline** — every claim cites the tool call that produced it; the schema leaves no other path. Analyst-view and lens points cite claim ids, checked in code.
 2. **The model never computes a number** — comparisons are derived claims computed in code; the prompt forbids arithmetic and outside facts.
 3. **Per-section confidence** (`high | medium | low`) set programmatically from freshness and sparsity, never by the LLM.
-4. **Eval harness** — the factuality rubric checks every number in the summaries, card narratives and analyst view against the claims (including their history). Rubric unit tests run on every PR; the live golden eval (AAPL, NVDA, RIVN, JPM, KO, XOM) is opt-in with `uv run pytest -m live_llm tests/evals -s`.
+4. **Eval harness** — the factuality rubric checks every number in the summaries, card narratives and analyst view against the claims (including their history). Rubric unit tests run on every PR; the live golden eval (AAPL, NVDA, RIVN, JPM, KO, XOM, DIS) is opt-in with `uv run pytest -m live_llm tests/evals -s`.
 5. **`fetched_at` per data point** so stale data never passes as fresh.
 
 ### Rate limit posture
@@ -175,7 +175,7 @@ The rate limit on `/v1/research/{symbol}` runs **after** the cache lookup: cache
 │   └── services/                # data tools, orchestrator, derived claims, thesis, layout
 │                                # signals, cache, rate limit, LLM adapters, xbrl + lens,
 │                                # market overview + sentiment, options_*, tastytrade + owner_*
-├── alembic/versions/            # 0001 baseline … 0006 owner_transactions
+├── alembic/versions/            # 0001 baseline … 0007 option_oi_strikes
 ├── frontend/                    # Vite + React 18 + TS dashboard (see frontend/README.md)
 │   └── src/
 │       ├── components/          # AppShell, SidebarShell, MarketStrip, SymbolDetailPage (lazy)
@@ -211,7 +211,7 @@ A push to `main` deploys both halves: [`.github/workflows/deploy.yml`](.github/w
 
 ## Roadmap
 
-- **Now: the trading loop** ([ADR 0010](docs/adr/0010-trading-loop-center.md)) Built: the options page with tastytrade's live views ([ADR 0008](docs/adr/0008-options-from-free-snapshots.md), [ADR 0009](docs/adr/0009-tastytrade-live-personal.md)), `/positions`, and `/trades` with its journal. Next ([tasks/todo.md](tasks/todo.md)): the owner's checks against tastytrade, then a pre-trade check in the strategy builder, a watchlist screener, and roll and manage.
+- **Now: the trading loop** ([ADR 0010](docs/adr/0010-trading-loop-center.md)) Built: the options page with tastytrade's live views ([ADR 0008](docs/adr/0008-options-from-free-snapshots.md), [ADR 0009](docs/adr/0009-tastytrade-live-personal.md)), `/positions`, `/trades` with its journal, and, in December 2026, Today as the home page, the walls page, macro events and the VIX curve for funds, and ADR 0010's three features: the watchlist screener, the pre-trade check, and roll and manage. Next ([tasks/todo.md](tasks/todo.md)): the rest of the owner's checks against tastytrade (most passed on 2026-12-24), whether Yahoo's open interest runs a session behind tastytrade's, and the owner's pick of what the public demo shows.
 - **Phase 1 — Core infrastructure** ✅ FastAPI, Alembic, tests, yfinance ingest, technicals, Fly + Neon, push-to-deploy.
 - **Phase 2 — Research assistant** ✅ Citation-enforcing schema, free-data tools, deterministic orchestrator, cache, rate limit, golden eval.
 - **Phase 3 — Visual-first depth** ✅ `Claim.history` on fundamentals, earnings and macro; history-aware rubric.
